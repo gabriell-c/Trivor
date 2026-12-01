@@ -9,6 +9,7 @@ Cada teste amarra um CONTRATO do auditorio, não o output atual — oráculos:
 
 Executar: pytest tests/test_correcoes_auditoria.py
 """
+
 import sqlite3
 import sys
 from pathlib import Path
@@ -19,10 +20,10 @@ from fastapi.testclient import TestClient
 BACKEND_DIR = Path(__file__).parent.parent / "backend"
 sys.path.insert(0, str(BACKEND_DIR))
 
-import apply_admin as ad  # noqa: E402
-import logging_service  # noqa: E402
-import market_export  # noqa: E402
-from main import app  # noqa: E402
+import apply_admin as ad
+import logging_service
+import market_export
+from main import app
 
 
 @pytest.fixture
@@ -37,7 +38,8 @@ def fake_apply_dir(tmp_path, monkeypatch):
     # fake_apply em test_apply_admin.py)
     (apply_dir / "relatorio").mkdir(parents=True)
     (apply_dir / "relatorio" / "candidaturas.json").write_text(
-        '{"candidaturas": [], "ja_candidatado": []}', encoding="utf-8")
+        '{"candidaturas": [], "ja_candidatado": []}', encoding="utf-8"
+    )
     monkeypatch.setenv("APPLY_DIR", str(apply_dir))
     return apply_dir
 
@@ -56,12 +58,16 @@ class TestPiiNoLog:
         # o segredo começa APÓS a janela de 200 chars que o resumo retém por
         # design (preview); a propriedade testada é: nada além dos 200 iniciais
         logging_service.log_request(
-            endpoint="/api/cv/analyze", method="POST", status_code=200,
-            duration_ms=10.0, model="m", api_key_preview="…1234",
-            extracted_text=texto_grande, llm_prompt="instrucao-" + "x" * 3000,
+            endpoint="/api/cv/analyze",
+            method="POST",
+            status_code=200,
+            duration_ms=10.0,
+            model="m",
+            api_key_preview="…1234",
+            extracted_text=texto_grande,
+            llm_prompt="instrucao-" + "x" * 3000,
         )
-        linha = conexao.execute(
-            "SELECT extracted_text, llm_prompt FROM api_logs").fetchone()
+        linha = conexao.execute("SELECT extracted_text, llm_prompt FROM api_logs").fetchone()
         conexao.close()
 
         # O conteúdo integral NÃO vai para o disco
@@ -93,6 +99,7 @@ class TestContentDisposition:
         assert "\n" not in cd and "\r" not in cd
         # o nome segue anexado a sufixo uuid do servidor
         import re as _re
+
         assert _re.search(r"attachment; filename=\"[^\r\n\"]+\"?", cd)
 
 
@@ -137,17 +144,24 @@ class TestPdfComAmpersand:
         relatorio = {
             "summary": {"generated_at": "2026-11-05 00:00"},
             "statistics": {},
-            "sample_jobs": [{
-                "title": "Dev C&B", "company": "C&B Corp", "location": "SP",
-                "modality": "Remoto", "source": "jsearch", "source_url": "",
-                "requirements": ["C&B Python", "R&D"],
-                "nice_to_have": ["Q&A"],
-                "soft_skills": ["trabalho em equipe"],
-                "certifications": [],
-                "salary_min": 5000, "salary_max": 8000, "role_level": "Pleno",
-            }],
+            "sample_jobs": [
+                {
+                    "title": "Dev C&B",
+                    "company": "C&B Corp",
+                    "location": "SP",
+                    "modality": "Remoto",
+                    "source": "jsearch",
+                    "source_url": "",
+                    "requirements": ["C&B Python", "R&D"],
+                    "nice_to_have": ["Q&A"],
+                    "soft_skills": ["trabalho em equipe"],
+                    "certifications": [],
+                    "salary_min": 5000,
+                    "salary_max": 8000,
+                    "role_level": "Pleno",
+                }
+            ],
         }
-        out = market_export.generate_market_pdf_export(
-            relatorio, "Dev", "Pleno", "br", "gpt-4o")
+        out = market_export.generate_market_pdf_export(relatorio, "Dev", "Pleno", "br", "gpt-4o")
         pdf = out.getvalue()
         assert pdf.startswith(b"%PDF") and len(pdf) > 1000

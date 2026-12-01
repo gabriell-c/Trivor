@@ -1,6 +1,7 @@
 """
 Testes unitários para market_service.py
 """
+
 import json
 import sqlite3
 import sys
@@ -28,6 +29,7 @@ def no_jsearch_env(monkeypatch):
 # normalize_term
 # ============================================================================
 
+
 class TestNormalizeTerm:
     def test_simple_word(self):
         assert ms.normalize_term("python") == "Python"
@@ -48,6 +50,7 @@ class TestNormalizeTerm:
 # ============================================================================
 # _detect_job_seniority
 # ============================================================================
+
 
 class TestDetectJobSeniority:
     def test_senior_keywords(self):
@@ -76,14 +79,11 @@ class TestDetectJobSeniority:
 # _keyword_score
 # ============================================================================
 
+
 class TestKeywordScore:
     def test_basic_match(self):
         score = ms._keyword_score(
-            "python django rest api developer",
-            "Developer",
-            ["Python", "Django"],
-            "Pleno",
-            "Remoto"
+            "python django rest api developer", "Developer", ["Python", "Django"], "Pleno", "Remoto"
         )
         assert score > 0
 
@@ -91,11 +91,7 @@ class TestKeywordScore:
         # Design permissivo: a base é 1 e "nunca zera por falta de palavra
         # exata" — a decisão de relevância fica com a IA.
         score = ms._keyword_score(
-            "cooking recipe blogger",
-            "Developer",
-            ["Python", "Django"],
-            "Pleno",
-            "Remoto"
+            "cooking recipe blogger", "Developer", ["Python", "Django"], "Pleno", "Remoto"
         )
         assert score == 1
 
@@ -103,11 +99,7 @@ class TestKeywordScore:
         # Senioridade virou bônus (nunca rejeita): mesmo com nível
         # desalinhado, a vaga passa para a IA decidir.
         score = ms._keyword_score(
-            "júnior developer python",
-            "Developer",
-            ["Python"],
-            "Sênior",
-            "Remoto"
+            "júnior developer python", "Developer", ["Python"], "Sênior", "Remoto"
         )
         assert score > 0
 
@@ -116,10 +108,16 @@ class TestKeywordScore:
 # _pre_filter_jobs
 # ============================================================================
 
+
 class TestPreFilterJobs:
-    def _make_job(self, title="Python Developer", company="Tech",
-                  desc="Python Django developer needed", location="São Paulo",
-                  modality="Presencial"):
+    def _make_job(
+        self,
+        title="Python Developer",
+        company="Tech",
+        desc="Python Django developer needed",
+        location="São Paulo",
+        modality="Presencial",
+    ):
         return ("test-1", title, company, desc, location, modality, "LinkedIn", "")
 
     def test_filters_by_keyword(self):
@@ -141,7 +139,9 @@ class TestPreFilterJobs:
             self._make_job(desc="Python developer"),
             self._make_job(desc="Python manager position"),
         ]
-        result = ms._pre_filter_jobs(jobs, ["Python"], "Pleno", "São Paulo", ["manager"], max_jobs=10)
+        result = ms._pre_filter_jobs(
+            jobs, ["Python"], "Pleno", "São Paulo", ["manager"], max_jobs=10
+        )
         assert len(result) == 1
 
     def test_max_jobs_limit(self):
@@ -157,6 +157,7 @@ class TestPreFilterJobs:
 # ============================================================================
 # init_market_db
 # ============================================================================
+
 
 class TestInitMarketDb:
     def test_creates_tables(self, tmp_path):
@@ -180,6 +181,7 @@ class TestInitMarketDb:
 # ============================================================================
 # generate_mock_jobs_if_empty
 # ============================================================================
+
 
 class TestGenerateMockJobsIfEmpty:
     def test_no_keys_leaves_base_empty(self, tmp_path, no_jsearch_env):
@@ -213,6 +215,7 @@ class TestGenerateMockJobsIfEmpty:
 # heuristic_extract
 # ============================================================================
 
+
 class TestHeuristicExtract:
     def test_returns_dict_not_none(self):
         """Critical: must not return None even when AI fails"""
@@ -243,23 +246,28 @@ class TestHeuristicExtract:
 # run_market_analysis (with mocked AI)
 # ============================================================================
 
+
 class TestRunMarketAnalysis:
     def _make_mock_response(self, content=None):
         if content is None:
             # extract_jobs_batched espera JSON array
-            content = json.dumps([{
-                "is_relevant": True,
-                "role_level": "Pleno",
-                "exp_years_min": 2,
-                "exp_years_max": 5,
-                "requirements": ["Python", "Django"],
-                "nice_to_have": ["AWS"],
-                "certifications": [],
-                "soft_skills": ["trabalho em equipe"],
-                "salary_min": 6000,
-                "salary_max": 10000,
-                "currency": "BRL",
-            }])
+            content = json.dumps(
+                [
+                    {
+                        "is_relevant": True,
+                        "role_level": "Pleno",
+                        "exp_years_min": 2,
+                        "exp_years_max": 5,
+                        "requirements": ["Python", "Django"],
+                        "nice_to_have": ["AWS"],
+                        "certifications": [],
+                        "soft_skills": ["trabalho em equipe"],
+                        "salary_min": 6000,
+                        "salary_max": 10000,
+                        "currency": "BRL",
+                    }
+                ]
+            )
         mock_message = MagicMock()
         mock_message.content = content
         mock_choice = MagicMock()
@@ -287,7 +295,7 @@ class TestRunMarketAnalysis:
             seniority="Pleno",
             location="São Paulo",
             time_window="30 dias",
-            jsearch_api_keys=[]
+            jsearch_api_keys=[],
         )
         assert result is not None
         assert "summary" in result
@@ -313,7 +321,7 @@ class TestRunMarketAnalysis:
             seniority="Pleno",
             location="São Paulo",
             time_window="30 dias",
-            jsearch_api_keys=[]
+            jsearch_api_keys=[],
         )
         assert result["summary"]["total_jobs_scanned"] == 0
 
@@ -337,7 +345,7 @@ class TestRunMarketAnalysis:
             seniority="Pleno",
             location="São Paulo",
             time_window="30 dias",
-            jsearch_api_keys=[]
+            jsearch_api_keys=[],
         )
         # Should still return a valid report using heuristic fallback
         assert result is not None
@@ -347,6 +355,7 @@ class TestRunMarketAnalysis:
 # ============================================================================
 # _apply_reports_retention
 # ============================================================================
+
 
 class TestReportsRetention:
     """market_reports era ilimitada (55 relatórios = 8MB de BLOB). A retenção
@@ -392,6 +401,7 @@ class TestReportsRetention:
 # L5 — single-flight do pipeline (MarketPipelineRunningError)
 # ============================================================================
 
+
 class TestSingleFlight:
     def test_parallel_run_raises(self, monkeypatch):
         """Dois pipelines em paralelo: o segundo recebe MarketPipelineRunningError
@@ -408,9 +418,16 @@ class TestSingleFlight:
             return {"summary": {}}
 
         monkeypatch.setattr(ms, "_executar_pipeline_mercado", bloqueado)
-        args = {"db_file": "/tmp/nao_usado.db", "client": None, "selected_model": "m",
-                "job_title": "x", "target_stack": "y", "seniority": "Pleno",
-                "location": "br", "time_window": "90 dias"}
+        args = {
+            "db_file": "/tmp/nao_usado.db",
+            "client": None,
+            "selected_model": "m",
+            "job_title": "x",
+            "target_stack": "y",
+            "seniority": "Pleno",
+            "location": "br",
+            "time_window": "90 dias",
+        }
 
         t = threading.Thread(target=lambda: ms.run_market_analysis(**args))
         t.start()
@@ -435,18 +452,21 @@ class TestSingleFlight:
 # L8 — uso JSearch por chave real (market_db._update_jsearch_usage)
 # ============================================================================
 
+
 class TestJSearchUsage:
     def test_sem_limit_manter_total_conhecido(self, tmp_path):
         """Sem header x-ratelimit-limit real, o total conhecido na linha é
         preservado — antes o upsert sobrescrevia sempre para 200."""
         from market_db import _update_jsearch_usage
+
         db = str(tmp_path / "u.db")
         ms.init_market_db(db)
         _update_jsearch_usage(db, "kk-a", 5, 100)
         _update_jsearch_usage(db, "kk-a", 3)  # sem limit → mantém 100
         conn = sqlite3.connect(db)
         total, remaining = conn.execute(
-            "SELECT rate_limit_total, rate_limit_remaining FROM jsearch_keys").fetchone()
+            "SELECT rate_limit_total, rate_limit_remaining FROM jsearch_keys"
+        ).fetchone()
         conn.close()
         assert total == 100
         assert remaining == 3
@@ -462,9 +482,18 @@ class TestJSearchUsage:
         ms.init_market_db(db)
 
         def fake_fetch(q, **k):
-            jobs = [{"job_id": "j1", "title": "Dev", "company": "X",
-                    "location": "SP", "description": "x", "modality": "remoto",
-                    "source": "jsearch", "source_url": ""}]
+            jobs = [
+                {
+                    "job_id": "j1",
+                    "title": "Dev",
+                    "company": "X",
+                    "location": "SP",
+                    "description": "x",
+                    "modality": "remoto",
+                    "source": "jsearch",
+                    "source_url": "",
+                }
+            ]
             return jobs, {"kk-a": (10, 100), "kk-b": (50, None)}
 
         monkeypatch.setattr(mj, "_fetch_jsearch_jobs", fake_fetch)
@@ -472,8 +501,12 @@ class TestJSearchUsage:
         mj.generate_mock_jobs_if_empty(db, "Dev", jsearch_api_keys=["kk-a", "kk-b"])
 
         conn = sqlite3.connect(db)
-        linhas = {h: (t, r) for h, t, r in conn.execute(
-            "SELECT key_hash, rate_limit_total, rate_limit_remaining FROM jsearch_keys")}
+        linhas = {
+            h: (t, r)
+            for h, t, r in conn.execute(
+                "SELECT key_hash, rate_limit_total, rate_limit_remaining FROM jsearch_keys"
+            )
+        }
         conn.close()
 
         def h(k):

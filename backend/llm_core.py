@@ -22,12 +22,12 @@ from openai import OpenAI
 logger = get_app_logger(__name__)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-KNOWLEDGE_DIR = BASE_DIR / 'knowledge'
-LINKEDIN_PROMPT_FILE = KNOWLEDGE_DIR / 'linkedin_prompt.md'
-CV_FIT_PROMPT_FILE = KNOWLEDGE_DIR / 'cv_fit_prompt.md'
-RECRUITER_PROMPT_FILE = KNOWLEDGE_DIR / 'recruiter_prompt.md'
-COVER_LETTER_PROMPT_FILE = KNOWLEDGE_DIR / 'cover_letter_prompt.md'
-CV_DIFF_PROMPT_FILE = KNOWLEDGE_DIR / 'cv_diff_prompt.md'
+KNOWLEDGE_DIR = BASE_DIR / "knowledge"
+LINKEDIN_PROMPT_FILE = KNOWLEDGE_DIR / "linkedin_prompt.md"
+CV_FIT_PROMPT_FILE = KNOWLEDGE_DIR / "cv_fit_prompt.md"
+RECRUITER_PROMPT_FILE = KNOWLEDGE_DIR / "recruiter_prompt.md"
+COVER_LETTER_PROMPT_FILE = KNOWLEDGE_DIR / "cover_letter_prompt.md"
+CV_DIFF_PROMPT_FILE = KNOWLEDGE_DIR / "cv_diff_prompt.md"
 
 # Timeout global das chamadas LLM: 120s no total (gerações longas), 10s para
 # abrir a conexão — sem timeout, uma base_url morta pendura o request por um tempo indeterminado.
@@ -49,8 +49,8 @@ def _find_provider_by_id(provider_id: str | None):
     if not provider_id:
         return None
     try:
-        providers = json.loads(os.environ.get('TRIVOR_IAS', '[]'))
-        return next((p for p in providers if p.get('id') == provider_id), None)
+        providers = json.loads(os.environ.get("TRIVOR_IAS", "[]"))
+        return next((p for p in providers if p.get("id") == provider_id), None)
     except Exception:
         return None
 
@@ -62,13 +62,13 @@ def _get_provider_for_tool(tool: str):
     antes ignorava usedFor e podia usar, p.ex., a chave de 'market' para o
     currículo)."""
     try:
-        providers = json.loads(os.environ.get('TRIVOR_IAS', '[]'))
+        providers = json.loads(os.environ.get("TRIVOR_IAS", "[]"))
         if not providers:
             return None
         # Prioridade: all > tool-specific
-        for priority in ('all', tool):
+        for priority in ("all", tool):
             for p in providers:
-                if p.get('usedFor') == priority and p.get('apiKey'):
+                if p.get("usedFor") == priority and p.get("apiKey"):
                     return p
         return None
     except Exception:
@@ -88,7 +88,7 @@ def _parse_llm_json(result_text: str) -> dict:
         data = json.loads(text)
         return data if isinstance(data, dict) else {"raw": result_text}
     except json.JSONDecodeError:
-        match = re.search(r'\{[\s\S]*\}', text)
+        match = re.search(r"\{[\s\S]*\}", text)
         if match:
             try:
                 data = json.loads(match.group())
@@ -104,8 +104,9 @@ _LLM_FALLBACK_MODEL = "auto/best-coding"
 _LLM_FALLBACK_BASE_URL = "http://localhost:20128/v1"
 
 
-def _resolve_key_and_client(provider_id: str | None, api_key: str | None,
-                           api_url: str | None, model_name: str | None):
+def _resolve_key_and_client(
+    provider_id: str | None, api_key: str | None, api_url: str | None, model_name: str | None
+):
     """Resolve as credenciais LLM na ordem:
     provider_id (via TRIVOR_IAS no ambiente) → api_key fornecida →
     OPENAI_API_KEY → provider salvo de 'curriculo' (_get_provider_for_tool).
@@ -123,27 +124,35 @@ def _resolve_key_and_client(provider_id: str | None, api_key: str | None,
             # Escolha explícita da UI que não bate com nenhum provider salvo:
             # 404 honesto, nunca fallback para uma chave diferente
             raise HTTPException(status_code=404, detail="Provider não encontrado.")
-        if prov.get('usedFor') in ('none', 'market'):
-            raise HTTPException(status_code=400, detail="Este provider não está habilitado para esta ferramenta.")
-        if not prov.get('apiKey'):
-            raise HTTPException(status_code=400, detail="O provider selecionado não tem chave de API configurada.")
-        resolved_key = prov['apiKey']
-        resolved_url = prov.get('apiUrl') or api_url
-        resolved_model = prov.get('modelName') or model_name
+        if prov.get("usedFor") in ("none", "market"):
+            raise HTTPException(
+                status_code=400, detail="Este provider não está habilitado para esta ferramenta."
+            )
+        if not prov.get("apiKey"):
+            raise HTTPException(
+                status_code=400, detail="O provider selecionado não tem chave de API configurada."
+            )
+        resolved_key = prov["apiKey"]
+        resolved_url = prov.get("apiUrl") or api_url
+        resolved_model = prov.get("modelName") or model_name
 
     key = resolved_key or os.getenv("OPENAI_API_KEY", "")
     if not key or key.strip() == "":
-        prov = _get_provider_for_tool('curriculo')
+        prov = _get_provider_for_tool("curriculo")
         if prov:
-            key = prov['apiKey']
-            resolved_url = prov.get('apiUrl') or resolved_url
-            resolved_model = prov.get('modelName') or resolved_model
+            key = prov["apiKey"]
+            resolved_url = prov.get("apiUrl") or resolved_url
+            resolved_model = prov.get("modelName") or resolved_model
 
     if not key or key.strip() == "":
         return None, None, None, None
 
-    selected_model = resolved_model if (resolved_model and resolved_model.strip()) else _LLM_FALLBACK_MODEL
-    base_url = resolved_url if (resolved_url and resolved_url.strip()) else os.getenv("OPENAI_BASE_URL")
+    selected_model = (
+        resolved_model if (resolved_model and resolved_model.strip()) else _LLM_FALLBACK_MODEL
+    )
+    base_url = (
+        resolved_url if (resolved_url and resolved_url.strip()) else os.getenv("OPENAI_BASE_URL")
+    )
     if not base_url:
         base_url = _LLM_FALLBACK_BASE_URL
 

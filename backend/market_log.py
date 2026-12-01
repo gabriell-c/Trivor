@@ -14,10 +14,12 @@ from pathlib import Path
 logger = logging.getLogger("market_service")
 # Log de mercado em arquivo configurável — nunca hardcoded (roda em qualquer máquina/Docker).
 # Padrão: backend/market_log.txt (gitignored); override via TRIVOR_MARKET_LOG.
-_MARKET_LOG_PATH = os.getenv('TRIVOR_MARKET_LOG') or str(Path(__file__).resolve().parent / 'market_log.txt')
+_MARKET_LOG_PATH = os.getenv("TRIVOR_MARKET_LOG") or str(
+    Path(__file__).resolve().parent / "market_log.txt"
+)
 try:
-    _logger_file = logging.FileHandler(_MARKET_LOG_PATH, encoding='utf-8')
-    _logger_file.setFormatter(logging.Formatter('%(asctime)s %(levelname)s %(name)s %(message)s'))
+    _logger_file = logging.FileHandler(_MARKET_LOG_PATH, encoding="utf-8")
+    _logger_file.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
     logger.addHandler(_logger_file)
     logger.setLevel(logging.INFO)
 except OSError as exc:

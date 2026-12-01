@@ -54,7 +54,7 @@ app = FastAPI(
     description="API para análise de currículos, market intelligence e diagnóstico profissional",
     version="2.0.0",
     docs_url="/docs",
-    redoc_url="/redoc"
+    redoc_url="/redoc",
 )
 
 app.state.limiter = limiter
@@ -62,12 +62,13 @@ app.state.limiter = limiter
 app.add_middleware(
     CORSMiddleware,
     # CORS configurável via env (CLAUDE.md §13 — nada hardcoded); fallback são as origens locais de dev
-    allow_origins=[o.strip() for o in os.getenv('CORS_ALLOW_ORIGINS', '').split(',') if o.strip()]
-    or ['http://localhost:3000', 'http://127.0.0.1:3000'],
+    allow_origins=[o.strip() for o in os.getenv("CORS_ALLOW_ORIGINS", "").split(",") if o.strip()]
+    or ["http://localhost:3000", "http://127.0.0.1:3000"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
 
 @app.exception_handler(RateLimitExceeded)
 async def rate_limit_handler(request, exc):
@@ -77,13 +78,12 @@ async def rate_limit_handler(request, exc):
             "error": {
                 "code": "RATE_LIMIT_EXCEEDED",
                 "message": "Muitas requisições. Aguarde e tente novamente.",
-                "details": {
-                    "limit": str(exc.limit) if hasattr(exc, 'limit') else "unknown"
-                }
+                "details": {"limit": str(exc.limit) if hasattr(exc, "limit") else "unknown"},
             }
         },
-        headers={"Retry-After": "60"}
+        headers={"Retry-After": "60"},
     )
+
 
 # Inicializa DB de logs
 init_logs_db()
@@ -93,6 +93,7 @@ init_market_db(DB_FILE)
 # ---------------------------------------------------------------------------
 # Middleware de log de requests
 # ---------------------------------------------------------------------------
+
 
 @app.middleware("http")
 async def log_requests(request, call_next):
@@ -139,6 +140,7 @@ app.include_router(linkedin_router)
 # Health check
 # ---------------------------------------------------------------------------
 
+
 @app.get("/health")
 async def health():
     """Health check robusto com verificação de dependências."""
@@ -152,7 +154,10 @@ async def health():
     def _check_logs_db() -> dict:
         conn = sqlite3.connect(LOGS_DB)
         try:
-            return {"status": "ok", "logs_count": conn.execute("SELECT COUNT(*) FROM api_logs").fetchone()[0]}
+            return {
+                "status": "ok",
+                "logs_count": conn.execute("SELECT COUNT(*) FROM api_logs").fetchone()[0],
+            }
         except Exception as e:
             return {"status": "error", "message": str(e)}
         finally:
@@ -169,18 +174,15 @@ async def health():
 
     # Verificar providers IA
     try:
-        providers = json.loads(os.environ.get('TRIVOR_IAS', '[]'))
-        checks["providers"] = {
-            "status": "ok" if providers else "warning",
-            "count": len(providers)
-        }
+        providers = json.loads(os.environ.get("TRIVOR_IAS", "[]"))
+        checks["providers"] = {"status": "ok" if providers else "warning", "count": len(providers)}
     except Exception as e:
         checks["providers"] = {"status": "error", "message": str(e)}
         overall_status = "degraded"
 
     # Verificar diretório de conhecimento
     try:
-        knowledge_exists = KNOWLEDGE_DIR.exists() and (KNOWLEDGE_DIR / 'system_prompt.md').exists()
+        knowledge_exists = KNOWLEDGE_DIR.exists() and (KNOWLEDGE_DIR / "system_prompt.md").exists()
         checks["knowledge"] = {"status": "ok" if knowledge_exists else "warning"}
     except Exception as e:
         checks["knowledge"] = {"status": "error", "message": str(e)}
@@ -192,18 +194,18 @@ async def health():
         content={
             "status": overall_status,
             "timestamp": datetime.now().isoformat(),
-            "checks": checks
-        }
+            "checks": checks,
+        },
     )
 
 
 # ---------------------------------------------------------------------------
 # Facade de compatibilidade — superfície histórica main.<nome> que os testes
-# importam (from main import X) e patches (patch("main.OpenAI")). Os nomes
-# moram nos módulos de origem; main apenas os reexporta.
+# importam (from main import X) e patcham (patch("main.OpenAI")). Os nomes
+# moram nos módulos de origem; main apenas os reexporta. A ordem mistura
+# first-party e openai de propósito, então I001 é suprimido via noqa.
 # ---------------------------------------------------------------------------
-
-from cv_helpers import NICE_TO_HAVE_WEIGHT, _compute_job_fit, _detect_abbreviations, calc_fit_score  # noqa: F401
+from cv_helpers import NICE_TO_HAVE_WEIGHT, _compute_job_fit, _detect_abbreviations, calc_fit_score  # noqa: F401, I001
 from cv_routes import (  # noqa: F401
     _cover_letter_validate,
     _diff_cv_deterministic,
@@ -233,6 +235,8 @@ if __name__ == "__main__":
     host = "127.0.0.1"
     if os.environ.get("TRIVOR_ALLOW_LAN") == "1":
         host = "0.0.0.0"
-        logger.warning("[MAIN] TRIVOR_ALLOW_LAN=1 — backend exposto em 0.0.0.0 (acessível na rede local).")
+        logger.warning(
+            "[MAIN] TRIVOR_ALLOW_LAN=1 — backend exposto em 0.0.0.0 (acessível na rede local)."
+        )
 
     uvicorn.run(app, host=host, port=8000)

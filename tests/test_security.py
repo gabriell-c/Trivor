@@ -6,6 +6,7 @@ Cobrem as superfícies que recebem input do usuário:
 - Command injection via /api/apply (whitelist de bots)
 Executar: pytest tests/test_security.py -v
 """
+
 import re
 import sys
 from pathlib import Path
@@ -30,6 +31,7 @@ def client():
 # ============================================================================
 # SQL injection — parâmetros de usuário em queries
 # ============================================================================
+
 
 class TestSqlInjection:
     """Payloads SQL em parâmetros devem ser tratados como valor literal
@@ -104,6 +106,7 @@ class TestSqlInjection:
 # /api/export — filename do usuário não pode vazar pro header
 # ============================================================================
 
+
 class TestExportSafety:
     """Content-Disposition usa apenas nome com uuid gerado no servidor:
     path traversal e header injection via `filename` são impossíveis."""
@@ -139,6 +142,7 @@ class TestExportSafety:
 # /api/apply — whitelist de bots impede command injection
 # ============================================================================
 
+
 class TestApplyCommandInjection:
     """A API só aceita nomes de bot da lista APPLY_BOTS — a execução é
     sempre [sys.executable, script_fixo], sem shell=True e sem input
@@ -164,6 +168,7 @@ class TestApplyCommandInjection:
 # ============================================================================
 # /api/jsearch/test — SSRF: URL de destino é fixa (characterization)
 # ============================================================================
+
 
 class TestJSearchSsrf:
     """# characterization — documenta o comportamento atual: o endpoint de

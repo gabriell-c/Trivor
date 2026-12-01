@@ -2,6 +2,7 @@
 Testes de integração com FastAPI TestClient — sem necessidade de servidor rodando.
 Executar: pytest tests/test_integration.py -v
 """
+
 import json
 import os
 import sqlite3
@@ -29,6 +30,7 @@ def client():
 # ============================================================================
 # Health & OpenAPI
 # ============================================================================
+
 
 class TestHealth:
     def test_health_returns_ok(self, client):
@@ -65,12 +67,13 @@ class TestHealth:
 # Logs endpoints
 # ============================================================================
 
+
 class TestLogs:
     def test_get_logs(self, client):
         r = client.get("/api/logs")
         assert r.status_code == 200
         data = r.json()
-        assert isinstance(data, (list, dict))
+        assert isinstance(data, list | dict)
 
     def test_get_logs_stats(self, client):
         r = client.get("/api/logs/stats")
@@ -98,6 +101,7 @@ class TestLogs:
 # JSearch endpoints
 # ============================================================================
 
+
 class TestJSearch:
     def test_get_jsearch_keys_empty(self, client):
         r = client.get("/api/jsearch/keys")
@@ -118,10 +122,9 @@ class TestJSearch:
         assert r.status_code == 422
 
     def test_save_jsearch_key(self, client):
-        r = client.post("/api/jsearch/save-key", data={
-            "api_key": "test-key-12345",
-            "description": "Test key"
-        })
+        r = client.post(
+            "/api/jsearch/save-key", data={"api_key": "test-key-12345", "description": "Test key"}
+        )
         assert r.status_code == 200
         data = r.json()
         assert data["success"] is True
@@ -133,10 +136,10 @@ class TestJSearch:
 
     def test_delete_jsearch_key(self, client):
         # Salva primeiro
-        save_r = client.post("/api/jsearch/save-key", data={
-            "api_key": "delete-test-key-12345",
-            "description": "Para deletar"
-        })
+        save_r = client.post(
+            "/api/jsearch/save-key",
+            data={"api_key": "delete-test-key-12345", "description": "Para deletar"},
+        )
         key_id = save_r.json().get("id")
         assert key_id is not None
 
@@ -155,6 +158,7 @@ class TestJSearch:
 # Analyze CV — validação de arquivo
 # ============================================================================
 
+
 class TestAnalyzeCV:
     def test_analyze_cv_missing_file(self, client):
         r = client.post("/api/cv/analyze")
@@ -165,7 +169,7 @@ class TestAnalyzeCV:
         r = client.post(
             "/api/cv/analyze",
             files={"cv_file": ("test.exe", b"MZ", "application/octet-stream")},
-            data={"job": "test"}
+            data={"job": "test"},
         )
         assert r.status_code == 400
         assert "Formato" in r.json().get("detail", "") or "detail" in r.json()
@@ -176,7 +180,7 @@ class TestAnalyzeCV:
         r = client.post(
             "/api/cv/analyze",
             files={"cv_file": ("test.pdf", big_content, "application/pdf")},
-            data={"job": "test"}
+            data={"job": "test"},
         )
         assert r.status_code == 400
         assert "10MB" in r.json().get("detail", "") or "detail" in r.json()
@@ -194,7 +198,7 @@ class TestAnalyzeCV:
             r = client.post(
                 "/api/cv/analyze",
                 files={"cv_file": ("test.pdf", b"%PDF-1.4 test", "application/pdf")},
-                data={"job": "test"}
+                data={"job": "test"},
             )
         assert r.status_code == 400
         assert "extrair texto" in r.json().get("detail", "")
@@ -202,8 +206,14 @@ class TestAnalyzeCV:
     def test_analyze_cv_docx_accepted(self, client):
         r = client.post(
             "/api/cv/analyze",
-            files={"cv_file": ("test.docx", b"PK", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
-            data={"job": "test"}
+            files={
+                "cv_file": (
+                    "test.docx",
+                    b"PK",
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                )
+            },
+            data={"job": "test"},
         )
         assert r.status_code in (400, 422, 500)
 
@@ -211,6 +221,7 @@ class TestAnalyzeCV:
 # ============================================================================
 # Análise de CV em 2 passes (estrutura + qualidade) — LLM mockada
 # ============================================================================
+
 
 class _FakeLLMUsage:
     def __init__(self, prompt_tokens: int, completion_tokens: int):
@@ -270,7 +281,11 @@ class TestAnalyzeCVTwoPasses:
             "erros_comuns_detectados": [],
             "analise_secoes": {
                 "experiencia_profissional": {
-                    "status": "ok", "score": 80, "problema": None, "como_corrigir": None, "presente": True
+                    "status": "ok",
+                    "score": 80,
+                    "problema": None,
+                    "como_corrigir": None,
+                    "presente": True,
                 }
             },
             "analise_ats": {
@@ -336,6 +351,7 @@ class TestAnalyzeCVTwoPasses:
 # Analyze LinkedIn
 # ============================================================================
 
+
 class TestAnalyzeLinkedIn:
     def test_linkedin_analyze_missing_text(self, client):
         r = client.post("/api/linkedin/analyze")
@@ -351,16 +367,14 @@ class TestAnalyzeLinkedIn:
 # Export endpoints
 # ============================================================================
 
+
 class TestExport:
     def test_export_missing_format(self, client):
         r = client.post("/api/export")
         assert r.status_code == 422
 
     def test_export_invalid_format(self, client):
-        r = client.post(
-            "/api/export",
-            data={"format": "xyz", "data_json": "{}"}
-        )
+        r = client.post("/api/export", data={"format": "xyz", "data_json": "{}"})
         assert r.status_code == 400
         assert "Formato" in r.json().get("detail", "")
 
@@ -371,8 +385,8 @@ class TestExport:
                 "format": "json",
                 "filename": "test.pdf",
                 "job_target": "Teste (Junior)",
-                "data_json": json.dumps({"nota": 7, "resumo_executivo": "teste"})
-            }
+                "data_json": json.dumps({"nota": 7, "resumo_executivo": "teste"}),
+            },
         )
         assert r.status_code == 200
         assert r.headers["content-type"].startswith("application/json")
@@ -384,8 +398,8 @@ class TestExport:
                 "format": "md",
                 "filename": "test.pdf",
                 "job_target": "Teste (Junior)",
-                "data_json": json.dumps({"nota": 7, "resumo_executivo": "teste"})
-            }
+                "data_json": json.dumps({"nota": 7, "resumo_executivo": "teste"}),
+            },
         )
         assert r.status_code == 200
         assert r.headers["content-type"].startswith("text/markdown")
@@ -397,18 +411,17 @@ class TestExport:
                 "format": "docx",
                 "filename": "test.pdf",
                 "job_target": "Teste (Junior)",
-                "data_json": json.dumps({"nota": 7, "resumo_executivo": "teste"})
-            }
+                "data_json": json.dumps({"nota": 7, "resumo_executivo": "teste"}),
+            },
         )
         assert r.status_code == 200
-        assert r.headers["content-type"].startswith(
-            "application/vnd.openxmlformats-officedocument"
-        )
+        assert r.headers["content-type"].startswith("application/vnd.openxmlformats-officedocument")
 
 
 # ============================================================================
 # Provider configuration
 # ============================================================================
+
 
 class TestProviders:
     def test_get_provider_for_tool_no_env(self):
@@ -416,6 +429,7 @@ class TestProviders:
         old_val = os.environ.pop("TRIVOR_IAS", None)
         try:
             from main import _get_provider_for_tool
+
             assert _get_provider_for_tool("curriculo") is None
             assert _get_provider_for_tool("market") is None
         finally:
@@ -428,6 +442,7 @@ class TestProviders:
         try:
             os.environ["TRIVOR_IAS"] = "{invalid-json"
             from main import _get_provider_for_tool
+
             assert _get_provider_for_tool("curriculo") is None
         finally:
             if old_val is not None:
@@ -438,10 +453,14 @@ class TestProviders:
 # Fit CV × Vaga — camada determinística (sem LLM)
 # ============================================================================
 
+
 class TestJobFitUnit:
     def test_compute_job_fit_covers_present_terms(self):
         from main import _compute_job_fit
-        cv = "Experiência: Python, Django, PostgreSQL. Liderei equipe com 5 pessoas. Excel avançado."
+
+        cv = (
+            "Experiência: Python, Django, PostgreSQL. Liderei equipe com 5 pessoas. Excel avançado."
+        )
         job = "Requisitos: Python, Django\nDiferencial: Kubernetes"
         fit = _compute_job_fit(cv, job)
         assert fit["calculado"] is True
@@ -452,12 +471,16 @@ class TestJobFitUnit:
 
     def test_compute_job_fit_no_requirements(self):
         from main import _compute_job_fit
-        fit = _compute_job_fit("Sou analista administrativo.", "Vaga para pessoa motivada, comunicativa e organizada.")
+
+        fit = _compute_job_fit(
+            "Sou analista administrativo.", "Vaga para pessoa motivada, comunicativa e organizada."
+        )
         assert fit["calculado"] is False
         assert fit["nota"] is None
 
     def test_compute_job_fit_acento_agnostic(self):
         from main import _compute_job_fit
+
         cv = "Experiência com CRM, Excel e vendas B2B. Negociacao de contratos."
         job = "Requisitos: CRM, Excel\nDiferencial: Inglês"
         fit = _compute_job_fit(cv, job)
@@ -471,33 +494,41 @@ class TestCalcFitScore:
 
     def test_all_requirements_covered_scores_100(self):
         from main import calc_fit_score
+
         assert calc_fit_score(["a", "b", "c"], [], 3.0) == 100.0
 
     def test_nice_to_have_counts_half(self):
         from main import calc_fit_score
+
         # 1 obrigatório coberto + 1 desejável coberta em total de 2 + 0.5 = 2.5
         # → 100 * (1 + 0.5) / 2.5 = 60.0
         assert calc_fit_score(["python"], ["docker"], 2.5) == 60.0
 
     def test_nothing_covered_scores_0(self):
         from main import calc_fit_score
+
         assert calc_fit_score([], [], 3.0) == 0.0
 
     def test_nice_weight_constant_is_half(self):
         from main import NICE_TO_HAVE_WEIGHT
+
         assert NICE_TO_HAVE_WEIGHT == 0.5
 
     def test_compute_job_fit_uses_shared_formula(self):
         """_compute_job_fit e o ranking do cv-fit devem concordar com calc_fit_score."""
         from main import _compute_job_fit, calc_fit_score
-        cv = "Experiência: Python, Django, PostgreSQL. Liderei equipe com 5 pessoas. Excel avançado."
+
+        cv = (
+            "Experiência: Python, Django, PostgreSQL. Liderei equipe com 5 pessoas. Excel avançado."
+        )
         job = "Requisitos: Python, Django\nDiferencial: Kubernetes"
         fit = _compute_job_fit(cv, job)
         assert fit["calculado"] is True
         total = len(fit["requisitos_cobertos"]) + len(fit["requisitos_faltantes"])
         nice = len(fit["desejaveis_cobertas"]) + len(fit["desejaveis_faltantes"])
-        esperado = calc_fit_score(fit["requisitos_cobertos"], fit["desejaveis_cobertas"],
-                                  total + 0.5 * nice)
+        esperado = calc_fit_score(
+            fit["requisitos_cobertos"], fit["desejaveis_cobertas"], total + 0.5 * nice
+        )
         assert fit["nota"] == esperado
 
 
@@ -506,30 +537,54 @@ class TestMarketCvFit:
     def market_db(self, tmp_path, monkeypatch):
         """Base de market_jobs isolada (tmp) com duas vagas relevantes."""
         import market_service
+
         db = tmp_path / "market_fit.db"
         market_service.init_market_db(db)
         monkeypatch.setattr("market_db.DB_FILE", db)
         conn = sqlite3.connect(db)
-        conn.execute("""
+        conn.execute(
+            """
             INSERT INTO market_jobs (id, raw_job_id, title, company, location, modality, source, source_url, is_relevant, requirements, nice_to_have)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
-        """, (
-            "fit-job-1", "raw-1", "Dev Backend", "ACME", "São Paulo", "Remoto", "test", "",
-            json.dumps(["Python", "FastAPI"]), json.dumps(["Docker"]),
-        ))
-        conn.execute("""
+        """,
+            (
+                "fit-job-1",
+                "raw-1",
+                "Dev Backend",
+                "ACME",
+                "São Paulo",
+                "Remoto",
+                "test",
+                "",
+                json.dumps(["Python", "FastAPI"]),
+                json.dumps(["Docker"]),
+            ),
+        )
+        conn.execute(
+            """
             INSERT INTO market_jobs (id, raw_job_id, title, company, location, modality, source, source_url, is_relevant, requirements, nice_to_have)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
-        """, (
-            "fit-job-2", "raw-2", "Analista Administrativo", "Globex", "Remoto", "Híbrido", "test", "",
-            json.dumps(["Excel", "Power BI"]), json.dumps([]),
-        ))
+        """,
+            (
+                "fit-job-2",
+                "raw-2",
+                "Analista Administrativo",
+                "Globex",
+                "Remoto",
+                "Híbrido",
+                "test",
+                "",
+                json.dumps(["Excel", "Power BI"]),
+                json.dumps([]),
+            ),
+        )
         conn.commit()
         conn.close()
         return db
 
     def test_empty_db_returns_400(self, client, tmp_path, monkeypatch):
         import market_service
+
         db = tmp_path / "market_fit_empty.db"
         market_service.init_market_db(db)
         monkeypatch.setattr("market_db.DB_FILE", db)
@@ -543,7 +598,13 @@ class TestMarketCvFit:
     def test_ranks_jobs_by_score(self, client, market_db):
         r = client.post(
             "/api/market/cv-fit",
-            files={"cv_file": ("cv.txt", b"Experiencia com Python e FastAPI. Excel basico.", "text/plain")},
+            files={
+                "cv_file": (
+                    "cv.txt",
+                    b"Experiencia com Python e FastAPI. Excel basico.",
+                    "text/plain",
+                )
+            },
             data={"limit": "5"},
         )
         assert r.status_code == 200
@@ -568,11 +629,13 @@ class TestMarketCvFit:
 # JSearch: sem texto puro no banco (migração + endpoints)
 # ============================================================================
 
+
 class TestJSearchNoPlaintext:
     @pytest.fixture
     def isolated_db(self, tmp_path, monkeypatch):
         """DB isolado p/ os endpoints jsearch (padrão do fixture market_db)."""
         import market_service
+
         db = tmp_path / "jsearch_no_plaintext.db"
         market_service.init_market_db(db)
         monkeypatch.setattr("market_db.DB_FILE", db)
@@ -585,10 +648,13 @@ class TestJSearchNoPlaintext:
         assert "api_key" not in cols
 
     def test_save_key_never_stores_plaintext(self, client, isolated_db):
-        r = client.post("/api/jsearch/save-key", data={
-            "api_key": "super-secret-key-12345678",
-            "description": "chave de teste",
-        })
+        r = client.post(
+            "/api/jsearch/save-key",
+            data={
+                "api_key": "super-secret-key-12345678",
+                "description": "chave de teste",
+            },
+        )
         assert r.status_code == 200
         assert r.json()["success"] is True
         assert r.json()["id"] is not None
@@ -611,9 +677,13 @@ class TestJSearchNoPlaintext:
         assert count == 1
 
     def test_keys_response_never_contains_key(self, client, isolated_db):
-        client.post("/api/jsearch/save-key", data={
-            "api_key": "chave-nao-vasculhavel-42", "description": "d",
-        })
+        client.post(
+            "/api/jsearch/save-key",
+            data={
+                "api_key": "chave-nao-vasculhavel-42",
+                "description": "d",
+            },
+        )
         r = client.get("/api/jsearch/keys")
         assert r.status_code == 200
         body = r.text
@@ -621,35 +691,48 @@ class TestJSearchNoPlaintext:
         assert "api_key" not in r.json()["keys"][0]
 
     def test_update_key_only_touches_description(self, client, isolated_db):
-        save = client.post("/api/jsearch/save-key", data={
-            "api_key": "chave-original-777", "description": "antes",
-        })
+        save = client.post(
+            "/api/jsearch/save-key",
+            data={
+                "api_key": "chave-original-777",
+                "description": "antes",
+            },
+        )
         key_id = save.json()["id"]
 
         conn = sqlite3.connect(isolated_db)
         hash_before = conn.execute(
-            "SELECT key_hash FROM jsearch_keys WHERE id = ?", (key_id,)).fetchone()[0]
+            "SELECT key_hash FROM jsearch_keys WHERE id = ?", (key_id,)
+        ).fetchone()[0]
         conn.close()
 
-        r = client.request("PUT", "/api/jsearch/update-key", data={
-            "key_id": str(key_id), "api_key": "outra-chave-que-sera-ignorada", "description": "depois",
-        })
+        r = client.request(
+            "PUT",
+            "/api/jsearch/update-key",
+            data={
+                "key_id": str(key_id),
+                "api_key": "outra-chave-que-sera-ignorada",
+                "description": "depois",
+            },
+        )
         assert r.status_code == 200
         assert r.json()["success"] is True
 
         conn = sqlite3.connect(isolated_db)
         row = conn.execute(
-            "SELECT key_hash, description FROM jsearch_keys WHERE id = ?", (key_id,)).fetchone()
+            "SELECT key_hash, description FROM jsearch_keys WHERE id = ?", (key_id,)
+        ).fetchone()
         dump = " ".join(str(x) for x in conn.iterdump())
         conn.close()
-        assert row[0] == hash_before          # hash intacto
-        assert row[1] == "depois"             # descrição atualizada
+        assert row[0] == hash_before  # hash intacto
+        assert row[1] == "depois"  # descrição atualizada
         assert "outra-chave-que-sera-ignorada" not in dump
 
     def test_legacy_db_migration_drops_plaintext_column(self, tmp_path):
         """DB legado COM coluna api_key: init_market_db remove a coluna e
         preserva hash/prefixo/descrição das linhas existentes."""
         import market_service
+
         db = tmp_path / "legacy_jsearch.db"
         conn = sqlite3.connect(db)
         conn.execute("""
@@ -679,8 +762,7 @@ class TestJSearchNoPlaintext:
 
         conn = sqlite3.connect(db)
         cols = [r[1] for r in conn.execute("PRAGMA table_info(jsearch_keys)")]
-        row = conn.execute(
-            "SELECT key_hash, key_prefix, description FROM jsearch_keys").fetchone()
+        row = conn.execute("SELECT key_hash, key_prefix, description FROM jsearch_keys").fetchone()
         conn.close()
         assert "api_key" not in cols
         assert row == ("abc123", "abc1…34", "chave antiga")
@@ -736,17 +818,32 @@ class TestSemanticFitValidation:
 
     def test_evidence_in_cv_is_kept(self):
         from main import _semantic_fit_validate
+
         cv = "Experiência: Python e PostgreSQL. Gerenciei pipelines com Docker."
         fit = {
             "requisitos": [
-                {"termo": "banco relacional", "tipo": "obrigatorio", "presente": True,
-                 "evidencia": "PostgreSQL", "alias_encontrado": "PostgreSQL"},
-                {"termo": "Inglês", "tipo": "diferencial", "presente": False,
-                 "evidencia": None, "alias_encontrado": None},
+                {
+                    "termo": "banco relacional",
+                    "tipo": "obrigatorio",
+                    "presente": True,
+                    "evidencia": "PostgreSQL",
+                    "alias_encontrado": "PostgreSQL",
+                },
+                {
+                    "termo": "Inglês",
+                    "tipo": "diferencial",
+                    "presente": False,
+                    "evidencia": None,
+                    "alias_encontrado": None,
+                },
             ],
             "sugestoes_de_reescrita": [
-                {"secao": "Experiência", "texto_atual": "Gerenciei pipelines com Docker",
-                 "sugerido": "s", "motivo": "m"},
+                {
+                    "secao": "Experiência",
+                    "texto_atual": "Gerenciei pipelines com Docker",
+                    "sugerido": "s",
+                    "motivo": "m",
+                },
             ],
         }
         out = _semantic_fit_validate(fit, cv)
@@ -757,17 +854,25 @@ class TestSemanticFitValidation:
 
     def test_hallucinated_evidence_is_zeroed(self):
         from main import _semantic_fit_validate
+
         cv = "Experiência: Python e PostgreSQL."
         fit = {
             "requisitos": [
-                {"termo": "Kubernetes", "tipo": "diferencial", "presente": True,
-                 "evidencia": "administrei cluster Kubernetes na empresa X",
-                 "alias_encontrado": "Kubernetes"},
+                {
+                    "termo": "Kubernetes",
+                    "tipo": "diferencial",
+                    "presente": True,
+                    "evidencia": "administrei cluster Kubernetes na empresa X",
+                    "alias_encontrado": "Kubernetes",
+                },
             ],
             "sugestoes_de_reescrita": [
-                {"secao": "Experiência",
-                 "texto_atual": "texto inventado que nao esta no curriculo",
-                 "sugerido": "s", "motivo": "m"},
+                {
+                    "secao": "Experiência",
+                    "texto_atual": "texto inventado que nao esta no curriculo",
+                    "sugerido": "s",
+                    "motivo": "m",
+                },
             ],
         }
         out = _semantic_fit_validate(fit, cv)
@@ -778,6 +883,7 @@ class TestSemanticFitValidation:
 
     def test_evidence_valid_helper_rules(self):
         from main import _semantic_fit_evidence_valid
+
         cv = "Experiência com Python e bancos PostgreSQL no trabalho."
         # Substring exato (normalizado) → válido
         assert _semantic_fit_evidence_valid("PostgreSQL", cv) is True
@@ -793,22 +899,29 @@ class TestSemanticFitValidation:
 # Market: medianas e published_at (regressões do audit)
 # ============================================================================
 
+
 class TestMarketAnalysisZeroJobs:
     def test_zero_jobs_report_shape(self, tmp_path, monkeypatch):
         """0 vagas: summary com jsearch_status específico + mediana None
         (não fabrica mais exp_median=3)."""
         import market_service
+
         db = tmp_path / "market_zero.db"
         market_service.init_market_db(db)
         monkeypatch.delenv("JSEARCH_API_KEY", raising=False)
-        monkeypatch.setattr(market_service, "generate_mock_jobs_if_empty",
-                            lambda *a, **kw: None)
+        monkeypatch.setattr(market_service, "generate_mock_jobs_if_empty", lambda *a, **kw: None)
 
         mock_client = MagicMock()
         result = market_service.run_market_analysis(
-            db_file=db, client=mock_client, selected_model="gpt-4o",
-            job_title="X", target_stack="Y", seniority="Pleno",
-            location="São Paulo", time_window="30 dias", jsearch_api_keys=[],
+            db_file=db,
+            client=mock_client,
+            selected_model="gpt-4o",
+            job_title="X",
+            target_stack="Y",
+            seniority="Pleno",
+            location="São Paulo",
+            time_window="30 dias",
+            jsearch_api_keys=[],
         )
         s = result["summary"]
         assert s["total_jobs_scanned"] == 0
@@ -817,36 +930,47 @@ class TestMarketAnalysisZeroJobs:
         assert result["statistics"]["exp_years_median"] is None
 
 
-
 class TestMarketMedian:
     def test_odd_list_picks_middle(self):
         import market_service
+
         assert market_service._median([1.0, 3.0, 2.0]) == 2.0
 
     def test_even_list_averages_two_central(self):
         import market_service
+
         assert market_service._median([1.0, 2.0, 3.0, 4.0]) == 2.5
 
     def test_empty_list_returns_none(self):
         import market_service
-        assert market_service._median([]) is None
 
+        assert market_service._median([]) is None
 
 
 class TestJSearchPublishedAt:
     def test_build_jobs_captures_job_date_posted(self):
         import market_service
-        raw = [{
-            "job_id": "j-1", "job_title": "Dev", "employer_name": "ACME",
-            "job_description": "desc", "job_country": "br",
-            "job_date_posted": "2026-10-01T10:00:00Z",
-        }]
+
+        raw = [
+            {
+                "job_id": "j-1",
+                "job_title": "Dev",
+                "employer_name": "ACME",
+                "job_description": "desc",
+                "job_country": "br",
+                "job_date_posted": "2026-10-01T10:00:00Z",
+            }
+        ]
         jobs = market_service._build_jobs_from_raw(raw, "br")
         assert jobs[0]["published_at"] == "2026-10-01T10:00:00Z"
 
     def test_parse_posted_at_formats_and_fallbacks(self):
         import market_service
-        assert market_service._parse_jsearch_posted_at("2026-10-01T10:00:00Z") == "2026-10-01T10:00:00+00:00"
+
+        assert (
+            market_service._parse_jsearch_posted_at("2026-10-01T10:00:00Z")
+            == "2026-10-01T10:00:00+00:00"
+        )
         assert market_service._parse_jsearch_posted_at("2026-10-01") == "2026-10-01T00:00:00"
         assert market_service._parse_jsearch_posted_at(None) is None
         assert market_service._parse_jsearch_posted_at("data-invalida") is None
@@ -855,6 +979,7 @@ class TestJSearchPublishedAt:
 # ============================================================================
 # Simulador de Recrutador CV × Vaga (LLM) — /api/cv/recruiter-sim
 # ============================================================================
+
 
 class TestRecruiterSimEndpoint:
     def test_short_description_returns_400(self, client):
@@ -895,6 +1020,7 @@ class TestRecruiterSimValidation:
 
     def test_normalizes_and_truncates(self):
         from main import _recruiter_sim_validate
+
         sim = {
             "veredito": "DUVIDA",
             "confianca": 12,
@@ -911,6 +1037,7 @@ class TestRecruiterSimValidation:
 
     def test_invalid_verdict_and_confidence_fall_back(self):
         from main import _recruiter_sim_validate
+
         out = _recruiter_sim_validate({"veredito": "nao_sei", "confianca": "alto"})
         assert out["veredito"] == "duvida"
         assert out["confianca"] == 5
@@ -922,6 +1049,7 @@ class TestRecruiterSimValidation:
 # ============================================================================
 # Geração de Cover Letter CV × Vaga (LLM) — /api/cv/cover-letter
 # ============================================================================
+
 
 class TestCoverLetterEndpoint:
     def test_short_description_returns_400(self, client):
@@ -972,6 +1100,7 @@ class TestCoverLetterValidation:
 
     def test_hallucinated_facts_are_dropped(self):
         from main import _cover_letter_validate
+
         cv = "Experiência: Python e PostgreSQL. Gerenciei pipelines com Docker."
         carta = {
             "texto": "Prezado(a) Senhor(a), tenho experiência com Docker...",
@@ -987,6 +1116,7 @@ class TestCoverLetterValidation:
 
     def test_invalid_formato_falls_back_to_requested(self):
         from main import _cover_letter_validate
+
         carta = {"texto": "abc", "formato": "ultra", "fatos_usados": []}
         out = _cover_letter_validate(carta, "cv texto", "curta")
         assert out["formato"] == "curta"
@@ -995,6 +1125,7 @@ class TestCoverLetterValidation:
 
     def test_non_string_texto_and_fatos_are_cleared(self):
         from main import _cover_letter_validate
+
         out = _cover_letter_validate(
             {"texto": 123, "formato": "curta", "fatos_usados": "nao-lista"},
             "cv texto",
@@ -1005,6 +1136,7 @@ class TestCoverLetterValidation:
 
     def test_formato_case_insensitive_and_deduped(self):
         from main import _cover_letter_validate
+
         cv = "Experiência: Python e PostgreSQL."
         carta = {
             "texto": "carta",
@@ -1085,7 +1217,11 @@ class TestCVDiffEndpoint:
                 "/api/cv/diff",
                 files={
                     "cv_file_novo": ("cv_novo.txt", CV_DIFF_NOVO.encode("utf-8"), "text/plain"),
-                    "cv_file_anterior": ("cv_antigo.txt", CV_DIFF_ANTIGO.encode("utf-8"), "text/plain"),
+                    "cv_file_anterior": (
+                        "cv_antigo.txt",
+                        CV_DIFF_ANTIGO.encode("utf-8"),
+                        "text/plain",
+                    ),
                 },
             )
         assert r.status_code == 400
@@ -1097,12 +1233,14 @@ class TestCVDiffDeterministic:
 
     def test_metrics_grow_in_new_version(self):
         from main import _diff_cv_deterministic
+
         diff = _diff_cv_deterministic(CV_DIFF_ANTIGO, CV_DIFF_NOVO)
         assert diff["metricas_numericas"]["anterior"] == 0
         assert diff["metricas_numericas"]["novo"] >= 3
 
     def test_bullets_grow_in_new_version(self):
         from main import _diff_cv_deterministic
+
         diff = _diff_cv_deterministic(CV_DIFF_ANTIGO, CV_DIFF_NOVO)
         assert diff["bullets_experiencia"]["novo"] > diff["bullets_experiencia"]["anterior"]
         # A seção de formação (bullets depois de "Formação") não conta
@@ -1110,6 +1248,7 @@ class TestCVDiffDeterministic:
 
     def test_terms_added_and_removed(self):
         from main import _diff_cv_deterministic
+
         diff = _diff_cv_deterministic(CV_DIFF_ANTIGO, CV_DIFF_NOVO)
         # "PostgreSQL" só aparece (2+) na nova → adicionado
         assert "postgresql" in diff["termos_adicionados"]
@@ -1118,6 +1257,7 @@ class TestCVDiffDeterministic:
 
     def test_identical_texts_yield_no_delta(self):
         from main import _diff_cv_deterministic
+
         diff = _diff_cv_deterministic(CV_DIFF_ANTIGO, CV_DIFF_ANTIGO)
         assert diff["bullets_experiencia"]["anterior"] == diff["bullets_experiencia"]["novo"]
         assert diff["metricas_numericas"]["anterior"] == diff["metricas_numericas"]["novo"]
@@ -1131,17 +1271,30 @@ class TestCVDiffValidation:
 
     def test_hallucinated_evidence_is_zeroed(self):
         from main import _diff_cv_validate
+
         antigo = "Experiência: Python e PostgreSQL. Gerenciei pipelines com Docker."
         novo = "Experiência: Python, PostgreSQL e Kubernetes. Gerenciei pipelines com Docker."
         narrativa = {
             "resumo": "Saldo positivo: novas skills e métricas.",
             "melhorias": [
-                {"item": "Kubernetes adicionado", "evidencia_antiga": None, "evidencia_nova": "Kubernetes"},
-                {"item": "Alucinação", "evidencia_antiga": None, "evidencia_nova": "certificação AWS que não existe no CV"},
+                {
+                    "item": "Kubernetes adicionado",
+                    "evidencia_antiga": None,
+                    "evidencia_nova": "Kubernetes",
+                },
+                {
+                    "item": "Alucinação",
+                    "evidencia_antiga": None,
+                    "evidencia_nova": "certificação AWS que não existe no CV",
+                },
                 "item solto sem evidência",
             ],
             "piorou": [
-                {"item": "Referência sumiu", "evidencia_antiga": "texto inventado fora do CV", "evidencia_nova": None},
+                {
+                    "item": "Referência sumiu",
+                    "evidencia_antiga": "texto inventado fora do CV",
+                    "evidencia_nova": None,
+                },
             ],
             "recomendacao_proxima": 42,
         }
@@ -1150,7 +1303,11 @@ class TestCVDiffValidation:
         # Evidência que não existe no texto da nova versão → zerada
         assert out["melhorias"][1]["evidencia_nova"] is None
         # Item string puro é normalizado e fica com evidências null
-        assert out["melhorias"][2] == {"item": "item solto sem evidência", "evidencia_antiga": None, "evidencia_nova": None}
+        assert out["melhorias"][2] == {
+            "item": "item solto sem evidência",
+            "evidencia_antiga": None,
+            "evidencia_nova": None,
+        }
         # Evidência que não existe no texto da versão antiga → zerada
         assert out["piorou"][0]["evidencia_antiga"] is None
         # Campos não-string viram ""
@@ -1159,6 +1316,7 @@ class TestCVDiffValidation:
 
     def test_valid_evidence_is_kept(self):
         from main import _diff_cv_validate
+
         antigo = "Experiência: Python e PostgreSQL."
         novo = "Experiência: Python, PostgreSQL e Docker."
         narrativa = {
@@ -1179,10 +1337,12 @@ class TestCVDiffValidation:
 # load_dotenv no topo do main (.env deixa de ser inócuo)
 # ============================================================================
 
+
 class TestLoadDotenv:
     def test_main_wired_to_load_dotenv(self):
         """O main importa load_dotenv (chamado no topo do módulo)."""
         import main
+
         assert hasattr(main, "load_dotenv")
 
     def test_load_dotenv_called_before_first_key_read(self):
@@ -1192,6 +1352,7 @@ class TestLoadDotenv:
         from pathlib import Path
 
         import main
+
         src = Path(main.__file__).read_text(encoding="utf-8")
         load_idx = src.index("load_dotenv(")
         routes_idx = src.index("from cv_routes import")
@@ -1201,6 +1362,7 @@ class TestLoadDotenv:
         """python-dotenv carrega .env para o os.environ; variável já definida
         no sistema prevalece (override=False)."""
         from dotenv import load_dotenv
+
         env_file = tmp_path / ".env"
         env_file.write_text(
             "TRIVOR_TESTE_SENTINELA=valor-do-env\nTRIVOR_TESTE_OVERRIDE=dois\n",
@@ -1221,6 +1383,7 @@ class TestLoadDotenv:
 # Market: regressão de persistência + heurística de salário
 # ============================================================================
 
+
 def _make_llm_response(payload):
     """Resposta fake no formato chat.completions.create (LLM mockado)."""
     mock_message = MagicMock()
@@ -1232,8 +1395,6 @@ def _make_llm_response(payload):
     return mock_response
 
 
-
-
 class TestMarketAnalysisPersistence:
     """Regressão (audit item 1): a conexão do loop de persistência NÃO pode
     ser fechada antes dos INSERTs — com ≥1 vaga relevante, o código antigo
@@ -1242,6 +1403,7 @@ class TestMarketAnalysisPersistence:
 
     def test_persists_relevant_jobs_into_market_jobs(self, tmp_path, monkeypatch):
         import market_service
+
         db = tmp_path / "market_persist.db"
         market_service.init_market_db(db)
         monkeypatch.delenv("JSEARCH_API_KEY", raising=False)
@@ -1253,9 +1415,16 @@ class TestMarketAnalysisPersistence:
             conn.execute(
                 "INSERT INTO market_raw_jobs (id, title, company, description, location, modality, source, source_url) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                ("raw-persist-1", "Python Developer Pleno", "ACME",
-                 "Buscamos dev Python com Django. Salário: R$ 8.000 a 12.000.",
-                 "São Paulo", "Remoto", "test", ""),
+                (
+                    "raw-persist-1",
+                    "Python Developer Pleno",
+                    "ACME",
+                    "Buscamos dev Python com Django. Salário: R$ 8.000 a 12.000.",
+                    "São Paulo",
+                    "Remoto",
+                    "test",
+                    "",
+                ),
             )
             conn.commit()
             conn.close()
@@ -1263,25 +1432,35 @@ class TestMarketAnalysisPersistence:
         monkeypatch.setattr(market_service, "generate_mock_jobs_if_empty", _fake_generate)
 
         mock_client = MagicMock()
-        mock_client.chat.completions.create.return_value = _make_llm_response([{
-            "is_relevant": True,
-            "rejection_reason": None,
-            "role_level": "Pleno",
-            "exp_years_min": 2,
-            "exp_years_max": 4,
-            "requirements": ["Python", "Django"],
-            "nice_to_have": [],
-            "soft_skills": [],
-            "certifications": [],
-            "salary_min": 8000,
-            "salary_max": 12000,
-            "currency": "BRL",
-        }])
+        mock_client.chat.completions.create.return_value = _make_llm_response(
+            [
+                {
+                    "is_relevant": True,
+                    "rejection_reason": None,
+                    "role_level": "Pleno",
+                    "exp_years_min": 2,
+                    "exp_years_max": 4,
+                    "requirements": ["Python", "Django"],
+                    "nice_to_have": [],
+                    "soft_skills": [],
+                    "certifications": [],
+                    "salary_min": 8000,
+                    "salary_max": 12000,
+                    "currency": "BRL",
+                }
+            ]
+        )
 
         result = market_service.run_market_analysis(
-            db_file=db, client=mock_client, selected_model="gpt-4o",
-            job_title="Python Dev", target_stack="Python, Django", seniority="Pleno",
-            location="São Paulo", time_window="30 dias", jsearch_api_keys=[],
+            db_file=db,
+            client=mock_client,
+            selected_model="gpt-4o",
+            job_title="Python Dev",
+            target_stack="Python, Django",
+            seniority="Pleno",
+            location="São Paulo",
+            time_window="30 dias",
+            jsearch_api_keys=[],
         )
 
         # A análise terminou sem 500 e a vaga relevante persistiu no DB
@@ -1295,6 +1474,7 @@ class TestMarketAnalysisPersistence:
         """Audit item 7: jsearch_status/jsearch_message presentes no caminho
         principal também (não só no caminho 0-vagas)."""
         import market_service
+
         db = tmp_path / "market_persist2.db"
         market_service.init_market_db(db)
         monkeypatch.delenv("JSEARCH_API_KEY", raising=False)
@@ -1304,8 +1484,16 @@ class TestMarketAnalysisPersistence:
             conn.execute(
                 "INSERT INTO market_raw_jobs (id, title, company, description, location, modality, source, source_url) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                ("raw-js-1", "Python Developer Pleno", "ACME",
-                 "Buscamos dev Python com Django.", "São Paulo", "Remoto", "test", ""),
+                (
+                    "raw-js-1",
+                    "Python Developer Pleno",
+                    "ACME",
+                    "Buscamos dev Python com Django.",
+                    "São Paulo",
+                    "Remoto",
+                    "test",
+                    "",
+                ),
             )
             conn.commit()
             conn.close()
@@ -1313,25 +1501,39 @@ class TestMarketAnalysisPersistence:
         monkeypatch.setattr(market_service, "generate_mock_jobs_if_empty", _fake_generate)
 
         mock_client = MagicMock()
-        mock_client.chat.completions.create.return_value = _make_llm_response([{
-            "is_relevant": True,
-            "rejection_reason": None,
-            "role_level": "Pleno",
-            "exp_years_min": 2, "exp_years_max": 4,
-            "requirements": ["Python"], "nice_to_have": [],
-            "soft_skills": [], "certifications": [],
-            "salary_min": None, "salary_max": None, "currency": None,
-        }])
+        mock_client.chat.completions.create.return_value = _make_llm_response(
+            [
+                {
+                    "is_relevant": True,
+                    "rejection_reason": None,
+                    "role_level": "Pleno",
+                    "exp_years_min": 2,
+                    "exp_years_max": 4,
+                    "requirements": ["Python"],
+                    "nice_to_have": [],
+                    "soft_skills": [],
+                    "certifications": [],
+                    "salary_min": None,
+                    "salary_max": None,
+                    "currency": None,
+                }
+            ]
+        )
 
         result = market_service.run_market_analysis(
-            db_file=db, client=mock_client, selected_model="gpt-4o",
-            job_title="Python Dev", target_stack="Python, Django", seniority="Pleno",
-            location="São Paulo", time_window="30 dias", jsearch_api_keys=[],
+            db_file=db,
+            client=mock_client,
+            selected_model="gpt-4o",
+            job_title="Python Dev",
+            target_stack="Python, Django",
+            seniority="Pleno",
+            location="São Paulo",
+            time_window="30 dias",
+            jsearch_api_keys=[],
         )
         s = result["summary"]
         assert s["jsearch_status"] == "ok"
         assert "JSearch não utilizada" in s["jsearch_message"]
-
 
 
 class TestSalaryHeuristic:
@@ -1340,12 +1542,14 @@ class TestSalaryHeuristic:
 
     def test_single_value_8000(self):
         import market_service
+
         r = market_service.heuristic_extract("Desenvolvedor Python. Salário: R$ 8.000")
         assert r.get("salary_min") == 8000.0
         assert r.get("salary_max") == 8000.0
 
     def test_single_value_8000_00(self):
         import market_service
+
         r = market_service.heuristic_extract("Salário: R$ 8.000,00")
         assert r.get("salary_min") == 8000.0
         assert r.get("salary_max") == 8000.0
@@ -1353,13 +1557,16 @@ class TestSalaryHeuristic:
     def test_keyboard_and_black_do_not_corrupt(self):
         # 'k' de 'keyboard'/'Black' NÃO multiplica por 1000
         import market_service
+
         r = market_service.heuristic_extract(
-            "Suporte a teclado keyboard e linha Black. Salário: R$ 3.000")
+            "Suporte a teclado keyboard e linha Black. Salário: R$ 3.000"
+        )
         assert r.get("salary_min") == 3000.0
         assert r.get("salary_max") == 3000.0
 
     def test_k_suffix_multiplies(self):
         import market_service
+
         r = market_service.heuristic_extract("Salário de R$ 5k")
         assert r.get("salary_min") == 5000.0
         assert r.get("salary_max") == 7500.0
@@ -1367,6 +1574,7 @@ class TestSalaryHeuristic:
     def test_anual_word_alone_does_not_divide(self):
         # 'plano anual de saúde' NÃO divide o salário mensal por 12
         import market_service
+
         r = market_service.heuristic_extract("Salário: R$ 4.000 + plano anual de saúde")
         assert r.get("salary_min") == 4000.0
         assert r.get("salary_max") == 4000.0
@@ -1374,13 +1582,16 @@ class TestSalaryHeuristic:
     def test_annual_salary_divided_by_12(self):
         # 'Salário anual de R$ 60.000' → mensal 5.000
         import market_service
+
         r = market_service.heuristic_extract("Salário anual de R$ 60.000")
         assert r.get("salary_min") == 5000.0
         assert r.get("salary_max") == 5000.0
 
+
 # ============================================================================
 # Teste de conexão do provedor de IA (ping de custo mínimo)
 # ============================================================================
+
 
 class _FakeUsage:
     prompt_tokens = 1
@@ -1454,17 +1665,21 @@ class TestConnectionPingEndpoint:
 # Detector de abreviações — regressão do falso-positivo "js" em Next.js
 # ============================================================================
 
+
 class TestDetectAbbreviations:
     def test_framework_js_suffixes_not_flagged(self):
         from main import _detect_abbreviations
+
         r = _detect_abbreviations("Stack: Next.js, React.js, Node.js e Express.js")
         assert [e["tipo"] for e in r] == []
 
     def test_lone_js_is_flagged(self):
         from main import _detect_abbreviations
+
         r = _detect_abbreviations("domina js a 5 anos")
         assert [e["tipo"] for e in r] == ["abreviacao"]
 
     def test_compound_js_names_not_flagged(self):
         from main import _detect_abbreviations
+
         assert _detect_abbreviations("Conheço JSX, NodeJS e TypeScript") == []

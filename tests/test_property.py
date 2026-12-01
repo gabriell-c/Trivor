@@ -8,6 +8,7 @@ backend/market_service.py — invariantes das funções, não o output de hoje:
 - _is_garbage_requirement: entrada só dígitos/pontuação é sempre lixo
 - _keyword_score: score permissivo, nunca zera
 """
+
 import sys
 from pathlib import Path
 
@@ -27,16 +28,21 @@ _SURROGATES = [chr(c) for c in range(0xD800, 0xDC00, 16)] + ["a", "b", "ç", "é
 
 
 class TestParseBrNumber:
-    """'8.000' é milhar, '8.000,50' é 8000.5 — o parser nunca troca os papéis."""
+    """'8.000' é milhar, '8.000,50' é 8000.5 — o parser nunca troca os papéis.
+
+    Os inputs são limitados a faixas REALISTAS (até ~10 mi): acima de 2^53 o
+    double perde precisão e a tolerância absoluta (< 1e-6) deixa de fazer
+    sentido — o parser é de valores monetários/anos, não de inteiros de 64
+    bits. Sem o teto, o hypothesis sorteava reais=2^53 e dava flake."""
 
     @_FAST
-    @given(st.integers(min_value=0))
+    @given(st.integers(min_value=0, max_value=10_000_000))
     def test_inteiro_groupado_br(self, n: int):
         s = f"{n:,}".replace(",", ".")
         assert ms._parse_br_number(s) == float(n)
 
     @_FAST
-    @given(st.integers(min_value=0), st.integers(min_value=0, max_value=99))
+    @given(st.integers(min_value=0, max_value=10_000_000), st.integers(min_value=0, max_value=99))
     def test_centavos_br(self, reais: int, centavos: int):
         s = f"{reais:,}".replace(",", ".") + f",{centavos:02d}"
         esperado = reais + centavos / 100

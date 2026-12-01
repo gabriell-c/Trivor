@@ -88,13 +88,18 @@ def _fetch_jsearch_jobs(
             continue
 
         if api_key in rate_limited_keys:
-            logger.debug(f"[JSearch] Pulando chave {_mask_jsearch_key(api_key)} (rate-limited nesta sessão)")
+            logger.debug(
+                f"[JSearch] Pulando chave {_mask_jsearch_key(api_key)} (rate-limited nesta sessão)"
+            )
             continue
         keys_tried.append(api_key)
-        req = urllib.request.Request(url_template, headers={
-            "X-API-Key": api_key,
-            "Accept": "application/json",
-        })
+        req = urllib.request.Request(
+            url_template,
+            headers={
+                "X-API-Key": api_key,
+                "Accept": "application/json",
+            },
+        )
         try:
             with urllib.request.urlopen(req, timeout=30) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
@@ -103,7 +108,9 @@ def _fetch_jsearch_jobs(
                 raw_jobs = data.get("data", {}).get("jobs", [])
                 remaining = resp.headers.get("x-ratelimit-remaining")
                 total = resp.headers.get("x-ratelimit-limit")
-                logger.info(f"[JSearch] Chave {_mask_jsearch_key(api_key)} → {len(raw_jobs)} vagas | rate: {remaining}/{total}")
+                logger.info(
+                    f"[JSearch] Chave {_mask_jsearch_key(api_key)} → {len(raw_jobs)} vagas | rate: {remaining}/{total}"
+                )
                 # Filtra vagas pelo país esperado — chaves diferentes podem retornar países errados
                 expected = country.lower()
                 if expected == "br":
@@ -111,12 +118,32 @@ def _fetch_jsearch_jobs(
                     # (JSearch marca Puerto Rico como BR, mas localização é PR)
                     # NOTE: não rejeita jobs com job_country vazio — pode ser vaga BR sem país definido
                     _SKIP_LOC_TERMS = {
-                        "puerto rico", "puerto ", " pr,", " pr ",
-                        "united states", "usa,", "usa ",
-                        "united kingdom", "uk,", "uk ", "inglaterra", "londres",
-                        "netherlands", "holanda", "mexico", "espanha", "españa",
-                        "canadá", "canada", "portugal", "frança", "france",
-                        "trøndelag", "snåsa", "san german", "são tomé",
+                        "puerto rico",
+                        "puerto ",
+                        " pr,",
+                        " pr ",
+                        "united states",
+                        "usa,",
+                        "usa ",
+                        "united kingdom",
+                        "uk,",
+                        "uk ",
+                        "inglaterra",
+                        "londres",
+                        "netherlands",
+                        "holanda",
+                        "mexico",
+                        "espanha",
+                        "españa",
+                        "canadá",
+                        "canada",
+                        "portugal",
+                        "frança",
+                        "france",
+                        "trøndelag",
+                        "snåsa",
+                        "san german",
+                        "são tomé",
                     }
                     filtered_raw = []
                     for j in raw_jobs:
@@ -137,12 +164,16 @@ def _fetch_jsearch_jobs(
                 else:
                     # Para internacional: aceita US explícito ou vago (remoto global)
                     filtered_raw = [
-                        j for j in raw_jobs
-                        if (j.get("job_country") or "").lower() in (expected, "usa", "united states", "")
+                        j
+                        for j in raw_jobs
+                        if (j.get("job_country") or "").lower()
+                        in (expected, "usa", "united states", "")
                     ]
                 skipped = len(raw_jobs) - len(filtered_raw)
                 if skipped > 0:
-                    logger.warning(f"[JSearch] Chave {_mask_jsearch_key(api_key)} filtrou {skipped} vagas de país errado ({expected})")
+                    logger.warning(
+                        f"[JSearch] Chave {_mask_jsearch_key(api_key)} filtrou {skipped} vagas de país errado ({expected})"
+                    )
                 all_raw_jobs.extend(filtered_raw)
                 # Uso lido dos headers desta chave específica — nunca de outra
                 if remaining:
@@ -150,10 +181,14 @@ def _fetch_jsearch_jobs(
                 if total:
                     uso_por_chave.setdefault(api_key, [None, None])[1] = int(total)
             else:
-                logger.warning(f"[JSearch] Chave {_mask_jsearch_key(api_key)} retornou erro: {data.get('message', 'unknown')}")
+                logger.warning(
+                    f"[JSearch] Chave {_mask_jsearch_key(api_key)} retornou erro: {data.get('message', 'unknown')}"
+                )
         except urllib.error.HTTPError as e:
             if e.code == 403:
-                logger.warning(f"[JSearch] Chave {_mask_jsearch_key(api_key)} 403 (sem créditos ou inválida), tentando próxima...")
+                logger.warning(
+                    f"[JSearch] Chave {_mask_jsearch_key(api_key)} 403 (sem créditos ou inválida), tentando próxima..."
+                )
                 rate_limited_keys.add(api_key)
                 continue
             elif e.code == 429:
@@ -169,13 +204,21 @@ def _fetch_jsearch_jobs(
         # Throttle between key attempts to avoid IP rate limit
         time.sleep(max(0.5, _JSEARCH_MIN_DELAY))
 
-    # If ALL keys were rate-limited, wait longer before next query
-    if len(rate_limited_keys) >= len(api_keys) and api_keys:
-        logger.warning(f"[JSearch] Todas as {len(api_keys)} chaves rate-limited. Aguardando {_RATE_LIMIT_ALL_SLEEP}s...")
+    # If ALL keys were rate-limited, wait longer before next query.
+    # Compara contra as chaves EFETIVAS (não-brancas): um slot vazio em
+    # api_keys não conta como "chave que pode rate-limitar", senão o
+    # backoff global (15s) nunca dispara quando todas as chaves reais estouraram.
+    effective_keys = [k for k in api_keys if k and k.strip()]
+    if effective_keys and len(rate_limited_keys) >= len(effective_keys):
+        logger.warning(
+            f"[JSearch] Todas as {len(effective_keys)} chaves rate-limited. Aguardando {_RATE_LIMIT_ALL_SLEEP}s..."
+        )
         time.sleep(_RATE_LIMIT_ALL_SLEEP)
 
     jobs = _build_jobs_from_raw(all_raw_jobs, country)
-    logger.info(f"[JSearch] Query {query!r}: {len(jobs)} vagas agregadas de {len(keys_tried)} chave(s)")
+    logger.info(
+        f"[JSearch] Query {query!r}: {len(jobs)} vagas agregadas de {len(keys_tried)} chave(s)"
+    )
     return jobs, {k: tuple(v) for k, v in uso_por_chave.items()}
 
 
@@ -195,9 +238,7 @@ def _build_jobs_from_raw(raw_jobs: list, default_country: str) -> list[dict]:
         highlights = j.get("job_highlights", {})
         highlights_text = ""
         if isinstance(highlights, dict):
-            highlights_text = " ".join(
-                f"{k}: {', '.join(v)}" for k, v in highlights.items() if v
-            )
+            highlights_text = " ".join(f"{k}: {', '.join(v)}" for k, v in highlights.items() if v)
 
         # Monta descrição completa
         desc_parts = []
@@ -234,19 +275,21 @@ def _build_jobs_from_raw(raw_jobs: list, default_country: str) -> list[dict]:
         # Fonte
         publisher = j.get("job_publisher", "JSearch")
 
-        jobs.append({
-            "title": j.get("job_title", "Unknown"),
-            "company": j.get("employer_name", "Unknown"),
-            "description": description,
-            "location": location,
-            "modality": modality,
-            "source": publisher,
-            "source_url": apply_link,
-            "seniority": "",
-            "job_id": j.get("job_id", ""),
-            "job_country": job_country,
-            "published_at": j.get("job_date_posted", ""),
-        })
+        jobs.append(
+            {
+                "title": j.get("job_title", "Unknown"),
+                "company": j.get("employer_name", "Unknown"),
+                "description": description,
+                "location": location,
+                "modality": modality,
+                "source": publisher,
+                "source_url": apply_link,
+                "seniority": "",
+                "job_id": j.get("job_id", ""),
+                "job_country": job_country,
+                "published_at": j.get("job_date_posted", ""),
+            }
+        )
     return jobs
 
 
@@ -267,7 +310,13 @@ def _get_geo_keywords(location: str) -> list[str]:
     return ["Brasil", "Brazil", "remoto Brasil", "vaga Brasil"]
 
 
-def generate_mock_jobs_if_empty(db_file: Path, job_title: str = "Desenvolvedor Backend", jsearch_api_keys: list[str] | None = None, date_posted: str = "all", location: str = "Remoto Nacional"):
+def generate_mock_jobs_if_empty(
+    db_file: Path,
+    job_title: str = "Desenvolvedor Backend",
+    jsearch_api_keys: list[str] | None = None,
+    date_posted: str = "all",
+    location: str = "Remoto Nacional",
+):
     """Preenche a base de vagas quando está vazia.
     Se jsearch_api_keys (lista) for fornecido, tenta buscar vagas reais primeiro
     (com JSEARCH_API_KEY do ambiente como chave sintética extra).
@@ -340,8 +389,14 @@ def generate_mock_jobs_if_empty(db_file: Path, job_title: str = "Desenvolvedor B
                 def _fetch_single_query(q, keys_subset=None, date_posted="all"):
                     """Executa uma query; aceita um subconjunto de chaves para distribuir a pressão de IP."""
                     keys = keys_subset if keys_subset else valid_keys
-                    return _fetch_jsearch_jobs(q, country=country, language=language,
-                                               num_pages=12, api_keys=keys, date_posted=date_posted)
+                    return _fetch_jsearch_jobs(
+                        q,
+                        country=country,
+                        language=language,
+                        num_pages=12,
+                        api_keys=keys,
+                        date_posted=date_posted,
+                    )
 
                 # Divide as chaves válidas em 6 subconjuntos, o mais uniformemente possível
                 def _split_keys(keys, n):
@@ -376,7 +431,9 @@ def generate_mock_jobs_if_empty(db_file: Path, job_title: str = "Desenvolvedor B
                     batch_queries = queries[batch_idx * batch_size : (batch_idx + 1) * batch_size]
                     # Cada query recebe um subconjunto de chaves distinto (deslocamento round-robin)
 
-                    with ThreadPoolExecutor(max_workers=min(len(batch_queries), max_concurrent)) as executor:
+                    with ThreadPoolExecutor(
+                        max_workers=min(len(batch_queries), max_concurrent)
+                    ) as executor:
                         futures = {}
                         for i, q in enumerate(batch_queries):
                             # Cada query usa um subconjunto de chaves com deslocamento próprio, para distribuir ainda mais a pressão de IP
@@ -384,7 +441,9 @@ def generate_mock_jobs_if_empty(db_file: Path, job_title: str = "Desenvolvedor B
                             inner_subset = key_subsets[inner_offset]
                             # L4: a janela escolhida na UI (date_posted) tem que
                             # chegar no fetch — antes vinha o default "month"
-                            futures[executor.submit(_fetch_single_query, q, inner_subset, date_posted)] = q
+                            futures[
+                                executor.submit(_fetch_single_query, q, inner_subset, date_posted)
+                            ] = q
 
                         for future in as_completed(futures):
                             q = futures[future]
@@ -403,10 +462,12 @@ def generate_mock_jobs_if_empty(db_file: Path, job_title: str = "Desenvolvedor B
                                     dedup_key = f"api:{raw_jid}"
                                 else:
                                     dedup_key = hashlib.md5(
-                                        f"{j.get('title','')}|{j.get('company','')}|{j.get('location','')}"
-                                        .encode()).hexdigest()
+                                        f"{j.get('title', '')}|{j.get('company', '')}|{j.get('location', '')}".encode()
+                                    ).hexdigest()
                                 all_jobs[dedup_key] = j
-                            logger.info(f"[MARKET] Query {q!r}: {len(jobs)} novas, {len(all_jobs)-dup_before} únicas")
+                            logger.info(
+                                f"[MARKET] Query {q!r}: {len(jobs)} novas, {len(all_jobs) - dup_before} únicas"
+                            )
                             _fundir_uso(uso)
                             # Registra a query falha (0 resultados) para o retry posterior
                             if len(jobs) == 0:
@@ -419,20 +480,36 @@ def generate_mock_jobs_if_empty(db_file: Path, job_title: str = "Desenvolvedor B
                 for retry_attempt in range(1, max_retries + 1):
                     if not failed_queries:
                         break
-                    logger.info(f"[MARKET] Retry attempt {retry_attempt}: {len(failed_queries)} queries failed, waiting {_RETRY_BASE_DELAY * retry_attempt}s")
+                    logger.info(
+                        f"[MARKET] Retry attempt {retry_attempt}: {len(failed_queries)} queries failed, waiting {_RETRY_BASE_DELAY * retry_attempt}s"
+                    )
                     time.sleep(_RETRY_BASE_DELAY * retry_attempt)
                     still_failed = []
                     for q in failed_queries:
                         subset_offset = (retry_attempt + failed_queries.index(q)) % len(key_subsets)
                         subset = key_subsets[subset_offset]
+                        # Mesmo fallback do primeiro caminho (_fetch_single_query):
+                        # subconjunto vazio (acontece quando há <6 chaves) usa
+                        # todas as chaves válidas — antes o retry passava []
+                        # direto ao fetch, que devolve ([]) e a query "falhava"
+                        # para sempre em configurações com 1-2 chaves.
+                        keys = subset if subset else valid_keys
                         try:
-                            jobs, uso = _fetch_jsearch_jobs(q, country=country, language=language,
-                                                                  num_pages=6, api_keys=subset, date_posted=date_posted)
+                            jobs, uso = _fetch_jsearch_jobs(
+                                q,
+                                country=country,
+                                language=language,
+                                num_pages=6,
+                                api_keys=keys,
+                                date_posted=date_posted,
+                            )
                         except Exception as e:
                             logger.error(f"[MARKET] Retry query {q!r} falhou: {e}")
                             jobs = []
                             uso = {}
-                        logger.info(f"[MARKET] Retry {retry_attempt} query {q!r}: {len(jobs)} vagas")
+                        logger.info(
+                            f"[MARKET] Retry {retry_attempt} query {q!r}: {len(jobs)} vagas"
+                        )
                         dup_before = len(all_jobs)
                         for j in jobs:
                             raw_jid = j.get("job_id", "")
@@ -440,10 +517,12 @@ def generate_mock_jobs_if_empty(db_file: Path, job_title: str = "Desenvolvedor B
                                 dedup_key = f"api:{raw_jid}"
                             else:
                                 dedup_key = hashlib.md5(
-                                    f"{j.get('title','')}|{j.get('company','')}|{j.get('location','')}"
-                                    .encode()).hexdigest()
+                                    f"{j.get('title', '')}|{j.get('company', '')}|{j.get('location', '')}".encode()
+                                ).hexdigest()
                             all_jobs[dedup_key] = j
-                        logger.info(f"[MARKET] Retry {retry_attempt} query {q!r}: {len(jobs)} novas, {len(all_jobs)-dup_before} únicas")
+                        logger.info(
+                            f"[MARKET] Retry {retry_attempt} query {q!r}: {len(jobs)} novas, {len(all_jobs) - dup_before} únicas"
+                        )
                         _fundir_uso(uso)
                         if len(jobs) == 0:
                             still_failed.append(q)
@@ -452,8 +531,14 @@ def generate_mock_jobs_if_empty(db_file: Path, job_title: str = "Desenvolvedor B
                         break
 
                 sample_jobs = list(all_jobs.values())
-                retry_note = f"com {len(failed_queries)} queries ainda falhas" if failed_queries else "sem retry necessário"
-                logger.info(f"[MARKET] JSearch combinou {len(sample_jobs)} vagas únicas de {len(queries)} queries, {retry_note}")
+                retry_note = (
+                    f"com {len(failed_queries)} queries ainda falhas"
+                    if failed_queries
+                    else "sem retry necessário"
+                )
+                logger.info(
+                    f"[MARKET] JSearch combinou {len(sample_jobs)} vagas únicas de {len(queries)} queries, {retry_note}"
+                )
                 # Atualiza uso no DB — uma linha por chave real (antes:
                 # todo o uso era atribuído a valid_keys[0])
                 for _k, (_rem, _tot) in uso_consolidado.items():
@@ -462,7 +547,9 @@ def generate_mock_jobs_if_empty(db_file: Path, job_title: str = "Desenvolvedor B
 
         # Se JSearch falhou ou não configurado, prossegue com lista vazia (sem dados fabricados)
         if not sample_jobs:
-            logger.info("[MARKET] JSearch sem resultados ou não configurado — prosseguindo com 0 vagas reais")
+            logger.info(
+                "[MARKET] JSearch sem resultados ou não configurado — prosseguindo com 0 vagas reais"
+            )
 
         if sample_jobs:
             conn = _connect_market_db(db_file)  # reabre APENAS p/ os INSERTs
@@ -482,10 +569,23 @@ def generate_mock_jobs_if_empty(db_file: Path, job_title: str = "Desenvolvedor B
                         desc = j["description"] + country_meta
                     else:
                         desc = j["description"]
-                    cursor.execute('''
+                    cursor.execute(
+                        """
                         INSERT INTO market_raw_jobs (id, title, company, description, location, modality, source, source_url, published_at)
                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    ''', (job_id, sanitize(j["title"]), sanitize(j["company"]), sanitize(desc), sanitize(j["location"]), sanitize(j["modality"]), sanitize(j["source"]), source_url, pub_date))
+                    """,
+                        (
+                            job_id,
+                            sanitize(j["title"]),
+                            sanitize(j["company"]),
+                            sanitize(desc),
+                            sanitize(j["location"]),
+                            sanitize(j["modality"]),
+                            sanitize(j["source"]),
+                            source_url,
+                            pub_date,
+                        ),
+                    )
                 conn.commit()
             finally:
                 conn.close()

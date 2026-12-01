@@ -6,7 +6,7 @@ cv_helpers)."""
 
 import logging
 
-_formatter = logging.Formatter('%(asctime)s %(levelname)s %(message)s')
+_formatter = logging.Formatter("%(asctime)s %(levelname)s %(message)s")
 
 
 def get_app_logger(name: str) -> logging.Logger:

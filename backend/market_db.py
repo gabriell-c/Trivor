@@ -162,7 +162,7 @@ def _ensure_jsearch_keys_hash_unique(conn: sqlite3.Connection) -> None:
     # DBs antigos acumulavam várias linhas p/ a MESMA chave (mesmo hash) —
     # consolida mantendo a mais recente; senão o índice único não se cria.
     try:
-        cur = conn.execute('''
+        cur = conn.execute("""
             DELETE FROM jsearch_keys
             WHERE key_hash IS NOT NULL AND rowid NOT IN (
                 SELECT a.rowid FROM jsearch_keys a
@@ -173,17 +173,23 @@ def _ensure_jsearch_keys_hash_unique(conn: sqlite3.Connection) -> None:
                     LIMIT 1
                 )
             )
-        ''')
+        """)
         if cur.rowcount:
-            logger.info(f"[MIGRATION] {cur.rowcount} registro(s) duplicado(s) de jsearch_keys consolidado(s) por key_hash")
+            logger.info(
+                f"[MIGRATION] {cur.rowcount} registro(s) duplicado(s) de jsearch_keys consolidado(s) por key_hash"
+            )
     except sqlite3.Error as exc:
         logger.warning(f"[MIGRATION] consolidação de jsearch_keys por key_hash falhou: {exc}")
     try:
-        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_jsearch_keys_hash ON jsearch_keys (key_hash)")
+        conn.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_jsearch_keys_hash ON jsearch_keys (key_hash)"
+        )
         logger.info("[MIGRATION] jsearch_keys.key_hash passou a ser único (índice criado)")
     except sqlite3.Error as exc:
         # Linhas com key_hash duplicado impedem o índice — loga; upsert segue sem ele
-        logger.warning(f"[MIGRATION] índice único em jsearch_keys.key_hash não criado (linhas duplicadas?): {exc}")
+        logger.warning(
+            f"[MIGRATION] índice único em jsearch_keys.key_hash não criado (linhas duplicadas?): {exc}"
+        )
 
 
 def _mask_jsearch_key(key: str) -> str:
@@ -210,7 +216,8 @@ def _update_jsearch_usage(db_file: Path, key: str, remaining: int, limit: int | 
         conn = _connect_market_db(db_file)
         try:
             if limit:
-                conn.execute('''
+                conn.execute(
+                    """
                     INSERT INTO jsearch_keys (key_hash, key_prefix, last_tested, rate_limit_total, rate_limit_remaining, status, last_error)
                     VALUES (?, ?, CURRENT_TIMESTAMP, ?, ?, 'ok', '')
                     ON CONFLICT(key_hash) DO UPDATE SET
@@ -218,16 +225,21 @@ def _update_jsearch_usage(db_file: Path, key: str, remaining: int, limit: int | 
                         last_tested = CURRENT_TIMESTAMP,
                         rate_limit_total = excluded.rate_limit_total,
                         rate_limit_remaining = excluded.rate_limit_remaining
-                ''', (key_hash, key_prefix, limit, remaining))
+                """,
+                    (key_hash, key_prefix, limit, remaining),
+                )
             else:
-                conn.execute('''
+                conn.execute(
+                    """
                     INSERT INTO jsearch_keys (key_hash, key_prefix, last_tested, rate_limit_total, rate_limit_remaining, status, last_error)
                     VALUES (?, ?, CURRENT_TIMESTAMP, 200, ?, 'ok', '')
                     ON CONFLICT(key_hash) DO UPDATE SET
                         key_prefix = excluded.key_prefix,
                         last_tested = CURRENT_TIMESTAMP,
                         rate_limit_remaining = excluded.rate_limit_remaining
-                ''', (key_hash, key_prefix, remaining))
+                """,
+                    (key_hash, key_prefix, remaining),
+                )
             conn.commit()
         finally:
             conn.close()

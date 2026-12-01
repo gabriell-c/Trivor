@@ -2,13 +2,12 @@
 /api/ia/analyze. Movidas do main.py — corpos inalterados.
 """
 
-import os
 import time
 
 import httpx
 from app_log import get_app_logger
 from fastapi import APIRouter, Form, HTTPException, Request
-from llm_core import _LLM_TIMEOUT, _get_provider_for_tool
+from llm_core import _resolve_key_and_client
 from openai import OpenAI
 from rate_limit import limiter
 from starlette.concurrency import run_in_threadpool
@@ -17,14 +16,14 @@ logger = get_app_logger(__name__)
 router = APIRouter()
 
 
-@router.post('/api/test-connection')
+@router.post("/api/test-connection")
 @limiter.limit("10/minute")
 async def api_test_ia_connection(
     request: Request,
     api_key: str = Form(...),
-    api_url: str = Form(''),
-    model_name: str = Form(''),
-    text: str = Form(''),
+    api_url: str = Form(""),
+    model_name: str = Form(""),
+    text: str = Form(""),
 ):
     """Ping de conexão do provedor de IA com custo mínimo: 1 chamada,
     1 token de saída. `text` não é usado de propósito (o prompt do ping
@@ -36,9 +35,9 @@ async def api_test_ia_connection(
     model = (model_name or "").strip() or "gpt-4o"
     start = time.time()
     try:
-        client = OpenAI(api_key=key, base_url=base_url,
-                        timeout=httpx.Timeout(20, connect=10.0))
-        response = await run_in_threadpool(client.chat.completions.create,
+        client = OpenAI(api_key=key, base_url=base_url, timeout=httpx.Timeout(20, connect=10.0))
+        response = await run_in_threadpool(
+            client.chat.completions.create,
             model=model,
             messages=[{"role": "user", "content": "ping"}],
             max_tokens=1,
@@ -60,7 +59,7 @@ async def api_test_ia_connection(
         raise HTTPException(status_code=502, detail=f"Erro na conexão: {detail}")
 
 
-@router.post('/api/ia/analyze')
+@router.post("/api/ia/analyze")
 @limiter.limit("20/minute")
 async def analyze_ia(
     request: Request,
@@ -71,27 +70,25 @@ async def analyze_ia(
     content: str = Form(...),
     filename: str = Form(None),
 ):
-    key = api_key or os.getenv("OPENAI_API_KEY", "")
-    if not key or key.strip() == "":
-        prov = _get_provider_for_tool('curriculo')
-        if prov:
-            api_key = prov['apiKey']
-            api_url = prov.get('apiUrl') or api_url
-            model_name = prov.get('modelName') or model_name
-            key = api_key
-    if not key or key.strip() == "":
+    # Mesma cadeia dos demais endpoints LLM — antes, provider_id era
+    # aceito e SILENCIOSAMENTE ignorado aqui (só api_key/env/provider salvo),
+    # o que deixava este contrato inconsistente com /api/cv/* e /api/linkedin/*.
+    client, key, selected_model, _base_url = _resolve_key_and_client(
+        provider_id, api_key, api_url, model_name
+    )
+    if client is None:
         raise HTTPException(status_code=400, detail="Chave de API não fornecida.")
-    selected_model = model_name if (model_name and model_name.strip()) else "gpt-4o"
-    base_url = api_url
-    if not base_url or base_url.strip() == "":
-        base_url = "https://api.openai.com/v1"
+
     try:
-        client = OpenAI(api_key=key, base_url=base_url, timeout=_LLM_TIMEOUT)
-        response = await run_in_threadpool(client.chat.completions.create,
+        response = await run_in_threadpool(
+            client.chat.completions.create,
             model=selected_model,
             messages=[
-                {"role": "system", "content": "Você é um especialista em análise de currículos e mercado de trabalho."},
-                {"role": "user", "content": content}
+                {
+                    "role": "system",
+                    "content": "Você é um especialista em análise de currículos e mercado de trabalho.",
+                },
+                {"role": "user", "content": content},
             ],
             temperature=0.7,
             max_tokens=2000,
@@ -103,7 +100,7 @@ async def analyze_ia(
             "usage": {
                 "prompt_tokens": response.usage.prompt_tokens if response.usage else 0,
                 "completion_tokens": response.usage.completion_tokens if response.usage else 0,
-            }
+            },
         }
     except Exception:
         # Detalhe/stacktrace vão só para os logs — o cliente recebe mensagem estática

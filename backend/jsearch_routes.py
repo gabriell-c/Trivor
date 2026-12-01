@@ -27,15 +27,15 @@ def _list_jsearch_key_rows() -> list:
         return [
             dict(r)
             for r in conn.execute(
-                'SELECT id, key_hash, key_prefix, description, rate_limit_total, rate_limit_remaining, '
-                'status, last_error, last_tested, created_at FROM jsearch_keys ORDER BY rowid'
+                "SELECT id, key_hash, key_prefix, description, rate_limit_total, rate_limit_remaining, "
+                "status, last_error, last_tested, created_at FROM jsearch_keys ORDER BY rowid"
             ).fetchall()
         ]
     finally:
         conn.close()
 
 
-@router.get('/api/jsearch/keys')
+@router.get("/api/jsearch/keys")
 async def api_get_jsearch_keys():
     """Retorna os registros de chaves JSearch (status e uso).
     Nunca retorna a chave em si — apenas preview/descrição (o texto puro não
@@ -43,29 +43,33 @@ async def api_get_jsearch_keys():
     rows = await run_in_threadpool(_list_jsearch_key_rows)
     keys = []
     for key_data in rows:
-        # Calcula usado com base no remaining
-        used = max(0, key_data['rate_limit_total'] - key_data['rate_limit_remaining']) if key_data['rate_limit_remaining'] is not None else None
-        key_data['used'] = used
+        # Calcula usado com base no remaining. `rate_limit_total` pode vir
+        # None de DBs antigos (a migration só adiciona a coluna, sem
+        # default) — `None - int` dava TypeError → 500 no endpoint.
+        total = key_data["rate_limit_total"]
+        remaining = key_data["rate_limit_remaining"]
+        used = max(0, total - remaining) if total is not None and remaining is not None else None
+        key_data["used"] = used
         keys.append(key_data)
     return {"keys": keys}
 
-@router.post('/api/jsearch/test')
+
+@router.post("/api/jsearch/test")
 async def api_test_jsearch_key(
     api_key: str = Form(...),
 ):
     """Testa uma chave JSearch e retorna status."""
     import json
     import urllib.request
+
     try:
         import urllib.parse
+
         query = urllib.parse.quote_plus("test")
         req = urllib.request.Request(
-            f'https://api.openwebninja.com/jsearch/search-v2?query={query}&country=br&language=pt&num_pages=1',
-            headers={
-                'X-API-Key': api_key,
-                'Accept': 'application/json'
-            },
-            method='GET'
+            f"https://api.openwebninja.com/jsearch/search-v2?query={query}&country=br&language=pt&num_pages=1",
+            headers={"X-API-Key": api_key, "Accept": "application/json"},
+            method="GET",
         )
         http_resp = await run_in_threadpool(urllib.request.urlopen, req, timeout=10)
         with http_resp as resp:
@@ -76,13 +80,16 @@ async def api_test_jsearch_key(
                 "data": {
                     "rate_limit": resp.headers.get("x-ratelimit-limit"),
                     "rate_limit_remaining": resp.headers.get("x-ratelimit-remaining"),
-                    "total_results": len(jobs)
-                }
+                    "total_results": len(jobs),
+                },
             }
     except Exception as e:
         return {"valid": False, "error": str(e)}
 
-def _save_jsearch_key_record(key_hash: str, key_prefix: str, description: str, created_at: str) -> dict:
+
+def _save_jsearch_key_record(
+    key_hash: str, key_prefix: str, description: str, created_at: str
+) -> dict:
     """Upsert síncrono do registro de chave JSearch (SQLite) —
     chamar via run_in_threadpool. Retorna {"success": ..., "id"|"error": ...}."""
     conn = sqlite3.connect(market_db.DB_FILE)
@@ -93,10 +100,12 @@ def _save_jsearch_key_record(key_hash: str, key_prefix: str, description: str, c
             "VALUES (?, ?, ?, ?, 'ok') "
             "ON CONFLICT(key_hash) DO UPDATE SET "
             "key_prefix = excluded.key_prefix, description = excluded.description",
-            (key_hash, key_prefix, description, created_at)
+            (key_hash, key_prefix, description, created_at),
         )
         conn.commit()
-        row = cursor.execute("SELECT id FROM jsearch_keys WHERE key_hash = ?", (key_hash,)).fetchone()
+        row = cursor.execute(
+            "SELECT id FROM jsearch_keys WHERE key_hash = ?", (key_hash,)
+        ).fetchone()
         return {"success": True, "id": row[0] if row else None}
     except sqlite3.Error as e:
         return {"success": False, "error": str(e)}
@@ -104,7 +113,7 @@ def _save_jsearch_key_record(key_hash: str, key_prefix: str, description: str, c
         conn.close()
 
 
-@router.post('/api/jsearch/save-key')
+@router.post("/api/jsearch/save-key")
 async def api_save_jsearch_key(
     api_key: str = Form(...),
     description: str = Form(""),
@@ -114,8 +123,11 @@ async def api_save_jsearch_key(
     as chaves informadas no form de análise + JSEARCH_API_KEY do ambiente.
     Upsert por key_hash: re-salvar a mesma chave apenas atualiza o preview/descrição."""
     from datetime import datetime
+
     key_hash = hashlib.sha256(api_key.encode()).hexdigest()[:16]
-    key_prefix = (api_key[:8] + "…" + api_key[-4:]) if len(api_key) > 12 else _mask_key_preview(api_key)
+    key_prefix = (
+        (api_key[:8] + "…" + api_key[-4:]) if len(api_key) > 12 else _mask_key_preview(api_key)
+    )
     try:
         result = await run_in_threadpool(
             _save_jsearch_key_record, key_hash, key_prefix, description, datetime.now().isoformat()
@@ -143,7 +155,7 @@ def _update_jsearch_key_description(key_id: int, description: str) -> bool:
         conn.close()
 
 
-@router.put('/api/jsearch/update-key')
+@router.put("/api/jsearch/update-key")
 async def api_update_jsearch_key(
     key_id: int = Form(...),
     api_key: str = Form(""),
@@ -160,6 +172,7 @@ async def api_update_jsearch_key(
         logger.error(f"[JSEARCH] Falha ao atualizar chave: {e}")
         return {"success": False, "error": str(e)}
 
+
 def _delete_jsearch_key(key_id: int) -> int:
     """Remove um registro de chave (SQLite) — chamar via run_in_threadpool.
     Retorna rowcount."""
@@ -173,10 +186,8 @@ def _delete_jsearch_key(key_id: int) -> int:
         conn.close()
 
 
-@router.delete('/api/jsearch/delete-key')
-async def api_delete_jsearch_key(
-    key_id: int = Form(...)
-):
+@router.delete("/api/jsearch/delete-key")
+async def api_delete_jsearch_key(key_id: int = Form(...)):
     """Remove uma chave JSearch do DB."""
     rowcount = await run_in_threadpool(_delete_jsearch_key, key_id)
     return {"success": rowcount > 0}

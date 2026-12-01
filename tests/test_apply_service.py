@@ -5,6 +5,7 @@ Cobrem: resolução de diretório (APPLY_DIR), resumo agregado, buckets de
 status, filtros/paginação e os endpoints /api/apply/* (incluindo estados
 ausentes e arquivo corrompido).
 """
+
 import json
 import sys
 from pathlib import Path
@@ -19,16 +20,56 @@ from apply_service import ApplyDataError
 
 SAMPLE = {
     "candidaturas": [
-        {"vaga": "Dev Jr", "link": "https://x.dev/1", "local": "SP", "site": "Gupy",
-         "status": "enviado", "data": "10/03/2026", "horario": "09:00:00", "curriculo": "fullstack.pdf"},
-        {"vaga": "Analista Suporte", "link": "https://x.dev/2", "local": "Remoto", "site": "InfoJobs",
-         "status": "preenchido_sem_confirmacao", "data": "12/03/2026", "horario": "10:00:00", "curriculo": "dados.pdf"},
-        {"vaga": "Dev Backend", "link": "https://x.dev/3", "local": "SP", "site": "Gupy",
-         "status": "erro: Page.goto: Timeout 15000ms exceeded.", "data": "08/03/2026", "horario": "11:00:00", "curriculo": "fullstack.pdf"},
-        {"vaga": "Estágio TI", "link": "https://x.dev/4", "local": "MG", "site": "Nerdin",
-         "status": "ja_candidatado", "data": "05/03/2026", "horario": "08:00:00", "curriculo": "dados.pdf"},
-        {"vaga": "Help Desk", "link": "https://x.dev/5", "local": "SP", "site": "Indeed",
-         "status": "botao_nao_encontrado", "data": "12/03/2026", "horario": "07:30:00", "curriculo": "fullstack.pdf"},
+        {
+            "vaga": "Dev Jr",
+            "link": "https://x.dev/1",
+            "local": "SP",
+            "site": "Gupy",
+            "status": "enviado",
+            "data": "10/03/2026",
+            "horario": "09:00:00",
+            "curriculo": "fullstack.pdf",
+        },
+        {
+            "vaga": "Analista Suporte",
+            "link": "https://x.dev/2",
+            "local": "Remoto",
+            "site": "InfoJobs",
+            "status": "preenchido_sem_confirmacao",
+            "data": "12/03/2026",
+            "horario": "10:00:00",
+            "curriculo": "dados.pdf",
+        },
+        {
+            "vaga": "Dev Backend",
+            "link": "https://x.dev/3",
+            "local": "SP",
+            "site": "Gupy",
+            "status": "erro: Page.goto: Timeout 15000ms exceeded.",
+            "data": "08/03/2026",
+            "horario": "11:00:00",
+            "curriculo": "fullstack.pdf",
+        },
+        {
+            "vaga": "Estágio TI",
+            "link": "https://x.dev/4",
+            "local": "MG",
+            "site": "Nerdin",
+            "status": "ja_candidatado",
+            "data": "05/03/2026",
+            "horario": "08:00:00",
+            "curriculo": "dados.pdf",
+        },
+        {
+            "vaga": "Help Desk",
+            "link": "https://x.dev/5",
+            "local": "SP",
+            "site": "Indeed",
+            "status": "botao_nao_encontrado",
+            "data": "12/03/2026",
+            "horario": "07:30:00",
+            "curriculo": "fullstack.pdf",
+        },
     ],
     "ja_candidatado": [{"vaga": "Outra", "site": "Gupy"}],
 }
@@ -44,7 +85,9 @@ def apply_dir(tmp_path, monkeypatch):
     # direto do arquivo (o __init__ do pacote puxa browser — não cabe no backend)
     (d / "common").mkdir()
     perfil_real = Path(__file__).parent.parent / "apply" / "common" / "perfil.py"
-    (d / "common" / "perfil.py").write_text(perfil_real.read_text(encoding="utf-8"), encoding="utf-8")
+    (d / "common" / "perfil.py").write_text(
+        perfil_real.read_text(encoding="utf-8"), encoding="utf-8"
+    )
     monkeypatch.setenv("APPLY_DIR", str(d))
     return d
 
@@ -60,12 +103,14 @@ def no_apply(tmp_path, monkeypatch):
 def client():
     from fastapi.testclient import TestClient
     from main import app
+
     return TestClient(app)
 
 
 # ============================================================================
 # resolve_apply_dir
 # ============================================================================
+
 
 class TestResolveApplyDir:
     def test_env_wins(self, apply_dir):
@@ -85,6 +130,7 @@ class TestResolveApplyDir:
 # apply_overview
 # ============================================================================
 
+
 class TestApplyOverview:
     def test_aggregation(self, apply_dir):
         ov = asvc.apply_overview()
@@ -103,6 +149,7 @@ class TestApplyOverview:
 # ============================================================================
 # apply_applications
 # ============================================================================
+
 
 class TestApplyApplications:
     def test_sorted_most_recent_first(self, apply_dir):
@@ -151,6 +198,7 @@ class TestApplyApplications:
 # Endpoints /api/apply/*
 # ============================================================================
 
+
 class TestApplyEndpoints:
     def test_env_endpoint_roundtrip(self, client, apply_dir):
         env = apply_dir / ".env"
@@ -182,18 +230,19 @@ class TestApplyEndpoints:
         """O bloco que a IA dos bots recebe: config + documentos do .env
         entram; senhas NUNCA entram."""
         (apply_dir / "config.yaml").write_text(
-            "candidato:\n  nome: Ana\nbusca:\n  palavras_excluir:\n  - java\n",
-            encoding="utf-8")
+            "candidato:\n  nome: Ana\nbusca:\n  palavras_excluir:\n  - java\n", encoding="utf-8"
+        )
         (apply_dir / ".env").write_text(
-            'CANDIDATO_CPF="11122233344"\nGUPY_SENHA="segredo"\n', encoding="utf-8")
+            'CANDIDATO_CPF="11122233344"\nGUPY_SENHA="segredo"\n', encoding="utf-8"
+        )
         r = client.get("/api/apply/perfil-contexto")
         assert r.status_code == 200
         texto = r.json()["texto"]
         assert "Ana" in texto
         assert "LISTA DE EXCLUSÕES" in texto
         assert "java" in texto
-        assert "11122233344" in texto      # documento do .env entra
-        assert "segredo" not in texto       # senha nunca entra
+        assert "11122233344" in texto  # documento do .env entra
+        assert "segredo" not in texto  # senha nunca entra
 
     def test_overview_unavailable_is_200_with_flag(self, client, no_apply):
         r = client.get("/api/apply/overview")

@@ -17,7 +17,7 @@ logger = get_app_logger(__name__)
 # L11: .doc (binário legacy) exige LibreOffice/docling e dava RuntimeError
 # crua → fora da lista; as mensagens de 400 usam _SUPPORTED_EXTS_MSG,
 # que é gerado desta lista (se um dia .doc voltar, é só reconstruir).
-_ALLOWED_EXTS = {'.pdf', '.docx', '.txt'}
+_ALLOWED_EXTS = {".pdf", ".docx", ".txt"}
 _MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
 
 
@@ -32,13 +32,18 @@ def _format_exts(exts: set[str]) -> str:
 # Fonte única da lista de extensões permitidas para TODAS as mensagens 400
 _SUPPORTED_EXTS_MSG = _format_exts(_ALLOWED_EXTS)
 
+
 def _extract_pdf_text_pymupdf(pdf_path: str) -> str:
     """Extrai texto de PDF usando PyMuPDF — preserva ordem correta em layouts de colunas."""
     try:
         import pymupdf
-        doc = pymupdf.open(pdf_path)
-        all_text = []
 
+        doc = pymupdf.open(pdf_path)
+    except Exception as e:
+        logger.warning(f"[PYMUPDF] Falhou ao abrir: {e}")
+        return ""
+    all_text = []
+    try:
         for page in doc:
             blocks = page.get_text("blocks")
             if not blocks:
@@ -85,11 +90,13 @@ def _extract_pdf_text_pymupdf(pdf_path: str) -> str:
             page_text = "\n".join(text for _, text in all_blocks)
             all_text.append(page_text)
 
-        doc.close()
         return "\n\n---\n".join(all_text)
     except Exception as e:
         logger.warning(f"[PYMUPDF] Falhou: {e}")
         return ""
+    finally:
+        doc.close()
+
 
 def _extract_pdf_text_pypdfium(pdf_path: str) -> str:
     """Fallback: extrai texto de PDF usando pypdfium2."""
@@ -101,62 +108,68 @@ def _extract_pdf_text_pypdfium(pdf_path: str) -> str:
             text = textpage.get_text_bounded()
             textpage.close()
             lines = []
-            for line in text.split('\n'):
+            for line in text.split("\n"):
                 stripped = line.strip()
                 if stripped:
                     lines.append(stripped)
             if lines:
-                chunks.append('\n'.join(lines))
+                chunks.append("\n".join(lines))
         pdf_document.close()
-        return '\n\n---\n'.join(chunks)
+        return "\n\n---\n".join(chunks)
     except Exception as e:
         logger.warning(f"[PDFIUM] Falhou: {e}")
         return ""
+
 
 def _extract_pdf_text_docling_parse(pdf_path: str) -> str:
     """Fallback: extrai texto com docling_parse (melhor estrutura)."""
     try:
         from docling_parse.pdf_parsers import DoclingParser
+
         parser = DoclingParser()
         parsed = parser.parse_pdf(pdf_path, first_n_pages=10)
         lines = []
         for cell in parsed.cells:
-            lines.append(cell.get('page_content', ''))
-        return '\n'.join(lines)
+            lines.append(cell.get("page_content", ""))
+        return "\n".join(lines)
     except Exception as e:
         logger.warning(f"[DOCING] Falhou: {e}")
         return ""
+
 
 def _extract_pdf_text_pdfplumber(pdf_path: str) -> str:
     """Fallback: extrai texto com pdfplumber."""
     try:
         import pdfplumber
+
         chunks = []
         with pdfplumber.open(pdf_path) as pdf:
             for page in pdf.pages:
                 text = page.extract_text()
                 if text:
                     lines = []
-                    for line in text.split('\n'):
+                    for line in text.split("\n"):
                         stripped = line.strip()
                         if stripped:
                             lines.append(stripped)
                     if lines:
-                        chunks.append('\n'.join(lines))
-        return '\n\n---\n'.join(chunks)
+                        chunks.append("\n".join(lines))
+        return "\n\n---\n".join(chunks)
     except Exception as e:
         logger.warning(f"[PDFPLUMBER] Falhou: {e}")
         return ""
+
 
 def _extract_pdf_links(pdf_path: str) -> list[str]:
     """Extrai hyperlinks das anotações do PDF usando PyMuPDF → pdfplumber."""
     try:
         import pymupdf
+
         doc = pymupdf.open(pdf_path)
         links = []
         for page in doc:
             for link in page.get_links():
-                uri = link.get('uri', '')
+                uri = link.get("uri", "")
                 if uri and uri not in links:
                     links.append(str(uri))
         doc.close()
@@ -168,6 +181,7 @@ def _extract_pdf_links(pdf_path: str) -> list[str]:
 
     try:
         import pdfplumber
+
         links = []
         with pdfplumber.open(pdf_path) as pdf:
             for page in pdf.pages:
@@ -175,7 +189,7 @@ def _extract_pdf_links(pdf_path: str) -> list[str]:
                 if not annots:
                     continue
                 for annot in annots:
-                    uri = annot.get('uri')
+                    uri = annot.get("uri")
                     if uri and uri not in links:
                         links.append(str(uri))
         logger.info(f"[LINKS] {len(links)} via pdfplumber")
@@ -184,32 +198,33 @@ def _extract_pdf_links(pdf_path: str) -> list[str]:
         logger.warning(f"[LINKS pdfplumber] Falhou: {e}")
         return []
 
+
 def _detect_hyperlinks(text: str) -> list[dict[str, str]]:
     """Detecta hyperlinks no texto convertido para markdown."""
     results = []
     seen = set()
 
     def add_url(raw: str):
-        raw = raw.rstrip('.,;:!)')
+        raw = raw.rstrip(".,;:!)")
         if raw in seen:
             return
         seen.add(raw)
-        if raw.startswith('//'):
-            raw = 'https:' + raw
-        elif raw.startswith('www.'):
-            raw = 'https://' + raw
-        results.append({'url': raw, 'valid': True})  # LLM validará
+        if raw.startswith("//"):
+            raw = "https:" + raw
+        elif raw.startswith("www."):
+            raw = "https://" + raw
+        results.append({"url": raw, "valid": True})  # LLM validará
 
     # Markdown links: [text](url)
-    for m in re.finditer(r'\[([^\]]+)\]\(([^)]+)\)', text):
-        add_url(m.group(2).strip('<>'))
+    for m in re.finditer(r"\[([^\]]+)\]\(([^)]+)\)", text):
+        add_url(m.group(2).strip("<>"))
 
     # Full URLs
-    for m in re.finditer(r'https?://[^\s)<>\]]+', text):
+    for m in re.finditer(r"https?://[^\s)<>\]]+", text):
         add_url(m.group(0))
 
     # www. URLs
-    for m in re.finditer(r'www\.[^\s)<>\]]+', text):
+    for m in re.finditer(r"www\.[^\s)<>\]]+", text):
         add_url(m.group(0))
 
     return results
@@ -219,26 +234,33 @@ def _detect_hyperlinks(text: str) -> list[dict[str, str]]:
 # Funções de Validação do Guia
 # ---------------------------------------------------------------------------
 
+
 def _check_pdf_selectable(pdf_path: str) -> dict:
     """Verifica se o PDF é selecionável (texto real, não imagem escaneada)."""
     try:
         import pymupdf
+
         doc = pymupdf.open(pdf_path)
         page = doc[0]
         # Verificar se há texto na primeira página
         text = page.get_text("text")
         doc.close()
         if not text or len(text.strip()) < 50:
-            return {"selecionavel": False, "problema": "PDF parece ser imagem escaneada (pouco texto extraído)"}
+            return {
+                "selecionavel": False,
+                "problema": "PDF parece ser imagem escaneada (pouco texto extraído)",
+            }
         return {"selecionavel": True, "problema": None}
     except Exception as e:
         logger.warning(f"[CHECK PDF] Falhou: {e}")
         return {"selecionavel": True, "problema": None}  # Assume ok se não conseguir verificar
 
+
 def _count_pdf_pages(pdf_path: str) -> int:
     """Conta número de páginas do PDF."""
     try:
         import pymupdf
+
         doc = pymupdf.open(pdf_path)
         pages = len(doc)
         doc.close()
@@ -246,6 +268,7 @@ def _count_pdf_pages(pdf_path: str) -> int:
     except Exception as e:
         logger.warning(f"[PAGES] Falhou: {e}")
         return 1
+
 
 def _extract_cv_text(temp_path: str, ext: str) -> tuple:
     """Cadeia de extração de texto do CV SEM LLM:
@@ -255,7 +278,7 @@ def _extract_cv_text(temp_path: str, ext: str) -> tuple:
     extractor_used = "none"
     fallback_used = False
 
-    if ext == '.pdf':
+    if ext == ".pdf":
         markdown_text = _extract_pdf_text_pymupdf(temp_path)
         extractor_used = "pymupdf"
         logger.info(f"[CV] PyMuPDF: {len(markdown_text)} chars")
@@ -265,10 +288,11 @@ def _extract_cv_text(temp_path: str, ext: str) -> tuple:
             fallback_used = True
             logger.info(f"[CV] pypdfium2: {len(markdown_text)} chars")
         if not markdown_text or not markdown_text.strip():
-            md_fd, md_path = tempfile.mkstemp(suffix='.pdf', prefix='md_')
+            md_fd, md_path = tempfile.mkstemp(suffix=".pdf", prefix="md_")
             os.close(md_fd)
             try:
                 import shutil
+
                 shutil.copy2(temp_path, md_path)
                 markdown_text = _extract_pdf_text_docling_parse(md_path)
                 extractor_used = "docling_parse"
@@ -289,6 +313,7 @@ def _extract_cv_text(temp_path: str, ext: str) -> tuple:
         # vez de 500 crua no import do módulo.
         try:
             from docling.document_converter import DocumentConverter
+
             converter = DocumentConverter()
             conversion_result = converter.convert(temp_path)
             markdown_text = conversion_result.document.export_to_markdown()

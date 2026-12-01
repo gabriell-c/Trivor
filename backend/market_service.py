@@ -38,6 +38,7 @@ class MarketPipelineRunningError(Exception):
     já em andamento (single-flight). A rota /api/market/analyze a
     converte para HTTP 409."""
 
+
 # Import logging service for AI call tracking
 from logging_service import log_request as log_ai_call
 from market_db import (
@@ -82,6 +83,7 @@ def _apply_reports_retention(cursor) -> None:
     """Facade da retenção do market_db, injetando o limite deste módulo."""
     _db_apply_reports_retention(cursor, keep=_REPORTS_KEEP_LAST)
 
+
 # ---------------------------------------------------------------------------
 # Fallback heurístico (regex) — extrai dados mesmo quando a IA falha
 # ---------------------------------------------------------------------------
@@ -90,32 +92,54 @@ def _apply_reports_retention(cursor) -> None:
 # grupo2 = máximo da faixa (opcional, após "a"/"até"). Sufixos mil/k/mês/anual
 # só contam se fizerem parte do PRÓPRIO match (não do texto inteiro).
 _SALARY_RE = re.compile(
-    r'(?:\bde\b|\br\$\s*|\bsalary\b|\bsalário\b|\bremuneração\b)?'
-    r'\s*(?:r\$?\s*)?'
-    r'(\d[\d\.,]*)'
-    r'(?:\s*(?:a|até)\s*(\d[\d\.,]*))?'
-    r'\s*(?:mil|k|/\s*month|mês|anual|ao\s*ano)?',
+    r"(?:\bde\b|\br\$\s*|\bsalary\b|\bsalário\b|\bremuneração\b)?"
+    r"\s*(?:r\$?\s*)?"
+    r"(\d[\d\.,]*)"
+    r"(?:\s*(?:a|até)\s*(\d[\d\.,]*))?"
+    r"\s*(?:mil|k|/\s*month|mês|anual|ao\s*ano)?",
     re.IGNORECASE,
 )
 # Padrão BR de milhar: 1.234 / 1.234.567 / 1.234,56
-_BR_THOUSANDS_RE = re.compile(r'\d{1,3}(\.\d{3})+(,\d{1,2})?')
+_BR_THOUSANDS_RE = re.compile(r"\d{1,3}(\.\d{3})+(,\d{1,2})?")
 
 
 _LEVEL_KEYWORDS = {
-    "júnior": "Júnior", "junior": "Júnior", "estagiário": "Júnior", "estagiario": "Júnior", "estágio": "Júnior", "intern": "Júnior",
-    "pleno": "Pleno", "middle": "Pleno",
-    "sênior": "Sênior", "senior": "Sênior", "staff": "Sênior", "lead": "Sênior",
-    "especialista": "Especialista", "expert": "Especialista", "principal": "Especialista", "architect": "Especialista", "arquiteto": "Especialista",
+    "júnior": "Júnior",
+    "junior": "Júnior",
+    "estagiário": "Júnior",
+    "estagiario": "Júnior",
+    "estágio": "Júnior",
+    "intern": "Júnior",
+    "pleno": "Pleno",
+    "middle": "Pleno",
+    "sênior": "Sênior",
+    "senior": "Sênior",
+    "staff": "Sênior",
+    "lead": "Sênior",
+    "especialista": "Especialista",
+    "expert": "Especialista",
+    "principal": "Especialista",
+    "architect": "Especialista",
+    "arquiteto": "Especialista",
 }
 
 
 def heuristic_extract(job_text: str) -> dict[str, Any]:
     """Extrai dados estruturados via regex quando a IA falha."""
     if not job_text or not job_text.strip():
-        return {"is_relevant": False, "role_level": None, "exp_years_min": None,
-                "exp_years_max": None, "requirements": [], "nice_to_have": [],
-                "certifications": [], "soft_skills": [], "salary_min": None,
-                "salary_max": None, "currency": None}
+        return {
+            "is_relevant": False,
+            "role_level": None,
+            "exp_years_min": None,
+            "exp_years_max": None,
+            "requirements": [],
+            "nice_to_have": [],
+            "certifications": [],
+            "soft_skills": [],
+            "salary_min": None,
+            "salary_max": None,
+            "currency": None,
+        }
     text_lower = job_text.lower()
     result: dict[str, Any] = {
         "is_relevant": True,
@@ -137,13 +161,15 @@ def heuristic_extract(job_text: str) -> dict[str, Any]:
             result["role_level"] = level
             break
 
-    # Anos de experiência — múltiplos padrões
+    # Anos de experiência — múltiplos padrões. Ordem importa: o MAIS
+    # ESPECÍFICO primeiro. Antes o genérico "N anos" vinha na frente e "3 a 5
+    # anos" casava com o "5 anos" final (min 5/max 7) em vez da faixa 3-5.
     exp_patterns = [
-        r'([\d]+)\s*[+\+]?\s*(?:anos?|años?)\s*(?:de\s*)?(?:experiência|experiencia|experiência)?',
-        r'([\d]+)\s*[\-–—]\s*([\d]+)\s*(?:anos?|años?)',
-        r'mínimo\s*de\s*([\d]+)\s*(?:anos?|años?)',
-        r'([\d]+)\s*(?:\+)?\s*anos?\s*(?:\+\s*)?de\s*(?:experiência|experiencia)',
-        r'([\d]+)\s*(?:a|até)\s*([\d]+)\s*(?:anos?|años?)',
+        r"([\d]+)\s*(?:a|até|\-|–|—)\s*([\d]+)\s*(?:anos?|años?)",  # faixa "3 a 5 anos"
+        r"mínimo\s*de\s*([\d]+)\s*(?:anos?|años?)",  # "mínimo de 3 anos"
+        r"([\d]+)\s*[\-–—]\s*([\d]+)\s*(?:anos?|años?)",  # "3-5 anos"
+        r"([\d]+)\s*(?:\+)?\s*anos?\s*(?:\+\s*)?de\s*(?:experiência|experiencia)",
+        r"([\d]+)\s*[+\+]?\s*(?:anos?|años?)\s*(?:de\s*)?(?:experiência|experiencia)?",  # genérico
     ]
     for pat in exp_patterns:
         m = re.search(pat, job_text, re.IGNORECASE)
@@ -166,10 +192,10 @@ def heuristic_extract(job_text: str) -> dict[str, Any]:
             continue
         segment = m.group(0)
         # Ignora números sem contexto de salário (datas, "12 a 15 anos", etc.)
-        has_context = bool(re.search(r'(r\$|salari|salary|remunera)', segment, re.IGNORECASE))
+        has_context = bool(re.search(r"(r\$|salari|salary|remunera)", segment, re.IGNORECASE))
         if not has_context:
             has_context = (
-                bool(re.search(r'\d\s*(k|mil)\s*$', segment, re.IGNORECASE))
+                bool(re.search(r"\d\s*(k|mil)\s*$", segment, re.IGNORECASE))
                 or bool(_BR_THOUSANDS_RE.search(segment))
                 or len(first) >= 5
             )
@@ -181,15 +207,18 @@ def heuristic_extract(job_text: str) -> dict[str, Any]:
                 max_val = _parse_br_number(m.group(2))
                 if max_val < min_val:
                     max_val = min_val
-            elif re.fullmatch(r'\d{1,3}(\.\d{3})+(,\d{1,2})?', first.strip()):
+            elif re.fullmatch(r"\d{1,3}(\.\d{3})+(,\d{1,2})?", first.strip()):
                 max_val = min_val  # "8.000" / "8.000,50": valor único, não faixa
             else:
                 max_val = min_val * 1.5
-            if re.search(r'\d\s*(k|mil)\s*$', segment, re.IGNORECASE):
+            if re.search(r"\d\s*(k|mil)\s*$", segment, re.IGNORECASE):
                 min_val *= 1000
                 max_val *= 1000
-            elif re.search(r'\d\s*(anual|ao\s*ano)\s*$', segment, re.IGNORECASE) or \
-                    re.search(r'(anual|ao\s*ano)\s*(de\s*)?$', job_text[max(0, m.start() - 15):m.start()], re.IGNORECASE):
+            elif re.search(r"\d\s*(anual|ao\s*ano)\s*$", segment, re.IGNORECASE) or re.search(
+                r"(anual|ao\s*ano)\s*(de\s*)?$",
+                job_text[max(0, m.start() - 15) : m.start()],
+                re.IGNORECASE,
+            ):
                 min_val /= 12
                 max_val /= 12
             result["salary_min"] = round(min_val, 2)
@@ -201,12 +230,24 @@ def heuristic_extract(job_text: str) -> dict[str, Any]:
 
     # Soft skills — lista expandida
     soft_skill_keywords = [
-        "comunicação", "trabalho em equipe", "trabalho em equipa", "liderança",
-        "proatividade", "resolução de problemas", "pensamento crítico",
-        "flexibilidade", "adaptabilidade", "gestão de tempo",
-        "autonomia", "criatividade", "orientação a resultados",
-        "capacidade de análise", "facilidade de aprendizado",
-        "collaboration", "teamwork", "problem solving",
+        "comunicação",
+        "trabalho em equipe",
+        "trabalho em equipa",
+        "liderança",
+        "proatividade",
+        "resolução de problemas",
+        "pensamento crítico",
+        "flexibilidade",
+        "adaptabilidade",
+        "gestão de tempo",
+        "autonomia",
+        "criatividade",
+        "orientação a resultados",
+        "capacidade de análise",
+        "facilidade de aprendizado",
+        "collaboration",
+        "teamwork",
+        "problem solving",
     ]
     for ss in soft_skill_keywords:
         if ss in text_lower:
@@ -214,51 +255,58 @@ def heuristic_extract(job_text: str) -> dict[str, Any]:
 
     # Certificações expandidas
     cert_patterns = [
-        r'\b(CRM|OAB|CREFITO|CRECI|COREN|CFM|OAB)\b',
-        r'\b(CEH|CISS|CISM|PMP|ITIL|AWS|Azure|GCP|Kubernetes|Docker)\b',
-        r'\b(BCC|BSc|MSc|MBA|PHD|Doutorado|Mestrado|Graduação|graduação|Engenharia)\b',
-        r'\b(AWS Cloud|Solutions Architect|DevOps|Full Stack|Data Engineer)\b',
-        r'\b(PSM|CSM|Scrum Master|Kanban)\b',
-        r'\b(React|Angular|Vue|Node\.js|Python|Java|C#\b|C\+\+|Go|Ruby|PHP)\b\s+(Certified|Professional|Developer)',
+        r"\b(CRM|OAB|CREFITO|CRECI|COREN|CFM|OAB)\b",
+        r"\b(CEH|CISS|CISM|PMP|ITIL|AWS|Azure|GCP|Kubernetes|Docker)\b",
+        r"\b(BCC|BSc|MSc|MBA|PHD|Doutorado|Mestrado|Graduação|graduação|Engenharia)\b",
+        r"\b(AWS Cloud|Solutions Architect|DevOps|Full Stack|Data Engineer)\b",
+        r"\b(PSM|CSM|Scrum Master|Kanban)\b",
+        r"\b(React|Angular|Vue|Node\.js|Python|Java|C#\b|C\+\+|Go|Ruby|PHP)\b\s+(Certified|Professional|Developer)",
     ]
     for pat in cert_patterns:
         for m in re.finditer(pat, job_text, re.IGNORECASE):
             result["certifications"].append(m.group(0).capitalize())
 
     # Requirements e nice_to_have por heurística
-    lines = [linha.strip() for linha in job_text.split('\n') if linha.strip()]
+    lines = [linha.strip() for linha in job_text.split("\n") if linha.strip()]
     for line in lines:
         ll = line.lower()
-        if 'requisito' in ll or 'obrigatório' in ll or 'obrigatorio' in ll:
+        if "requisito" in ll or "obrigatório" in ll or "obrigatorio" in ll:
             # Extrai itens após dois-pontos ou vírgulas
-            parts = re.split(r'[:,;]', line)
+            parts = re.split(r"[:,;]", line)
             for p in parts[1:]:
                 p = p.strip()
                 if len(p) >= 3 and len(p) < 100:
                     result["requirements"].append(p)
-        elif 'diferencial' in ll or 'desejável' in ll or 'nice to have' in ll:
-            parts = re.split(r'[:,;]', line)
+        elif "diferencial" in ll or "desejável" in ll or "nice to have" in ll:
+            parts = re.split(r"[:,;]", line)
             for p in parts[1:]:
                 p = p.strip()
                 if len(p) >= 3 and len(p) < 100:
                     result["nice_to_have"].append(p)
         # Formação escolar
-        elif 'formação' in ll or 'formacao' in ll or 'escolaridade' in ll or 'ensino' in ll or 'idioma' in ll or 'idiomas' in ll:
-            parts = re.split(r'[:,;]', line)
+        elif (
+            "formação" in ll
+            or "formacao" in ll
+            or "escolaridade" in ll
+            or "ensino" in ll
+            or "idioma" in ll
+            or "idiomas" in ll
+        ):
+            parts = re.split(r"[:,;]", line)
             for p in parts[1:]:
                 p = p.strip()
                 if len(p) >= 3 and len(p) < 100:
                     result["requirements"].append(p)
         # Experiência específica
-        elif ('experiência' in ll or 'experiencia' in ll) and ('anos' not in ll):
-            parts = re.split(r'[:,;]', line)
+        elif ("experiência" in ll or "experiencia" in ll) and ("anos" not in ll):
+            parts = re.split(r"[:,;]", line)
             for p in parts[1:]:
                 p = p.strip()
-                if len(p) > 5 and len(p) < 100 and 'anos' not in p:
+                if len(p) > 5 and len(p) < 100 and "anos" not in p:
                     result["requirements"].append(p)
         # Atribuições/como bônus
-        elif 'atribuição' in ll or 'atribuicao' in ll:
-            parts = re.split(r'[:,;]', line)
+        elif "atribuição" in ll or "atribuicao" in ll:
+            parts = re.split(r"[:,;]", line)
             for p in parts[1:]:
                 p = p.strip()
                 if len(p) > 5 and len(p) < 100:
@@ -271,7 +319,15 @@ def heuristic_extract(job_text: str) -> dict[str, Any]:
 # Extração com IA (vaga única)
 # ---------------------------------------------------------------------------
 
-def extract_job_with_ai(client: OpenAI, selected_model: str, job_text: str, target_stack: list[str], seniority: str = "Pleno", location: str = "Remoto Nacional") -> dict[str, Any]:
+
+def extract_job_with_ai(
+    client: OpenAI,
+    selected_model: str,
+    job_text: str,
+    target_stack: list[str],
+    seniority: str = "Pleno",
+    location: str = "Remoto Nacional",
+) -> dict[str, Any]:
     """Usa IA para extrair dados estruturados de uma vaga de forma rigorosa."""
     job_title_context = target_stack[0] if target_stack else "diversas áreas"
     prompt = f"""EXTRAIA TODOS OS DADOS POSSÍVEIS desta vaga.
@@ -331,9 +387,9 @@ Retorne o JSON abaixo com TODOS OS campos preenchidos:
         content = response.choices[0].message.content or "{}"
 
         # Strip thinking tag se houver
-        content = re.sub(r'<\|thinking\|>.*?<\|/thinking\|>', '', content, flags=re.DOTALL).strip()
-        content = re.sub(r'｜thinking｜.*?／｜thinking｜', '', content, flags=re.DOTALL).strip()
-        content = re.sub(r'<thinking>.*?</thinking>', '', content, flags=re.DOTALL).strip()
+        content = re.sub(r"<\|thinking\|>.*?<\|/thinking\|>", "", content, flags=re.DOTALL).strip()
+        content = re.sub(r"｜thinking｜.*?／｜thinking｜", "", content, flags=re.DOTALL).strip()
+        content = re.sub(r"<thinking>.*?</thinking>", "", content, flags=re.DOTALL).strip()
 
         data = json.loads(content)
         return data
@@ -368,79 +424,171 @@ def _sanitize_requirements(item: dict[str, Any]) -> dict[str, Any]:
         t_lower = t.lower()
 
         # Benefícios da empresa
-        if any(kw in t_lower for kw in [
-            "auxílio educação", "auxilio educacao", "auxilio", "vale ", "vr/va", "va/vr",
-            "plano de saúde", "plano de saude", "plano odontológico", "plano odontologico",
-            "refeição", "alimentação", "alimentacao", "vale transporte", "vale combustível",
-            "vale alimentação", "vale refeição",
-            "bônus", "bonus", "profit share", "stock options", "stock option",
-            "seguro de vida", "previdência", "previdencia",
-            "participação nos lucros", "participacao nos lucros",
-            "gympass", "gypass", "goldpass", "santander student",
-            "carteira refeição", "carteira alimentação",
-            "reembolso", "day off", "psychological support",
-            "ferias", "férias", "13º", "13o", "decimo terceiro",
-            "fgts", "ctps",
-        ]):
+        if any(
+            kw in t_lower
+            for kw in [
+                "auxílio educação",
+                "auxilio educacao",
+                "auxilio",
+                "vale ",
+                "vr/va",
+                "va/vr",
+                "plano de saúde",
+                "plano de saude",
+                "plano odontológico",
+                "plano odontologico",
+                "refeição",
+                "alimentação",
+                "alimentacao",
+                "vale transporte",
+                "vale combustível",
+                "vale alimentação",
+                "vale refeição",
+                "bônus",
+                "bonus",
+                "profit share",
+                "stock options",
+                "stock option",
+                "seguro de vida",
+                "previdência",
+                "previdencia",
+                "participação nos lucros",
+                "participacao nos lucros",
+                "gympass",
+                "gypass",
+                "goldpass",
+                "santander student",
+                "carteira refeição",
+                "carteira alimentação",
+                "reembolso",
+                "day off",
+                "psychological support",
+                "ferias",
+                "férias",
+                "13º",
+                "13o",
+                "decimo terceiro",
+                "fgts",
+                "ctps",
+            ]
+        ):
             return True
 
         # Modalidade / local
-        if any(kw in t_lower for kw in [
-            "remoto", "hibrido", "híbrido", "home office", "presencial",
-            "flexível", "flexivel", "flexibilidade",
-            "modelo híbrido", "modelo hibrido",
-            "trabalho remoto", "trabalho hibrido", "trabalho híbrido",
-            "escritório híbrido", "escritorio hibrido",
-            "local: ", "localidade", "região metropolitana", "regiao metropolitana",
-        ]):
+        if any(
+            kw in t_lower
+            for kw in [
+                "remoto",
+                "hibrido",
+                "híbrido",
+                "home office",
+                "presencial",
+                "flexível",
+                "flexivel",
+                "flexibilidade",
+                "modelo híbrido",
+                "modelo hibrido",
+                "trabalho remoto",
+                "trabalho hibrido",
+                "trabalho híbrido",
+                "escritório híbrido",
+                "escritorio hibrido",
+                "local: ",
+                "localidade",
+                "região metropolitana",
+                "regiao metropolitana",
+            ]
+        ):
             return True
 
         # Processos / rotina
-        if any(kw in t_lower for kw in [
-            "code review", "pair programming", "pair program", "standup", "retro",
-            "reuniões semanais", "reuniões diárias", "reuniões de equipe",
-            "cerimônia", "cerimonia", "sprint",
-            "ambiente ágil", "ambiente agil",
-        ]):
+        if any(
+            kw in t_lower
+            for kw in [
+                "code review",
+                "pair programming",
+                "pair program",
+                "standup",
+                "retro",
+                "reuniões semanais",
+                "reuniões diárias",
+                "reuniões de equipe",
+                "cerimônia",
+                "cerimonia",
+                "sprint",
+                "ambiente ágil",
+                "ambiente agil",
+            ]
+        ):
             return True
 
         # Anos de experiência (vai para exp_years, não requirements)
-        if _re.search(r'[\d]+\s*(?:a\s+[\d]+)?\s*anos?\s*(?:de\s*)?(?:experiência|experiencia)', t_lower):
+        if _re.search(
+            r"[\d]+\s*(?:a\s+[\d]+)?\s*anos?\s*(?:de\s*)?(?:experiência|experiencia)", t_lower
+        ):
             return True
-        if _re.search(r'[\d]+\s*[\+]\s*anos?\s*(?:de\s*)?(?:experiência|experiencia)', t_lower):
+        if _re.search(r"[\d]+\s*[\+]\s*anos?\s*(?:de\s*)?(?:experiência|experiencia)", t_lower):
             return True
-        if _re.search(r'experiência\s+(?:de\s+)?[\d]+\s*anos?', t_lower):
+        if _re.search(r"experiência\s+(?:de\s+)?[\d]+\s*anos?", t_lower):
             return True
-        if _re.search(r'mínimo\s*de\s*[\d]+\s*anos?', t_lower):
+        if _re.search(r"mínimo\s*de\s*[\d]+\s*anos?", t_lower):
             return True
 
         # Frases longas / compostas (múltiplos conceitos)
         # Itens com "." (ponto final) são provavelmente frases
-        if '.' in t and t.count('.') > 1:
+        if "." in t and t.count(".") > 1:
             return True
         # Itens com "; " ou "- " no meio são listas
-        if '; ' in t or ('- ' in t and len(t) > 30):
+        if "; " in t or ("- " in t and len(t) > 30):
             return True
         # Itens com "ambiente", "será considerado", "diferencial" no contexto de benefício
-        if any(kw in t_lower for kw in [
-            "ambiente ágil", "ambiente agil", "sprints", "sprint",
-            "será considerado", "considerado diferencial",
-            "conhecimentos obrigatórios", "conhecimentos obrigatorios",
-            "graduação completa", "graduação", "formação completa",
-            "certificações na área", "certificacoes na area",
-            "pós-graduação", "pós graduação", "pós-grad", "pósgrad",
-        ]):
+        if any(
+            kw in t_lower
+            for kw in [
+                "ambiente ágil",
+                "ambiente agil",
+                "sprints",
+                "sprint",
+                "será considerado",
+                "considerado diferencial",
+                "conhecimentos obrigatórios",
+                "conhecimentos obrigatorios",
+                "graduação completa",
+                "graduação",
+                "formação completa",
+                "certificações na área",
+                "certificacoes na area",
+                "pós-graduação",
+                "pós graduação",
+                "pós-grad",
+                "pósgrad",
+            ]
+        ):
             return True
 
         # Benefícios em inglês
-        return any(kw in t_lower for kw in [
-            "health insurance", "dental insurance", "vision insurance",
-            "life insurance", "401k", "retirement",
-            "paid time off", "pto", "paid leave",
-            "wellness", "gym", "fitness",
-            "tuition reimbursement", "education assistance",
-            "stock options", "equity", "rsu",
-        ])
+        return any(
+            kw in t_lower
+            for kw in [
+                "health insurance",
+                "dental insurance",
+                "vision insurance",
+                "life insurance",
+                "401k",
+                "retirement",
+                "paid time off",
+                "pto",
+                "paid leave",
+                "wellness",
+                "gym",
+                "fitness",
+                "tuition reimbursement",
+                "education assistance",
+                "stock options",
+                "equity",
+                "rsu",
+            ]
+        )
 
     for field in ("requirements", "soft_skills", "nice_to_have"):
         if field not in item or not isinstance(item[field], list):
@@ -449,8 +597,10 @@ def _sanitize_requirements(item: dict[str, Any]) -> dict[str, Any]:
         nao_string = [t for t in original if not isinstance(t, str)]
         if nao_string:
             # Não loga o conteúdo bruto (PII da vaga) — só a contagem e os tipos
-            logger.warning(f"[MARKET] {field} com {len(nao_string)} item(ns) não-string "
-                           f"(tipos: {[type(t).__name__ for t in nao_string][:5]}) — descartados")
+            logger.warning(
+                f"[MARKET] {field} com {len(nao_string)} item(ns) não-string "
+                f"(tipos: {[type(t).__name__ for t in nao_string][:5]}) — descartados"
+            )
         cleaned = [term for term in original if not _is_garbage(term)]
         item[field] = cleaned
     return item
@@ -460,100 +610,35 @@ def _sanitize_requirements(item: dict[str, Any]) -> dict[str, Any]:
 # Safety net: garante que skills administrativos comuns não sejam perdidos
 # ---------------------------------------------------------------------------
 
-# Palavras-chave que indicam vaga administrativa
+# Palavras-chave que indicam vaga administrativa (usa _fallback_extract_jobs)
 _ADMIN_KEYWORDS = [
-    "administrativo", "administrativa", "assistente", "escritório", "escritorio",
-    "clerical", "secretário", "secretaria", "recepcionista", "analista",
-    "vaga", "emprego", "contratação", "contratacao", "departamento",
-    "cartório", "financeiro", "contábil", "comercial", "operacional",
-    "atendimento", "protokol", "arquiv", "escritur", "bancário", "bancaria",
+    "administrativo",
+    "administrativa",
+    "assistente",
+    "escritório",
+    "escritorio",
+    "clerical",
+    "secretário",
+    "secretaria",
+    "recepcionista",
+    "analista",
+    "vaga",
+    "emprego",
+    "contratação",
+    "contratacao",
+    "departamento",
+    "cartório",
+    "financeiro",
+    "contábil",
+    "comercial",
+    "operacional",
+    "atendimento",
+    "protokol",
+    "arquiv",
+    "escritur",
+    "bancário",
+    "bancaria",
 ]
-
-# Skills administrativos comuns mapeados para termos canônicos
-_ADMIN_COMMON_SKILLS = [
-    (r"\bword\b", "Word"),
-    (r"\bpower\s*point\b", "PowerPoint"),
-    (r"\bpacote\s+office\b", "Excel"),
-    (r"\bexcel\b", "Excel"),
-    (r"\binformática\b", "Informática"),
-    (r"\binformático\b", "Informática"),
-    (r"\bdigitação\b", "Digitação"),
-    (r"\bredação\b", "Redação"),
-    (r"\bportuguês\s+(escrito|escrita|fluente|avançado|avancado)\b", "Português"),
-    (r"\binglês\b", "Inglês"),
-    (r"\benglish\b", "Inglês"),
-    (r"\bensino\s+médio\b", "Ensino Médio"),
-    (r"\bensino\s+superior\b", "Ensino Superior"),
-    (r"\bsuperior\s+completo\b", "Ensino Superior Completo"),
-    (r"\bformação\s+superior\b", "Ensino Superior"),
-    (r"\bgraduação\b", "Ensino Superior"),
-    (r"\bexperiência\s+(?:de\s+)?(?:\d+\s*(?:e|até)\s*)?\d*\s*(?:anos?|años?)?\b", "Experiência na Área"),
-    (r"\bexperiencia\s+(?:na)?\s*area\b", "Experiência na Área"),
-    (r"\batenção\s+a\s+detalhes\b", "Atenção a Detalhes"),
-    (r"\bolho\s+ao\s+detalhe\b", "Atenção a Detalhes"),
-    (r"\banálise\s+de\s+dados\b", "Análise de Dados"),
-    (r"\banalise\s+de\s+dados\b", "Análise de Dados"),
-    (r"\borganiza(?:ção|ao)\b", "Organização"),
-    (r"\bcomunicação\s+(?:efetiva|interpessoal|escrita|oral)\b", "Comunicação"),
-    (r"\bcomunicação\b", "Comunicação"),
-    (r"\bproatividade\b", "Proatividade"),
-    (r"\btrabalho\s+em\s+equipe\b", "Trabalho em Equipe"),
-    (r"\batendimento\s+ao\s+público\b", "Atendimento ao Público"),
-    (r"\batendimento\s+telefrônico\b", "Atendimento Telefônico"),
-    (r"\bprotocolo\b", "Protocolo"),
-    (r"\barquiv\b", "Arquivamento"),
-    (r"\bmicrosoft\s+outlook\b", "Outlook"),
-    (r"\boutlook\b", "Outlook"),
-    (r"\bgoogle\s+docs\b", "Google Docs"),
-    (r"\bgoogle\s+sheets\b", "Google Sheets"),
-    (r"\bgoogle\s+suite\b", "Google Workspace"),
-    (r"\bflexibilidade\b", "Flexibilidade"),
-    (r"\bgestão\s+de\s+tempo\b", "Gestão de Tempo"),
-    (r"\bgestao\s+de\s+tempo\b", "Gestão de Tempo"),
-    (r"\bbilingue\b", "Bilíngue"),
-    (r"\binglês\s+(básico|basico|intermediário|intermediario|avançado|avancado|fluenta|nativo)\b", "Inglês"),
-]
-
-
-def _ensure_common_skills(item: dict[str, Any], job_text: str) -> dict[str, Any]:
-    """Garante que skills administrativos comuns sejam extraídos se presentes no texto.
-    Roda após a IA para capturar o que ela perdeu."""
-    if not job_text or not item:
-        return item
-
-    text_lower = job_text.lower()
-    requirements = set(item.get("requirements", []))
-    nice_to_have = set(item.get("nice_to_have", []))
-    all_existing = requirements | nice_to_have
-
-
-    for pattern, canonical in _ADMIN_COMMON_SKILLS:
-        if re.search(pattern, text_lower, re.IGNORECASE):
-            # Normaliza o canônico para comparação
-            canon_lower = canonical.lower()
-            # Verifica se já existe algo similar nos requisitos
-            already_has = False
-            for existing in all_existing:
-                if canon_lower in existing.lower() or existing.lower() in canon_lower:
-                    already_has = True
-                    break
-            if not already_has:
-                # Adiciona ao requirements se for um skill básico, senão nice_to_have
-                req_skills = {"Word", "Excel", "Pacote Office", "PowerPoint", "Informática", "Digitação",
-                              "Ensino Médio", "Ensino Superior", "Ensino Superior Completo",
-                              "Inglês", "Português", "Atenção a Detalhes", "Redação",
-                              "Análise de Dados", "Organização", "Comunicação",
-                              "Trabalho em Equipe", "Proatividade", "Flexibilidade",
-                              "Gestão de Tempo", "Protocolo", "Arquivamento",
-                              "Outlook", "Google Workspace"}
-                if canonical in req_skills:
-                    requirements.add(canonical)
-                else:
-                    nice_to_have.add(canonical)
-
-    item["requirements"] = sorted(requirements)
-    item["nice_to_have"] = sorted(nice_to_have)
-    return item
 
 
 def _extract_languages(item: dict[str, Any]) -> list[dict[str, Any]]:
@@ -563,24 +648,21 @@ def _extract_languages(item: dict[str, Any]) -> list[dict[str, Any]]:
     # Padrões de idioma: nome do idioma + nível (opcional)
     # Aceita: "Inglês Avançado", "Inglês C1", "B2 Inglês", "Português (Nativo)", "Intermediate Spanish", etc.
     language_name_pattern = _re.compile(
-        r'''(?:inglês|english|espanhol|spanish|português|portuguese|francês|french|alemão|german|
+        r"""(?:inglês|english|espanhol|spanish|português|portuguese|francês|french|alemão|german|
  italiano|italian|holandês|dutch|japonês|japanese|chinês|chinese|coreano|korean|
  árabe|arabic|russo|russian|italiano| italian|mandarim|mandarin|turco|turkish|
  polonês|polish|hindi|hebra|hebrew|sueco|swedish|norueguês|norwegian|
- grego|greek|tâmil|tamil|tailandês|thai|vietnamita|vietnamese)''',
-        _re.IGNORECASE
+ grego|greek|tâmil|tamil|tailandês|thai|vietnamita|vietnamese)""",
+        _re.IGNORECASE,
     )
 
     # Padrões de nível
-    cefr_levels = _re.compile(
-        r'\b(a1|a2|b1|b2|c1|c2)\b',
-        _re.IGNORECASE
-    )
+    cefr_levels = _re.compile(r"\b(a1|a2|b1|b2|c1|c2)\b", _re.IGNORECASE)
     level_words = _re.compile(
-        r'''\b(básico|basico|intermediário|intermediario|avançado|avancado|
+        r"""\b(básico|basico|intermediário|intermediario|avançado|avancado|
  avançado|avançada|fluente|nativo|nativa|elementar|proficiente|
- native|fluent|advanced|intermediate|beginner|basic|upper|upper.?intermediate)\b''',
-        _re.IGNORECASE
+ native|fluent|advanced|intermediate|beginner|basic|upper|upper.?intermediate)\b""",
+        _re.IGNORECASE,
     )
 
     languages = []
@@ -598,15 +680,24 @@ def _extract_languages(item: dict[str, Any]) -> list[dict[str, Any]]:
                 # Normaliza nome
                 lang_name_lower = lang_name.lower().strip()
                 name_map = {
-                    "inglês": "Inglês", "english": "Inglês",
-                    "espanhol": "Espanhol", "spanish": "Espanhol",
-                    "português": "Português", "portuguese": "Português",
-                    "francês": "Francês", "french": "Francês",
-                    "alemão": "Alemão", "german": "Alemão",
-                    "italiano": "Italiano", "italian": "Italiano",
-                    "holandês": "Holandês", "dutch": "Holandês",
-                    "japonês": "Japonês", "japanese": "Japonês",
-                    "chinês": "Chinês", "chinese": "Chinês",
+                    "inglês": "Inglês",
+                    "english": "Inglês",
+                    "espanhol": "Espanhol",
+                    "spanish": "Espanhol",
+                    "português": "Português",
+                    "portuguese": "Português",
+                    "francês": "Francês",
+                    "french": "Francês",
+                    "alemão": "Alemão",
+                    "german": "Alemão",
+                    "italiano": "Italiano",
+                    "italian": "Italiano",
+                    "holandês": "Holandês",
+                    "dutch": "Holandês",
+                    "japonês": "Japonês",
+                    "japanese": "Japonês",
+                    "chinês": "Chinês",
+                    "chinese": "Chinês",
                 }
                 display_name = name_map.get(lang_name_lower, lang_name.capitalize())
 
@@ -620,20 +711,33 @@ def _extract_languages(item: dict[str, Any]) -> list[dict[str, Any]]:
                     if lvl_match:
                         lvl_lower = lvl_match.group(1).lower()
                         level_map = {
-                            "básico": "Básico", "basico": "Básico", "beginner": "Básico", "basic": "Básico",
-                            "intermediário": "Intermediário", "intermediario": "Intermediário", "intermediate": "Intermediário",
-                            "avançado": "Avançado", "avancado": "Avançado", "advanced": "Avançado",
-                            "fluente": "Fluente", "fluent": "Fluente",
-                            "nativo": "Nativo", "nativa": "Nativo", "native": "Nativo",
-                            "elementar": "Elementar", "proficiente": "Proficiente",
+                            "básico": "Básico",
+                            "basico": "Básico",
+                            "beginner": "Básico",
+                            "basic": "Básico",
+                            "intermediário": "Intermediário",
+                            "intermediario": "Intermediário",
+                            "intermediate": "Intermediário",
+                            "avançado": "Avançado",
+                            "avancado": "Avançado",
+                            "advanced": "Avançado",
+                            "fluente": "Fluente",
+                            "fluent": "Fluente",
+                            "nativo": "Nativo",
+                            "nativa": "Nativo",
+                            "native": "Nativo",
+                            "elementar": "Elementar",
+                            "proficiente": "Proficiente",
                         }
                         level = level_map.get(lvl_lower, lvl_match.group(1).capitalize())
 
-                languages.append({
-                    "name": display_name,
-                    "level": level,
-                    "raw": term_stripped,
-                })
+                languages.append(
+                    {
+                        "name": display_name,
+                        "level": level,
+                        "raw": term_stripped,
+                    }
+                )
             else:
                 cleaned.append(term)
         item[field] = cleaned
@@ -641,7 +745,9 @@ def _extract_languages(item: dict[str, Any]) -> list[dict[str, Any]]:
     return languages
 
 
-_BATCH_SIZE = 10  # reduzido de 25 para 10 para evitar APITimeoutError da OpenAI com 25 descrições longas
+_BATCH_SIZE = (
+    10  # reduzido de 25 para 10 para evitar APITimeoutError da OpenAI com 25 descrições longas
+)
 
 # Controla se o warning de batch mismatch já foi logado na execução atual
 _batch_mismatch_warned = False
@@ -669,14 +775,11 @@ def _parse_batch_response(data: Any, expected: int) -> list[dict[str, Any]]:
 def _pad_missing_jobs(
     data: list[dict[str, Any]],
     expected: int,
-    client: OpenAI,
-    selected_model: str,
-    job_texts: list[str],
-    target_stack: list[str],
-    seniority: str,
-    location: str,
 ) -> list[dict[str, Any]]:
-    """Retorna apenas os jobs que a IA retornou — sem fabricar dados."""
+    """Retorna apenas os jobs que a IA retornou — sem fabricar dados.
+    (os parâmetros client/model/job_texts/... eram do comportamento antigo
+    que re-extraía o que faltava; a extração é 100% real agora, então não
+    há mais nada para fabricar e só `data`+`expected` importam)."""
     result = data[:expected]
     if len(result) < expected:
         logger.warning(
@@ -701,16 +804,14 @@ def _fallback_extract_jobs(
         try:
             result = extract_job_with_ai(client, selected_model, job_text, target_stack)
         except Exception as exc:
-            logger.warning(f"[MARKET] IA individual falhou p/ esta vaga (fallback heurístico): {exc}")
+            logger.warning(
+                f"[MARKET] IA individual falhou p/ esta vaga (fallback heurístico): {exc}"
+            )
         # Se IA falhou, usou poucos requisitos, ou é vaga administrativa com poucos skills
         reqs_count = len(result.get("requirements", [])) if result else 0
         text_lower = job_text.lower()
         is_admin_job = any(kw in text_lower for kw in _ADMIN_KEYWORDS)
-        should_fallback = (
-            not result or
-            reqs_count < 2 or
-            (is_admin_job and reqs_count < 5)
-        )
+        should_fallback = not result or reqs_count < 2 or (is_admin_job and reqs_count < 5)
         if should_fallback:
             result = heuristic_extract(job_text)
         if result:
@@ -735,9 +836,7 @@ def extract_jobs_batched(
     stack_str = ", ".join(target_stack) if target_stack else "diversas áreas"
     neg_list_str = ", ".join(neg_list) if neg_list else "nenhuma"
 
-    jobs_section = "\n\n".join(
-        f"--- VAGA {i+1} ---\n{txt}" for i, txt in enumerate(job_texts)
-    )
+    jobs_section = "\n\n".join(f"--- VAGA {i + 1} ---\n{txt}" for i, txt in enumerate(job_texts))
 
     start_time = time.time()
 
@@ -842,13 +941,13 @@ REGRAS OBRIGATÓRIAS:
         )
         content = response.choices[0].message.content or "[]"
         # Remove markdown codeblocks ```json ... ``` se houver
-        content = re.sub(r'```(?:json)?\s*(.*?)\s*```', r'\1', content, flags=re.DOTALL).strip()
+        content = re.sub(r"```(?:json)?\s*(.*?)\s*```", r"\1", content, flags=re.DOTALL).strip()
         # Remove <|thinking|> tags (ASCII pipes)
-        content = re.sub(r'<\|thinking\|>.*?<\|/thinking\|>', '', content, flags=re.DOTALL).strip()
+        content = re.sub(r"<\|thinking\|>.*?<\|/thinking\|>", "", content, flags=re.DOTALL).strip()
         # Remove ｜thinking｜ tags (fullwidth pipes, common in some models)
-        content = re.sub(r'｜thinking｜.*?／｜thinking｜', '', content, flags=re.DOTALL).strip()
+        content = re.sub(r"｜thinking｜.*?／｜thinking｜", "", content, flags=re.DOTALL).strip()
         # Remove any remaining <thinking>...</thinking>
-        content = re.sub(r'<thinking>.*?</thinking>', '', content, flags=re.DOTALL).strip()
+        content = re.sub(r"<thinking>.*?</thinking>", "", content, flags=re.DOTALL).strip()
 
         # Garante que content não seja string vazia ou inválida para o json.loads
         if not content or content == "[]":
@@ -857,14 +956,18 @@ REGRAS OBRIGATÓRIAS:
             try:
                 raw = json.loads(content)
             except json.JSONDecodeError as err:
-                logger.error(f"[MARKET] Erro ao decodificar JSON da IA: {err}. Conteúdo recebido (primeiros 300 caracteres): {content[:300]!r}")
+                logger.error(
+                    f"[MARKET] Erro ao decodificar JSON da IA: {err}. Conteúdo recebido (primeiros 300 caracteres): {content[:300]!r}"
+                )
                 # Tenta localizar uma estrutura JSON [...] ou {...} dentro do texto retornado pela IA
-                match = re.search(r'(\[.*\]|\{.*\})', content, re.DOTALL)
+                match = re.search(r"(\[.*\]|\{.*\})", content, re.DOTALL)
                 if match:
                     try:
                         raw = json.loads(match.group(1))
                     except Exception as exc:
-                        logger.warning(f"[MARKET] JSON 'rescue' (recorte do texto) falhou, seguindo p/ fallback heurístico: {exc}")
+                        logger.warning(
+                            f"[MARKET] JSON 'rescue' (recorte do texto) falhou, seguindo p/ fallback heurístico: {exc}"
+                        )
                         raw = []
                 else:
                     raw = []
@@ -873,7 +976,9 @@ REGRAS OBRIGATÓRIAS:
 
         # Log raw response for first batch (debug level)
         if len(job_texts) <= 12:
-            logger.debug(f"[DEBUG] AI response parsed {len(data)} items, expected {len(job_texts)}. Preview: {content[:500]}...")
+            logger.debug(
+                f"[DEBUG] AI response parsed {len(data)} items, expected {len(job_texts)}. Preview: {content[:500]}..."
+            )
 
         # Se a IA retornou menos jobs que o esperado, truncar — sem fabricar dados
         if len(data) < len(job_texts):
@@ -881,13 +986,13 @@ REGRAS OBRIGATÓRIAS:
                 f"[WARN] batch size mismatch: parsed {len(data)} jobs from {len(job_texts)}. "
                 f"Jobs ausentes serão ignorados (sem dados fabricados)."
             )
-            data = _pad_missing_jobs(data, len(job_texts), client, selected_model, job_texts, target_stack, seniority, location)
+            data = _pad_missing_jobs(data, len(job_texts))
         elif len(data) > len(job_texts):
             # IA retornou mais jobs que o esperado — truncar
             logger.warning(
                 f"[WARN] batch size mismatch: parsed {len(data)} jobs from {len(job_texts)}. Truncating to {len(job_texts)}."
             )
-            data = data[:len(job_texts)]
+            data = data[: len(job_texts)]
 
         # Log AI call
         try:
@@ -902,7 +1007,9 @@ REGRAS OBRIGATÓRIAS:
                 response_summary=f"Extracted {len(data)} jobs",
             )
         except Exception as exc:
-            logger.warning(f"[MARKET] log da chamada IA falhou (ignorado p/ não derrubar o batch): {exc}")
+            logger.warning(
+                f"[MARKET] log da chamada IA falhou (ignorado p/ não derrubar o batch): {exc}"
+            )
 
         if len(data) == len(job_texts):
             return data
@@ -914,11 +1021,15 @@ REGRAS OBRIGATÓRIAS:
                 f"Falling back to per-job extraction."
             )
             _batch_mismatch_warned = True
-        return _fallback_extract_jobs(client, selected_model, job_texts, target_stack, seniority, location)
+        return _fallback_extract_jobs(
+            client, selected_model, job_texts, target_stack, seniority, location
+        )
     except Exception as e:
         logger.warning(f"[WARN] batch extraction failed: {e}")
         traceback.print_exc()
-        return _fallback_extract_jobs(client, selected_model, job_texts, target_stack, seniority, location)
+        return _fallback_extract_jobs(
+            client, selected_model, job_texts, target_stack, seniority, location
+        )
 
 
 def _median(values: list[float]):
@@ -936,6 +1047,7 @@ def _median(values: list[float]):
 # Orquestração do pipeline completo
 # ---------------------------------------------------------------------------
 
+
 def run_market_analysis(
     db_file: Path,
     client: OpenAI,
@@ -946,7 +1058,7 @@ def run_market_analysis(
     location: str,
     time_window: str,
     negative_keywords: str = "",
-    jsearch_api_keys: list[str] | None = None
+    jsearch_api_keys: list[str] | None = None,
 ) -> dict[str, Any]:
     """Executa o pipeline completo de Inteligência de Mercado (single-flight)."""
     global _pipeline_em_andamento
@@ -954,12 +1066,22 @@ def run_market_analysis(
     # suficiente para recusar a segunda (409 na rota).
     if not _PIPELINE_LOCK.acquire(blocking=False):
         raise MarketPipelineRunningError(
-            "Já existe uma análise de mercado em andamento. Tente novamente em instantes.")
+            "Já existe uma análise de mercado em andamento. Tente novamente em instantes."
+        )
     _pipeline_em_andamento = True
     try:
         return _executar_pipeline_mercado(
-            db_file, client, selected_model, job_title, target_stack,
-            seniority, location, time_window, negative_keywords, jsearch_api_keys)
+            db_file,
+            client,
+            selected_model,
+            job_title,
+            target_stack,
+            seniority,
+            location,
+            time_window,
+            negative_keywords,
+            jsearch_api_keys,
+        )
     finally:
         # try/finally: o flag e a lock sempre liberam, mesmo em erro
         _pipeline_em_andamento = False
@@ -976,7 +1098,7 @@ def _executar_pipeline_mercado(
     location: str,
     time_window: str,
     negative_keywords: str = "",
-    jsearch_api_keys: list[str] | None = None
+    jsearch_api_keys: list[str] | None = None,
 ) -> dict[str, Any]:
     """Corpo do pipeline (sempre chamado sob a guarda single-flight)."""
 
@@ -988,7 +1110,13 @@ def _executar_pipeline_mercado(
     conn.commit()
     conn.close()
     date_posted = map_time_window_to_date_posted(time_window)
-    generate_mock_jobs_if_empty(db_file, job_title, jsearch_api_keys=jsearch_api_keys, date_posted=date_posted, location=location)
+    generate_mock_jobs_if_empty(
+        db_file,
+        job_title,
+        jsearch_api_keys=jsearch_api_keys,
+        date_posted=date_posted,
+        location=location,
+    )
 
     stack_list = [s.strip() for s in target_stack.split(",") if s.strip()]
     neg_list = [k.strip().lower() for k in negative_keywords.split(",") if k.strip()]
@@ -996,7 +1124,9 @@ def _executar_pipeline_mercado(
     # 2. Coleta todas as vagas
     conn = _connect_market_db(db_file)
     cursor = conn.cursor()
-    cursor.execute("SELECT id, title, company, description, location, modality, source, source_url FROM market_raw_jobs")
+    cursor.execute(
+        "SELECT id, title, company, description, location, modality, source, source_url FROM market_raw_jobs"
+    )
     raw_jobs = cursor.fetchall()
 
     total_jobs = len(raw_jobs)
@@ -1024,9 +1154,13 @@ def _executar_pipeline_mercado(
         }
 
     # 3. Pré-filtro por keywords — reduz o pool antes de enviar para IA
-    pending = _pre_filter_jobs(raw_jobs, stack_list, seniority, location, neg_list, max_jobs=_MAX_JOBS_FOR_ANALYSIS)
+    pending = _pre_filter_jobs(
+        raw_jobs, stack_list, seniority, location, neg_list, max_jobs=_MAX_JOBS_FOR_ANALYSIS
+    )
     total_scanned = len(raw_jobs)
-    logger.info(f"[MARKET] Pré-filtro: {total_scanned} vagas → {len(pending)} vagas para análise IA")
+    logger.info(
+        f"[MARKET] Pré-filtro: {total_scanned} vagas → {len(pending)} vagas para análise IA"
+    )
 
     # Processa em lotes
     extracted_jobs = []
@@ -1034,13 +1168,31 @@ def _executar_pipeline_mercado(
     analysis_start = time.time()
 
     for batch_start in range(0, len(pending), _BATCH_SIZE):
-        batch = pending[batch_start:batch_start + _BATCH_SIZE]
+        batch = pending[batch_start : batch_start + _BATCH_SIZE]
         job_texts = [item[8] for item in batch]
 
-        batch_results = extract_jobs_batched(client, selected_model, job_texts, stack_list, seniority=seniority, location=location, neg_list=neg_list)
+        batch_results = extract_jobs_batched(
+            client,
+            selected_model,
+            job_texts,
+            stack_list,
+            seniority=seniority,
+            location=location,
+            neg_list=neg_list,
+        )
 
         batch_rows = []
-        for idx, (job_id, title, company, description, loc, mod, source, source_url, _unused) in enumerate(batch):
+        for idx, (
+            job_id,
+            title,
+            company,
+            description,
+            loc,
+            mod,
+            source,
+            source_url,
+            _unused,
+        ) in enumerate(batch):
             extracted = batch_results[idx] if idx < len(batch_results) else {}
             extracted = _sanitize_requirements(extracted)
             # Extração agora é 100% baseada no texto real da vaga pela IA, sem injeção forçada de skills.
@@ -1050,66 +1202,101 @@ def _executar_pipeline_mercado(
 
             # normalize_skill().strip() quebra em item não-string (dict);
             # o filtro de str acima é a defesa em ambos os pontos.
-            reqs_norm = sorted({normalize_skill(t) for t in extracted.get("requirements", []) if isinstance(t, str) and normalize_skill(t)})
-            nice_norm = sorted({normalize_skill(t) for t in extracted.get("nice_to_have", []) if isinstance(t, str) and normalize_skill(t)})
+            reqs_norm = sorted(
+                {
+                    normalize_skill(t)
+                    for t in extracted.get("requirements", [])
+                    if isinstance(t, str) and normalize_skill(t)
+                }
+            )
+            nice_norm = sorted(
+                {
+                    normalize_skill(t)
+                    for t in extracted.get("nice_to_have", [])
+                    if isinstance(t, str) and normalize_skill(t)
+                }
+            )
 
             # Debug: log first batch results
             if batch_start == 0 and idx < 3:
-                logger.debug(f"[DEBUG] Job {idx+1}: title={title[:50]}, is_rel={is_rel}, reqs={reqs_norm[:3]}, nice={nice_norm[:3]}, soft={extracted.get('soft_skills', [])[:3]}, certs={extracted.get('certifications', [])[:3]}")
+                logger.debug(
+                    f"[DEBUG] Job {idx + 1}: title={title[:50]}, is_rel={is_rel}, reqs={reqs_norm[:3]}, nice={nice_norm[:3]}, soft={extracted.get('soft_skills', [])[:3]}, certs={extracted.get('certifications', [])[:3]}"
+                )
 
             if is_rel:
                 relevant_count += 1
-                batch_rows.append((
-                    str(uuid.uuid4()), job_id, title, company, loc, mod, source, source_url or "", 1,
-                    extracted.get("rejection_reason"),
-                    json.dumps(reqs_norm), json.dumps(nice_norm),
-                    extracted.get("role_level"),
-                    extracted.get("exp_years_min"), extracted.get("exp_years_max"),
-                    json.dumps(extracted.get("soft_skills", [])),
-                    json.dumps(extracted.get("certifications", [])),
-                    extracted.get("salary_min"), extracted.get("salary_max"),
-                    extracted.get("currency"), datetime.now().isoformat()
-                ))
+                batch_rows.append(
+                    (
+                        str(uuid.uuid4()),
+                        job_id,
+                        title,
+                        company,
+                        loc,
+                        mod,
+                        source,
+                        source_url or "",
+                        1,
+                        None,
+                        json.dumps(reqs_norm),
+                        json.dumps(nice_norm),
+                        extracted.get("role_level"),
+                        extracted.get("exp_years_min"),
+                        extracted.get("exp_years_max"),
+                        json.dumps(extracted.get("soft_skills", [])),
+                        json.dumps(extracted.get("certifications", [])),
+                        extracted.get("salary_min"),
+                        extracted.get("salary_max"),
+                        extracted.get("currency"),
+                        datetime.now().isoformat(),
+                    )
+                )
 
             rejection_reason = extracted.get("rejection_reason") if not is_rel else None
-            extracted_jobs.append({
-                "id": job_id,
-                "title": title,
-                "company": company,
-                "location": loc,
-                "modality": mod,
-                "source": source,
-                "source_url": source_url or "",
-                "is_relevant": is_rel,
-                "rejection_reason": rejection_reason,
-                "requirements": reqs_norm,
-                "nice_to_have": nice_norm,
-                "role_level": extracted.get("role_level"),
-                "exp_years_min": extracted.get("exp_years_min"),
-                "exp_years_max": extracted.get("exp_years_max"),
-                "soft_skills": extracted.get("soft_skills", []),
-                "certifications": extracted.get("certifications", []),
-                "languages": extracted_languages,
-                "salary_min": extracted.get("salary_min"),
-                "salary_max": extracted.get("salary_max"),
-                "currency": extracted.get("currency"),
-                "raw_description": description
-            })
+            extracted_jobs.append(
+                {
+                    "id": job_id,
+                    "title": title,
+                    "company": company,
+                    "location": loc,
+                    "modality": mod,
+                    "source": source,
+                    "source_url": source_url or "",
+                    "is_relevant": is_rel,
+                    "rejection_reason": rejection_reason,
+                    "requirements": reqs_norm,
+                    "nice_to_have": nice_norm,
+                    "role_level": extracted.get("role_level"),
+                    "exp_years_min": extracted.get("exp_years_min"),
+                    "exp_years_max": extracted.get("exp_years_max"),
+                    "soft_skills": extracted.get("soft_skills", []),
+                    "certifications": extracted.get("certifications", []),
+                    "languages": extracted_languages,
+                    "salary_min": extracted.get("salary_min"),
+                    "salary_max": extracted.get("salary_max"),
+                    "currency": extracted.get("currency"),
+                    "raw_description": description,
+                }
+            )
 
         # 1 executemany + 1 commit POR LOTE (antes era commit por INSERT relevante)
         if batch_rows:
-            cursor.executemany('''
+            cursor.executemany(
+                """
                 INSERT INTO market_jobs (id, raw_job_id, title, company, location, modality, source, source_url,
                     is_relevant, rejection_reason, requirements, nice_to_have, role_level, exp_years_min, exp_years_max,
                     soft_skills, certifications, salary_min, salary_max, currency, extracted_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ''', batch_rows)
+            """,
+                batch_rows,
+            )
             conn.commit()
 
     conn.close()
 
     elapsed_analysis = time.time() - analysis_start
-    logger.info(f"[MARKET] AI analysis complete: {len(extracted_jobs)} jobs processed in {elapsed_analysis:.0f}s ({relevant_count} relevant)")
+    logger.info(
+        f"[MARKET] AI analysis complete: {len(extracted_jobs)} jobs processed in {elapsed_analysis:.0f}s ({relevant_count} relevant)"
+    )
 
     # 4. Agregação de métricas
     conn = _connect_market_db(db_file)
@@ -1166,13 +1353,17 @@ def _executar_pipeline_mercado(
 
     # Idiomas Ranking (nome + nível mais citado)
     language_ranking = []
-    for lname, levels in sorted(language_level_counts.items(), key=lambda x: sum(x[1].values()), reverse=True):
+    for lname, levels in sorted(
+        language_level_counts.items(), key=lambda x: sum(x[1].values()), reverse=True
+    ):
         top_level_name, _ = max(levels.items(), key=lambda x: x[1])
-        language_ranking.append({
-            "name": lname,
-            "count": sum(levels.values()),
-            "top_level": top_level_name,
-        })
+        language_ranking.append(
+            {
+                "name": lname,
+                "count": sum(levels.values()),
+                "top_level": top_level_name,
+            }
+        )
 
     # Anos de experiência (Mediana + Distribuição)
     exp_median = _median(exp_years_list)
@@ -1180,13 +1371,17 @@ def _executar_pipeline_mercado(
     # Score de Confiança
     if rel_total >= 10:
         confidence = "Alta"
-        confidence_reason = f"Foram analisadas {rel_total} vagas relevantes, suficiente para uma análise confiável."
+        confidence_reason = (
+            f"Foram analisadas {rel_total} vagas relevantes, suficiente para uma análise confiável."
+        )
     elif rel_total >= 5:
         confidence = "Média"
         confidence_reason = f"Análise baseada em {rel_total} vagas relevantes. Considere ampliar o escopo para mais confiança."
     else:
         confidence = "Baixa"
-        confidence_reason = f"Poucas vagas relevantes ({rel_total}). Tente ajustar os filtros ou escopo geográfico."
+        confidence_reason = (
+            f"Poucas vagas relevantes ({rel_total}). Tente ajustar os filtros ou escopo geográfico."
+        )
 
     # Exp distribution buckets
     exp_dist = {
@@ -1209,15 +1404,17 @@ def _executar_pipeline_mercado(
             "discarded_jobs": len(pending) - relevant_count,
             "rejected_reasons_sample": [
                 {"title": j["title"][:60], "reason": j["rejection_reason"]}
-                for j in extracted_jobs if j.get("rejection_reason")
+                for j in extracted_jobs
+                if j.get("rejection_reason")
             ][:20],
             "confidence_score": confidence,
             "confidence_reason": confidence_reason,
             "generated_at": datetime.now().isoformat(),
             # Sempre presentes no summary (padrão do contrato; defaults quando não há falha)
             "jsearch_status": "ok",
-            "jsearch_message": "Busca JSearch concluída." if (jsearch_api_keys or os.getenv("JSEARCH_API_KEY", "").strip())
-                               else "JSearch não utilizada nesta análise (sem chaves informadas).",
+            "jsearch_message": "Busca JSearch concluída."
+            if (jsearch_api_keys or os.getenv("JSEARCH_API_KEY", "").strip())
+            else "JSearch não utilizada nesta análise (sem chaves informadas).",
         },
         "statistics": {
             "required_technologies": req_ranking,
@@ -1226,29 +1423,44 @@ def _executar_pipeline_mercado(
             "exp_years_distribution": exp_dist,
             "modalities": modality_ranking,
             "top_soft_skills": [
-                {"name": k, "count": v} for k, v in sorted(soft_skills_counts.items(), key=lambda x: x[1], reverse=True)[:15]
+                {"name": k, "count": v}
+                for k, v in sorted(soft_skills_counts.items(), key=lambda x: x[1], reverse=True)[
+                    :15
+                ]
             ],
             "top_certifications": [
-                {"name": k, "count": v} for k, v in sorted(cert_counts.items(), key=lambda x: x[1], reverse=True)[:15]
+                {"name": k, "count": v}
+                for k, v in sorted(cert_counts.items(), key=lambda x: x[1], reverse=True)[:15]
             ],
             "top_languages": [
                 {"name": r["name"], "count": r["count"], "top_level": r["top_level"]}
                 for r in language_ranking[:15]
-            ]
+            ],
         },
-        "sample_jobs": extracted_jobs[:100]
+        "sample_jobs": extracted_jobs[:100],
     }
 
     # Persiste o relatório gerado
     report_id = str(uuid.uuid4())
-    cursor.execute('''
+    cursor.execute(
+        """
         INSERT INTO market_reports (id, job_title, target_stack, seniority, location, time_window, total_jobs, relevant_jobs, confidence_score, report_data, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ''', (
-        report_id, job_title, target_stack, seniority, location, time_window,
-        total_jobs, relevant_count, confidence, json.dumps(report_result),
-        datetime.now().isoformat()
-    ))
+    """,
+        (
+            report_id,
+            job_title,
+            target_stack,
+            seniority,
+            location,
+            time_window,
+            total_jobs,
+            relevant_count,
+            confidence,
+            json.dumps(report_result),
+            datetime.now().isoformat(),
+        ),
+    )
     # Retenção: mantém apenas as 30 análises mais recentes
     _apply_reports_retention(cursor)
     conn.commit()
@@ -1263,10 +1475,16 @@ def _executar_pipeline_mercado(
             duration_ms=0,
             model=selected_model,
             api_key_preview="ia_call...",
-            request_body={"job_title": job_title, "total_jobs": total_jobs, "relevant": relevant_count},
+            request_body={
+                "job_title": job_title,
+                "total_jobs": total_jobs,
+                "relevant": relevant_count,
+            },
             response_summary=f"Report generated: {relevant_count} relevant, {total_jobs - relevant_count} discarded",
         )
     except Exception as exc:
-        logger.warning(f"[MARKET] log de conclusão da análise falhou (relatório já retornado): {exc}")
+        logger.warning(
+            f"[MARKET] log de conclusão da análise falhou (relatório já retornado): {exc}"
+        )
 
     return report_result

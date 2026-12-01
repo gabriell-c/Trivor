@@ -6,6 +6,7 @@ Executar: pytest tests/test_e2e.py -v --headed
 Nota: Em Windows com OneDrive, o Next.js dev server pode responder TCP mas
 não carregar páginas JS. Nestes casos, os testes são automaticamente skipados.
 """
+
 import os
 import time
 from pathlib import Path
@@ -69,11 +70,11 @@ def ensure_dev_server():
 def _wait_for_app_ready(page):
     """Aguarda o app React carregar — skipa se a pagina travar no loading."""
     # Se ainda mostra "Carregando", o app não renderizou (problema ambiental)
-    loading = page.locator('text=Carregando')
+    loading = page.locator("text=Carregando")
     if loading.count() > 0:
         # Espera um pouco para ver se carrega
         try:
-            page.wait_for_selector('text=Carregando', state='detached', timeout=8000)
+            page.wait_for_selector("text=Carregando", state="detached", timeout=8000)
         except Exception:
             pytest.skip("App frontend não carregou (servidor dev travou no loading)")
     page.wait_for_load_state("domcontentloaded")
@@ -90,10 +91,10 @@ def _expand_sidebar(page):
     e colapsava a sidebar que já estava expandida.)
     """
     for _ in range(3):
-        if page.locator('aside nav a div').count() > 0:
+        if page.locator("aside nav a div").count() > 0:
             return
         try:
-            page.locator('aside > div:last-child > button').click(timeout=1500)
+            page.locator("aside > div:last-child > button").click(timeout=1500)
             page.wait_for_timeout(400)
         except Exception:
             return
@@ -101,7 +102,7 @@ def _expand_sidebar(page):
 
 def _click_safe(page, text, timeout_ms=10000):
     """Clica em um elemento pelo texto, skipa se timeout."""
-    locator = page.locator(f'text={text}')
+    locator = page.locator(f"text={text}")
     if not locator.count():
         pytest.skip(f"Nenhum elemento encontrado com texto '{text}'")
     locator.click(timeout=timeout_ms)
@@ -128,8 +129,9 @@ class TestE2E:
         page.wait_for_load_state("networkidle")
         title = page.title()
         assert len(title) > 0, "Página deve ter title"
-        assert "trivor" in title.lower() or "currículo" in title.lower(), \
+        assert "trivor" in title.lower() or "currículo" in title.lower(), (
             f"Title deve mencionar Trivor, got: {title}"
+        )
         browser.close()
 
     def test_linkedin_tab_in_navigation(self, playwright):
@@ -141,7 +143,7 @@ class TestE2E:
         _wait_for_app_ready(page)
         # Sidebar pode estar colapsada — expande se necessário
         _expand_sidebar(page)
-        linkedin_link = page.locator('text=Análise de LinkedIn')
+        linkedin_link = page.locator("text=Análise de LinkedIn")
         assert linkedin_link.count() >= 1, "Link 'Análise de LinkedIn' deve existir na sidebar"
         browser.close()
 
@@ -151,10 +153,9 @@ class TestE2E:
         page = browser.new_page()
         page.goto(NEXT_URL)
         page.wait_for_load_state("networkidle")
-        _click_safe(page, 'Análise de LinkedIn')
-        _wait_url(page, 'linkedin')
-        assert "analise-linkedin" in page.url, \
-            f"URL deve ser /analise-linkedin, got {page.url}"
+        _click_safe(page, "Análise de LinkedIn")
+        _wait_url(page, "linkedin")
+        assert "analise-linkedin" in page.url, f"URL deve ser /analise-linkedin, got {page.url}"
         browser.close()
 
     def test_linkedin_page_has_textarea(self, playwright):
@@ -163,16 +164,17 @@ class TestE2E:
         page = browser.new_page()
         page.goto(NEXT_URL)
         page.wait_for_load_state("networkidle")
-        _click_safe(page, 'Análise de LinkedIn')
-        _wait_url(page, 'linkedin')
+        _click_safe(page, "Análise de LinkedIn")
+        _wait_url(page, "linkedin")
         page.wait_for_load_state("networkidle")
         # O chunk da página carrega sob demanda — espera o textarea montar,
         # com teto finito (não sleep). Timeout = falha real do teste.
         textarea = page.locator("textarea")
         textarea.first.wait_for(state="attached", timeout=15000)
         assert textarea.count() >= 1, "Página LinkedIn deve ter textarea"
-        assert textarea.first.get_attribute("placeholder") is not None, \
+        assert textarea.first.get_attribute("placeholder") is not None, (
             "Textarea deve ter placeholder"
+        )
         browser.close()
 
     def test_navigation_between_tabs(self, playwright):
@@ -185,11 +187,12 @@ class TestE2E:
         _expand_sidebar(page)
         # Labels reais da sidebar (Layout.tsx) — 'Mercado'/'Currículo' nunca
         # casaram porque o texto exato é 'Inteligência de Mercado' etc.
-        _click_safe(page, 'Inteligência de Mercado')
-        _wait_url(page, 'inteligencia-mercado')
-        assert "inteligencia-mercado" in page.url, \
+        _click_safe(page, "Inteligência de Mercado")
+        _wait_url(page, "inteligencia-mercado")
+        assert "inteligencia-mercado" in page.url, (
             f"URL deve ser /inteligencia-mercado, got {page.url}"
-        _click_safe(page, 'Análise de Currículo')
+        )
+        _click_safe(page, "Análise de Currículo")
         page.wait_for_load_state("networkidle")
         browser.close()
 
@@ -202,6 +205,6 @@ class TestE2E:
         _wait_for_app_ready(page)
         # Sidebar pode estar colapsada — expande se necessário
         _expand_sidebar(page)
-        api_link = page.locator('text=Config. IAs')
+        api_link = page.locator("text=Config. IAs")
         assert api_link.count() >= 1, "Link 'Config. IAs' deve existir na sidebar"
         browser.close()

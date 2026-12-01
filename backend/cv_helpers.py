@@ -62,9 +62,9 @@ from llm_core import _LLM_TIMEOUT, _find_provider_by_id, _get_provider_for_tool
 from openai import OpenAI
 
 
-def _resolver_credenciais_llm(api_key: str | None, api_url: str | None,
-                              model_name: str | None,
-                              provider_id: str | None = None) -> tuple[str, OpenAI, str]:
+def _resolver_credenciais_llm(
+    api_key: str | None, api_url: str | None, model_name: str | None, provider_id: str | None = None
+) -> tuple[str, OpenAI, str]:
     """Chave do form, senão a do provedor 'curriculo' salvo na config;
     sem chave nenhuma → HTTP 400. Devolve (key, client pronto, selected_model).
 
@@ -75,21 +75,25 @@ def _resolver_credenciais_llm(api_key: str | None, api_url: str | None,
         prov = _find_provider_by_id(provider_id)
         if prov is None:
             raise HTTPException(status_code=404, detail="Provider não encontrado.")
-        if prov.get('usedFor') in ('none', 'market'):
-            raise HTTPException(status_code=400, detail="Este provider não está habilitado para esta ferramenta.")
-        if not prov.get('apiKey'):
-            raise HTTPException(status_code=400, detail="O provider selecionado não tem chave de API configurada.")
-        api_key = prov['apiKey']
-        api_url = prov.get('apiUrl') or api_url
-        model_name = prov.get('modelName') or model_name
+        if prov.get("usedFor") in ("none", "market"):
+            raise HTTPException(
+                status_code=400, detail="Este provider não está habilitado para esta ferramenta."
+            )
+        if not prov.get("apiKey"):
+            raise HTTPException(
+                status_code=400, detail="O provider selecionado não tem chave de API configurada."
+            )
+        api_key = prov["apiKey"]
+        api_url = prov.get("apiUrl") or api_url
+        model_name = prov.get("modelName") or model_name
 
     key = api_key or os.getenv("OPENAI_API_KEY", "")
     if not key or key.strip() == "":
-        prov = _get_provider_for_tool('curriculo')
+        prov = _get_provider_for_tool("curriculo")
         if prov:
-            api_key = prov['apiKey']
-            api_url = prov.get('apiUrl') or api_url
-            model_name = prov.get('modelName') or model_name
+            api_key = prov["apiKey"]
+            api_url = prov.get("apiUrl") or api_url
+            model_name = prov.get("modelName") or model_name
             key = api_key
     if not key or key.strip() == "":
         raise HTTPException(status_code=400, detail="Chave de API não fornecida.")

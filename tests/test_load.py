@@ -2,6 +2,7 @@
 Testes de carga/estresse leve para a API do backend.
 Usa threads assíncronas para simular requisições concorrentes.
 """
+
 import os
 import threading
 import time
@@ -27,6 +28,7 @@ Experiência:
 # ============================================================================
 # Health endpoint stress test
 # ============================================================================
+
 
 class TestHealthStress:
     """Health endpoint deve suportar alta carga (é simples e síncrono)."""
@@ -66,6 +68,7 @@ class TestHealthStress:
 # OpenAPI schema stress test
 # ============================================================================
 
+
 class TestOpenAPIStress:
     def test_100_schema_reads(self):
         """100 leituras do schema OpenAPI — deve ser rápido."""
@@ -98,6 +101,7 @@ class TestOpenAPIStress:
 # Logs endpoints stress test
 # ============================================================================
 
+
 class TestLogsStress:
     def test_20_concurrent_log_reads(self):
         errors = []
@@ -129,6 +133,7 @@ class TestLogsStress:
 # ============================================================================
 # LinkedIn analyze — basic load (no real API key = fast error)
 # ============================================================================
+
 
 class TestLinkedInLoad:
     def test_5_concurrent_linkedin_requests(self):

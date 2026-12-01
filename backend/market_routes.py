@@ -36,11 +36,11 @@ def _sanitizar_nome_arquivo(valor: str) -> str:
     aspas, backslash e espaços — impede header injection via fname/model.
     (O nome segue sendo anexado a sufixo uuid do servidor, que é a parte
     que realmente identifica o download.)"""
-    limpo = re.sub(r'[\r\n"\\\s]', '', valor).strip('/')
+    limpo = re.sub(r'[\r\n"\\\s]', "", valor).strip("/")
     return limpo or "arquivo"
 
 
-@router.post('/api/market/analyze')
+@router.post("/api/market/analyze")
 @limiter.limit("10/minute")
 async def analyze_market(
     request: Request,
@@ -55,30 +55,35 @@ async def analyze_market(
     seniority: str = Form("Pleno"),
     location: str = Form("Remoto Nacional"),
     time_window: str = Form("90 dias"),
-    negative_keywords: str = Form("")
+    negative_keywords: str = Form(""),
 ):
-    # Se provider_id fornecido, buscar credenciais salvas
+    # Se provider_id fornecido, buscar credenciais salvas. Providers
+    # DEDICADOS a outra ferramenta não valem aqui (linkedin/curriculo/none):
+    # antes, um provider 'linkedin' passava porque só none/curriculo eram
+    # rejeitados — escolha explícita da UI respeita a restrição de uso.
     if provider_id:
         try:
-            providers = json.loads(os.environ.get('TRIVOR_IAS', '[]'))
-            prov = next((p for p in providers if p.get('id') == provider_id), None)
-            if prov and prov.get('usedFor') not in ('none', 'curriculo'):
-                api_key = prov['apiKey']
-                api_url = prov.get('apiUrl') or api_url
-                model_name = prov.get('modelName') or model_name
+            providers = json.loads(os.environ.get("TRIVOR_IAS", "[]"))
+            prov = next((p for p in providers if p.get("id") == provider_id), None)
+            if prov and prov.get("usedFor") not in ("none", "curriculo", "linkedin"):
+                api_key = prov["apiKey"]
+                api_url = prov.get("apiUrl") or api_url
+                model_name = prov.get("modelName") or model_name
         except Exception:
-            logger.warning(f"[MARKET/ANALYZE] provider_id={provider_id} não resolvido (TRIVOR_IAS inválida ou ausente); segue com fallback de chave.")
+            logger.warning(
+                f"[MARKET/ANALYZE] provider_id={provider_id} não resolvido (TRIVOR_IAS inválida ou ausente); segue com fallback de chave."
+            )
 
     # Use system-level OPENAI_API_KEY as primary fallback before checking stored providers
     key = api_key or os.getenv("OPENAI_API_KEY", "")
 
     # Only use TRIVOR_IAS provider if no system key was found and no explicit api_key was sent
     if not key or not key.strip():
-        prov = _get_provider_for_tool('market')
+        prov = _get_provider_for_tool("market")
         if prov:
-            api_key = prov['apiKey']
-            api_url = prov.get('apiUrl') or api_url
-            model_name = prov.get('modelName') or model_name
+            api_key = prov["apiKey"]
+            api_url = prov.get("apiUrl") or api_url
+            model_name = prov.get("modelName") or model_name
             key = api_key
 
     if not key or key.strip() == "":
@@ -93,7 +98,8 @@ async def analyze_market(
 
     try:
         client = OpenAI(api_key=key, base_url=base_url, timeout=_LLM_TIMEOUT)
-        report = await run_in_threadpool(run_market_analysis,
+        report = await run_in_threadpool(
+            run_market_analysis,
             db_file=market_db.DB_FILE,
             client=client,
             selected_model=selected_model,
@@ -103,31 +109,48 @@ async def analyze_market(
             location=location,
             time_window=time_window,
             negative_keywords=negative_keywords,
-            jsearch_api_keys=[k.strip() for k in (jsearch_api_keys or jsearch_api_key or "").split(",") if k.strip()] if (jsearch_api_keys or jsearch_api_key) else []
+            jsearch_api_keys=[
+                k.strip()
+                for k in (jsearch_api_keys or jsearch_api_key or "").split(",")
+                if k.strip()
+            ]
+            if (jsearch_api_keys or jsearch_api_key)
+            else [],
         )
         elapsed = round(time.time() - start_time, 2)
-        return {"success": True, "report": report, "model": selected_model, "elapsed_seconds": elapsed}
+        return {
+            "success": True,
+            "report": report,
+            "model": selected_model,
+            "elapsed_seconds": elapsed,
+        }
     except MarketPipelineRunningError:
         # Single-flight: outra análise em andamento — o DELETE + re-coleta do
         # pipeline paralelo apagaria o relatório dela
-        raise HTTPException(status_code=409, detail="Já existe uma análise de mercado em andamento.")
+        raise HTTPException(
+            status_code=409, detail="Já existe uma análise de mercado em andamento."
+        )
     except Exception:
         # Detalhe vai só para os logs (com stacktrace); o cliente recebe mensagem genérica
         logger.exception("[MARKET ERROR] falha interna na análise de mercado")
-        raise HTTPException(status_code=500, detail="Falha interna na análise de mercado. Tente novamente em instantes.")
+        raise HTTPException(
+            status_code=500,
+            detail="Falha interna na análise de mercado. Tente novamente em instantes.",
+        )
 
 
 # ---------------------------------------------------------------------------
 # Endpoints de Exportação
 # ---------------------------------------------------------------------------
 
-@router.post('/api/export')
+
+@router.post("/api/export")
 async def export_analysis(
-    format: str = Form(...), # json, md, docx, pdf
+    format: str = Form(...),  # json, md, docx, pdf
     filename: str = Form(None),
     job_target: str = Form(None),
     model_name: str = Form(None),
-    data_json: str = Form(...)
+    data_json: str = Form(...),
 ):
     try:
         try:
@@ -138,33 +161,41 @@ async def export_analysis(
         vaga = job_target or "Geral"
         model = model_name or "gpt-4o"
 
-        if format == 'json':
+        if format == "json":
             content = json.dumps(data, indent=2, ensure_ascii=False)
             return Response(
                 content=content,
-                media_type='application/json',
-                headers={'Content-Disposition': f'attachment; filename="diagnostico_{uuid.uuid4().hex[:6]}.json"'}
+                media_type="application/json",
+                headers={
+                    "Content-Disposition": f'attachment; filename="diagnostico_{uuid.uuid4().hex[:6]}.json"'
+                },
             )
-        elif format == 'md':
+        elif format == "md":
             content = generate_markdown_export(data, fname, vaga, model)
             return Response(
                 content=content,
-                media_type='text/markdown',
-                headers={'Content-Disposition': f'attachment; filename="diagnostico_{uuid.uuid4().hex[:6]}.md"'}
+                media_type="text/markdown",
+                headers={
+                    "Content-Disposition": f'attachment; filename="diagnostico_{uuid.uuid4().hex[:6]}.md"'
+                },
             )
-        elif format == 'docx':
+        elif format == "docx":
             buffer = await run_in_threadpool(generate_docx_export, data, fname, vaga, model)
             return Response(
                 content=buffer.getvalue(),
-                media_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-                headers={'Content-Disposition': f'attachment; filename="diagnostico_{uuid.uuid4().hex[:6]}.docx"'}
+                media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                headers={
+                    "Content-Disposition": f'attachment; filename="diagnostico_{uuid.uuid4().hex[:6]}.docx"'
+                },
             )
-        elif format == 'pdf':
+        elif format == "pdf":
             buffer = await run_in_threadpool(generate_pdf_export, data, fname, vaga, model)
             return Response(
                 content=buffer.getvalue(),
-                media_type='application/pdf',
-                headers={'Content-Disposition': f'attachment; filename="diagnostico_{uuid.uuid4().hex[:6]}.pdf"'}
+                media_type="application/pdf",
+                headers={
+                    "Content-Disposition": f'attachment; filename="diagnostico_{uuid.uuid4().hex[:6]}.pdf"'
+                },
             )
         else:
             raise HTTPException(status_code=400, detail="Formato não suportado.")
@@ -176,7 +207,7 @@ async def export_analysis(
         raise HTTPException(status_code=500, detail="Erro na geração do arquivo. Tente novamente.")
 
 
-@router.post('/api/export/market')
+@router.post("/api/export/market")
 async def export_market_analysis(
     format: str = Form(...),
     filename: str = Form(None),
@@ -184,7 +215,7 @@ async def export_market_analysis(
     seniority: str = Form(None),
     location: str = Form(None),
     model_name: str = Form(None),
-    report_json: str = Form(...)
+    report_json: str = Form(...),
 ):
     try:
         try:
@@ -198,26 +229,36 @@ async def export_market_analysis(
         loc = location or "Remoto"
         model = _sanitizar_nome_arquivo(model_name or "gpt-4o")
 
-        if format == 'md':
+        if format == "md":
             content = generate_market_markdown_export(report, job, senior, loc, model)
             return Response(
                 content=content,
-                media_type='text/markdown',
-                headers={'Content-Disposition': f'attachment; filename="{fname}_{model}_{uuid.uuid4().hex[:6]}.md"'}
+                media_type="text/markdown",
+                headers={
+                    "Content-Disposition": f'attachment; filename="{fname}_{model}_{uuid.uuid4().hex[:6]}.md"'
+                },
             )
-        elif format == 'docx':
-            buffer = await run_in_threadpool(generate_market_docx_export, report, job, senior, loc, model)
+        elif format == "docx":
+            buffer = await run_in_threadpool(
+                generate_market_docx_export, report, job, senior, loc, model
+            )
             return Response(
                 content=buffer.getvalue(),
-                media_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-                headers={'Content-Disposition': f'attachment; filename="{fname}_{model}_{uuid.uuid4().hex[:6]}.docx"'}
+                media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                headers={
+                    "Content-Disposition": f'attachment; filename="{fname}_{model}_{uuid.uuid4().hex[:6]}.docx"'
+                },
             )
-        elif format == 'pdf':
-            buffer = await run_in_threadpool(generate_market_pdf_export, report, job, senior, loc, model)
+        elif format == "pdf":
+            buffer = await run_in_threadpool(
+                generate_market_pdf_export, report, job, senior, loc, model
+            )
             return Response(
                 content=buffer.getvalue(),
-                media_type='application/pdf',
-                headers={'Content-Disposition': f'attachment; filename="{fname}_{model}_{uuid.uuid4().hex[:6]}.pdf"'}
+                media_type="application/pdf",
+                headers={
+                    "Content-Disposition": f'attachment; filename="{fname}_{model}_{uuid.uuid4().hex[:6]}.pdf"'
+                },
             )
         else:
             raise HTTPException(status_code=400, detail="Formato não suportado. Use: md, docx, pdf")

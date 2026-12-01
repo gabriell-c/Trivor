@@ -8,6 +8,7 @@ o teste falha e obriga revisão consciente.
 
 Executar: pytest tests/test_cv_filters.py -v
 """
+
 import sys
 from pathlib import Path
 
@@ -68,17 +69,18 @@ class TestFiltrarOrtografiaGrounding:
         markdown = "Experiência na empresa ACME por 2 anos\n"
         analysis = {
             "erros_ortograficos": [
-                {"palavra": "empresa", "correcao": "empresaa"},          # existe + correção difere → MANTÉM
-                {"palavra": "palavrainexistente", "correcao": "x"},     # não está no texto → corta
-                {"palavra": "EMPRESA", "correcao": "empresa"},          # tudo em caixa alta = capitalização → corta
+                {"palavra": "empresa", "correcao": "empresaa"},  # existe + correção difere → MANTÉM
+                {"palavra": "palavrainexistente", "correcao": "x"},  # não está no texto → corta
+                {
+                    "palavra": "EMPRESA",
+                    "correcao": "empresa",
+                },  # tudo em caixa alta = capitalização → corta
             ],
         }
 
         _filtrar_ortografia_grounding(analysis, markdown)
 
-        assert analysis["erros_ortograficos"] == [
-            {"palavra": "empresa", "correcao": "empresaa"}
-        ]
+        assert analysis["erros_ortograficos"] == [{"palavra": "empresa", "correcao": "empresaa"}]
 
     def test_correcao_igual_a_palavra_e_cortada(self):
         markdown = "uso da palavra corretamente aqui\n"
@@ -101,9 +103,9 @@ class TestBlindarFalsosPositivos:
         markdown = "Maria Silva. Analista de suporte com 4 anos. Comunicação com clientes."
         analysis = {
             "pontos_fracos": [
-                "Falta experiência com framework React",      # viés dev (sem área) → corta
-                "Comunicação fraca no atendimento",           # genérico, sem menção a ortografia/OCR → MANTÉM
-                "Apresenta erros ortográficos no texto",      # alega ortografia mas não há erros → corta
+                "Falta experiência com framework React",  # viés dev (sem área) → corta
+                "Comunicação fraca no atendimento",  # genérico, sem menção a ortografia/OCR → MANTÉM
+                "Apresenta erros ortográficos no texto",  # alega ortografia mas não há erros → corta
             ],
             "erros_ortograficos": [],
         }
@@ -144,21 +146,13 @@ class TestCheckChronologicalOrder:
         # decrescente → ordem correta. Antes cada padrão de regex
         # alimentava a lista em série e a faixa sozinha virava [2024, 2026],
         # quebrando a monotonia.
-        text = (
-            "Experiência:\n"
-            "ACME Corp — 2024-2026\n"
-            "Beta Ltda — 2021-2023\n"
-        )
+        text = "Experiência:\nACME Corp — 2024-2026\nBeta Ltda — 2021-2023\n"
         r = _check_chronological_order(text)
         assert r["cronologica"] is True
         assert r["problema"] is None
 
     def test_faixa_fora_de_ordem_flaga(self):
-        text = (
-            "Experiência:\n"
-            "ACME Corp — 2021-2023\n"
-            "Beta Ltda — 2024-2026\n"
-        )
+        text = "Experiência:\nACME Corp — 2021-2023\nBeta Ltda — 2024-2026\n"
         r = _check_chronological_order(text)
         assert r["cronologica"] is False
         assert "cronol" in (r["problema"] or "").lower()
@@ -166,40 +160,25 @@ class TestCheckChronologicalOrder:
     def test_mes_com_de_e_faixa(self):
         # "mar. de 2024 - dez. de 2026" é UM período (início 2024),
         # não duas datas. A segunda experiência começa em 2021.
-        text = (
-            "ACME, mar. de 2024 - dez. de 2026\n"
-            "Beta, jan. de 2021 - mar. de 2024\n"
-        )
+        text = "ACME, mar. de 2024 - dez. de 2026\nBeta, jan. de 2021 - mar. de 2024\n"
         assert _check_chronological_order(text)["cronologica"] is True
 
     def test_faixa_ate_presente(self):
-        text = (
-            "ACME — 2024-presente\n"
-            "Beta — 2020-2023\n"
-        )
+        text = "ACME — 2024-presente\nBeta — 2020-2023\n"
         assert _check_chronological_order(text)["cronologica"] is True
 
     def test_datas_simples_ordenadas(self):
-        text = (
-            "ACME, mar. de 2024\n"
-            "Beta, mar. de 2021\n"
-        )
+        text = "ACME, mar. de 2024\nBeta, mar. de 2021\n"
         assert _check_chronological_order(text)["cronologica"] is True
 
     def test_datas_simples_fora_de_ordem(self):
-        text = (
-            "ACME, mar. de 2021\n"
-            "Beta, mar. de 2024\n"
-        )
+        text = "ACME, mar. de 2021\nBeta, mar. de 2024\n"
         assert _check_chronological_order(text)["cronologica"] is False
 
     def test_dupe_dois_padraos_mesma_faixa(self):
         # "2024-2026" casa em dois padrões ao mesmo tempo; tem que
         # dedupar e contar o período UMA vez.
-        text = (
-            "ACME — 2024-2026\n"
-            "Beta — 2019-2020\n"
-        )
+        text = "ACME — 2024-2026\nBeta — 2019-2020\n"
         assert _check_chronological_order(text)["cronologica"] is True
 
     def test_poucas_datas_nao_avalia(self):

@@ -1,6 +1,7 @@
 """
 Testes de integração com a API do backend (requer servidor rodando em 127.0.0.1:8000)
 """
+
 import json
 
 import requests
@@ -11,6 +12,7 @@ BASE = "http://127.0.0.1:8000"
 # ============================================================================
 # Health & OpenAPI
 # ============================================================================
+
 
 class TestHealth:
     def test_health_returns_ok(self):
@@ -32,13 +34,14 @@ class TestHealth:
 # Logs endpoints
 # ============================================================================
 
+
 class TestLogs:
     def test_get_logs(self):
         r = requests.get(f"{BASE}/api/logs", timeout=5)
         assert r.status_code == 200
         data = r.json()
         # logs pode ser lista ou dict com "logs"
-        assert isinstance(data, (list, dict))
+        assert isinstance(data, list | dict)
 
     def test_get_logs_stats(self):
         r = requests.get(f"{BASE}/api/logs/stats", timeout=5)
@@ -54,6 +57,7 @@ class TestLogs:
 # ============================================================================
 # LinkedIn analyze — structure validation (without real API key)
 # ============================================================================
+
 
 class TestLinkedInAnalyze:
     SAMPLE_TEXT = """Engenheiro de software backend com 9 anos de experiência.
@@ -117,11 +121,14 @@ Experiência:
 # Market endpoints
 # ============================================================================
 
+
 class TestMarket:
-    SAMPLE_JOBS = json.dumps([
-        {"titulo": "Python Backend Developer", "empresa": "Tech Corp", "remoto": True},
-        {"titulo": "Data Scientist", "empresa": "Data Inc", "remoto": False},
-    ])
+    SAMPLE_JOBS = json.dumps(
+        [
+            {"titulo": "Python Backend Developer", "empresa": "Tech Corp", "remoto": True},
+            {"titulo": "Data Scientist", "empresa": "Data Inc", "remoto": False},
+        ]
+    )
 
     def test_market_analyze_missing_file(self):
         r = requests.post(
@@ -147,6 +154,7 @@ class TestMarket:
 # CV Analyze endpoint
 # ============================================================================
 
+
 class TestCVAnalyze:
     def test_cv_analyze_missing_file(self):
         r = requests.post(
@@ -162,6 +170,7 @@ class TestCVAnalyze:
 # JSearch endpoints (read-only, no auth needed for keys listing)
 # ============================================================================
 
+
 class TestJSearch:
     def test_get_keys(self):
         r = requests.get(f"{BASE}/api/jsearch/keys", timeout=5)
@@ -175,26 +184,36 @@ class TestJSearch:
 # login inexistente, então nenhum processo real é disparado.
 # ============================================================================
 
+
 class TestApplyLogins:
     def test_sesoes_lista_os_cinco_bots(self):
         r = requests.get(f"{BASE}/api/apply/sesoes", timeout=5)
         assert r.status_code == 200
         dados = r.json()
         assert {item["bot"] for item in dados} == {
-            "gupy", "indeed", "infojobs", "nerdin", "solides"}
+            "gupy",
+            "indeed",
+            "infojobs",
+            "nerdin",
+            "solides",
+        }
         # contrato: só existência/timestamp — nunca valor de PII
         for item in dados:
             assert set(item) == {
-                "bot", "nome", "tem_sessao", "deslogavel", "detalhe",
-                "ultima_atualizacao"}
+                "bot",
+                "nome",
+                "tem_sessao",
+                "deslogavel",
+                "detalhe",
+                "ultima_atualizacao",
+            }
 
     def test_status_de_bot_desconhecido_da_404(self):
         r = requests.get(f"{BASE}/api/apply/login/naoexiste", timeout=5)
         assert r.status_code == 404
 
     def test_inicio_de_login_de_bot_desconhecido_da_400(self):
-        r = requests.post(
-            f"{BASE}/api/apply/login", json={"bot": "xpto"}, timeout=5)
+        r = requests.post(f"{BASE}/api/apply/login", json={"bot": "xpto"}, timeout=5)
         assert r.status_code == 400
 
 
@@ -202,21 +221,19 @@ class TestApplyLogins:
 # Estado consolidado da aba Executar (GET /api/apply/state) — read-only
 # ============================================================================
 
+
 class TestApplyState:
     def test_state_sem_focus_devolve_log_null(self):
         r = requests.get(f"{BASE}/api/apply/state", timeout=5)
         assert r.status_code == 200
         d = r.json()
         assert d["log"] is None
-        assert set(d["logins"]) == {
-            "gupy", "indeed", "infojobs", "nerdin", "solides"}
+        assert set(d["logins"]) == {"gupy", "indeed", "infojobs", "nerdin", "solides"}
         for st in d["logins"].values():
-            assert st["estado"] in (
-                "inativo", "aguardando", "concluido", "falhou", "indeterminado")
+            assert st["estado"] in ("inativo", "aguardando", "concluido", "falhou", "indeterminado")
 
     def test_state_com_focus_devolve_log_da_origem_mais_relevante(self):
-        r = requests.get(
-            f"{BASE}/api/apply/state", params={"focus": "gupy"}, timeout=5)
+        r = requests.get(f"{BASE}/api/apply/state", params={"focus": "gupy"}, timeout=5)
         assert r.status_code == 200
         d = r.json()
         assert d["log"] is not None

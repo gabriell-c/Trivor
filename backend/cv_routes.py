@@ -67,7 +67,22 @@ logger = get_app_logger(__name__)
 router = APIRouter()
 
 
-@router.post('/api/cv/analyze')
+def _resumo_seguro(analysis: dict) -> dict:
+    """Resumo para o banco de logs: só metadados. O conteúdo da análise
+    (resumo executivo, citações do CV, checklist que nomeia a pessoa) é PII
+    — mesma regra do _resumir_pii em logging_service, que só protege
+    extracted_text/llm_prompt. Antes, o JSON inteiro da análise ia para
+    data/requests.log.db (o arquivo sincronizado com OneDrive)."""
+    return {
+        "nota": analysis.get("nota"),
+        "score_ats": analysis.get("score_ats"),
+        "uso_tokens": analysis.get("uso_tokens"),
+        "api_info": analysis.get("api_info"),
+        "extractor_used": analysis.get("_extractor_used"),
+    }
+
+
+@router.post("/api/cv/analyze")
 @limiter.limit("30/minute")
 async def analyze_cv(
     request: Request,
@@ -81,18 +96,23 @@ async def analyze_cv(
     area: str = Form(""),
 ):
     try:
+        t0 = time.time()  # duração real — o middleware pula este endpoint, ele loga sozinho
+        modelo_log = ""  # preenchido conforme a resolução de credenciais avança
         content = await cv_file.read()
         if not content:
             raise HTTPException(status_code=400, detail="Arquivo vazio.")
         ext = os.path.splitext(cv_file.filename or "")[1].lower()
         if ext not in _ALLOWED_EXTS:
-            raise HTTPException(status_code=400, detail=f"Formato de arquivo não suportado. Use {_SUPPORTED_EXTS_MSG}.")
+            raise HTTPException(
+                status_code=400,
+                detail=f"Formato de arquivo não suportado. Use {_SUPPORTED_EXTS_MSG}.",
+            )
         if len(content) > _MAX_FILE_SIZE:
             raise HTTPException(status_code=400, detail="Arquivo excede 10MB.")
 
-        temp_fd, temp_path = tempfile.mkstemp(suffix=ext, prefix='cv_')
+        temp_fd, temp_path = tempfile.mkstemp(suffix=ext, prefix="cv_")
         try:
-            with os.fdopen(temp_fd, 'wb') as f:
+            with os.fdopen(temp_fd, "wb") as f:
                 f.write(content)
 
             # Extrair texto com fallback chain (helper reutilizado pelo /api/market/cv-fit).
@@ -100,7 +120,9 @@ async def analyze_cv(
             # ("Erro ao extrair texto do documento.") alimentava 2 chamadas de
             # análise inventada — agora é 400 direto (o fit_com_vaga de :218
             # continua tratando o sentinela por defensividade).
-            markdown_text, extractor_used, _ = await run_in_threadpool(_extract_cv_text, temp_path, ext)
+            markdown_text, extractor_used, _ = await run_in_threadpool(
+                _extract_cv_text, temp_path, ext
+            )
             if not markdown_text or not markdown_text.strip():
                 raise HTTPException(
                     status_code=400,
@@ -109,7 +131,11 @@ async def analyze_cv(
 
             # Cache de markdown — chaveada pelo CONTEÚDO do texto:
             # o nome do mkstemp é único por request, então chave por path nunca acertaria.
-            cache_key = hashlib.md5(markdown_text.encode('utf-8', 'ignore')).hexdigest() if markdown_text else None
+            cache_key = (
+                hashlib.md5(markdown_text.encode("utf-8", "ignore")).hexdigest()
+                if markdown_text
+                else None
+            )
             if cache_key:
                 cached_md = _md_cache.get(cache_key)
                 if cached_md is not None:
@@ -123,37 +149,47 @@ async def analyze_cv(
 
             # Detectar hyperlinks
             links_info = _detect_hyperlinks(markdown_text)
-            if ext == '.pdf':
+            if ext == ".pdf":
                 pdf_links = await run_in_threadpool(_extract_pdf_links, temp_path)
                 for url in pdf_links:
-                    already = any(link['url'] == url for link in links_info)
+                    already = any(link["url"] == url for link in links_info)
                     if not already:
-                        links_info.append({'url': url, 'valid': True})
+                        links_info.append({"url": url, "valid": True})
             logger.info(f"[CV] Links detectados: {len(links_info)}")
 
             # ====================================================================
             # VALIDAÇÕES DO GUIA (CHECKLIST COMPLETO)
             # ====================================================================
             checklist_validacao = _montar_checklist_guia(
-                temp_path, ext, cv_file.filename or "", markdown_text, links_info, logger)
+                temp_path, ext, cv_file.filename or "", markdown_text, links_info, logger
+            )
 
             # Configurar cliente LLM (provider_id exato → chave do form →
             # provider 'curriculo' salvo → env)
-            key, client, selected_model = _resolver_credenciais_llm(api_key, api_url, model_name, provider_id)
+            key, client, selected_model = _resolver_credenciais_llm(
+                api_key, api_url, model_name, provider_id
+            )
+            modelo_log = selected_model or ""
 
             # Carregar prompts — análise em 2 passes (estrutura → qualidade).
-            # O prompt monolítico cv_analysis_prompt.md continua em knowledge/
-            # apenas para referência/histórico; o endpoint usa os prompts divididos.
-            sys_prompt_estrut = _carregar_prompt_cv(KNOWLEDGE_DIR / 'cv_analysis_estrutura.md', _FALLBACK_PROMPT_ESTRUT)
-            sys_prompt_qual = _carregar_prompt_cv(KNOWLEDGE_DIR / 'cv_analysis_qualidade.md', _FALLBACK_PROMPT_QUAL)
+            # O prompt monolítico cv_analysis_prompt.md foi arquivado em
+            # knowledge/_legado/ (referência/histórico); o endpoint usa os divididos.
+            sys_prompt_estrut = _carregar_prompt_cv(
+                KNOWLEDGE_DIR / "cv_analysis_estrutura.md", _FALLBACK_PROMPT_ESTRUT
+            )
+            sys_prompt_qual = _carregar_prompt_cv(
+                KNOWLEDGE_DIR / "cv_analysis_qualidade.md", _FALLBACK_PROMPT_QUAL
+            )
 
             # Montar user message — PASSO 1 (estrutura)
-            area_info = target_role or area or ''
+            area_info = target_role or area or ""
             user_content_estrut = _montar_mensagem_estrutura(
-                markdown_text, links_info, ext, extractor_used, job_description, area_info)
+                markdown_text, links_info, ext, extractor_used, job_description, area_info
+            )
 
             # PASSO 1 — estrutura (nota base, seções, ortografia, erros comuns, ATS)
-            response_estrut = await run_in_threadpool(client.chat.completions.create,
+            response_estrut = await run_in_threadpool(
+                client.chat.completions.create,
                 model=selected_model,
                 messages=[
                     {"role": "system", "content": sys_prompt_estrut},
@@ -165,6 +201,13 @@ async def analyze_cv(
             )
 
             analysis = _parse_llm_json(response_estrut.choices[0].message.content)
+            # Resposta não-JSON viraria {"raw": ..., "error": ...} — seguir a
+            # cadeia de 2 passes contra isso devolvia 200 com análise vazia.
+            if not isinstance(analysis, dict) or "raw" in analysis:
+                raise HTTPException(
+                    status_code=502,
+                    detail="O provedor de IA devolveu uma resposta que não é JSON válido. Tente novamente.",
+                )
 
             # PASSO 2 — qualidade (XYZ, métricas, narrativa), com o resumo do
             # passo 1 como contexto. Sequencial de propósito: o passo 2 depende
@@ -173,7 +216,8 @@ async def analyze_cv(
 
             response_qual = None
             try:
-                response_qual = await run_in_threadpool(client.chat.completions.create,
+                response_qual = await run_in_threadpool(
+                    client.chat.completions.create,
                     model=selected_model,
                     messages=[
                         {"role": "system", "content": sys_prompt_qual},
@@ -188,9 +232,13 @@ async def analyze_cv(
                 # permanece do passo 1 (contrato final = campos de hoje).
                 for campo in ("pontos_fortes", "pontos_fracos"):
                     val = qualidade.get(campo)
-                    analysis[campo] = [i for i in val if isinstance(i, str)] if isinstance(val, list) else []
+                    analysis[campo] = (
+                        [i for i in val if isinstance(i, str)] if isinstance(val, list) else []
+                    )
             except Exception as qual_err:
-                logger.warning(f"[CV] Passo 2 (qualidade) falhou; mantendo apenas a análise estrutural: {qual_err}")
+                logger.warning(
+                    f"[CV] Passo 2 (qualidade) falhou; mantendo apenas a análise estrutural: {qual_err}"
+                )
 
             # VALIDAÇÃO DE CITAÇÕES (passo 2): cada trecho em (trecho: '...')
             # tem que existir no texto extraído (comparação ignora acentos/maiúsculas).
@@ -205,43 +253,52 @@ async def analyze_cv(
 
             # Adicionar metadados compatíveis com o frontend
             # Uso_tokens: soma dos 2 passes (estrutura + qualidade)
-            _u1 = getattr(response_estrut, 'usage', None)
-            _u2 = getattr(response_qual, 'usage', None) if response_qual is not None else None
-            analysis['uso_tokens'] = {
-                "prompt_tokens": (_u1.prompt_tokens if _u1 else 0) + (_u2.prompt_tokens if _u2 else 0),
-                "completion_tokens": (_u1.completion_tokens if _u1 else 0) + (_u2.completion_tokens if _u2 else 0),
+            _u1 = getattr(response_estrut, "usage", None)
+            _u2 = getattr(response_qual, "usage", None) if response_qual is not None else None
+            analysis["uso_tokens"] = {
+                "prompt_tokens": (_u1.prompt_tokens if _u1 else 0)
+                + (_u2.prompt_tokens if _u2 else 0),
+                "completion_tokens": (_u1.completion_tokens if _u1 else 0)
+                + (_u2.completion_tokens if _u2 else 0),
                 "total_tokens": ((_u1.prompt_tokens + _u1.completion_tokens) if _u1 else 0)
-                                + ((_u2.prompt_tokens + _u2.completion_tokens) if _u2 else 0),
+                + ((_u2.prompt_tokens + _u2.completion_tokens) if _u2 else 0),
             }
-            analysis['api_info'] = {
+            analysis["api_info"] = {
                 "model": selected_model,
                 "request_id": str(uuid.uuid4()),
-                "response_time_ms": 0,
+                "response_time_ms": int((time.time() - t0) * 1000),
             }
             # Adicionar checklist de validação do guia
-            analysis['checklist_validacao'] = checklist_validacao
+            analysis["checklist_validacao"] = checklist_validacao
 
             # Fit determinístico CV × vaga (sem LLM) — só com descrição real da vaga
             jd_clean = (job_description or "").strip()
-            if len(jd_clean) >= 40 and markdown_text and not markdown_text.startswith("Erro ao extrair"):
-                analysis['fit_com_vaga'] = _compute_job_fit(markdown_text, jd_clean)
+            if (
+                len(jd_clean) >= 40
+                and markdown_text
+                and not markdown_text.startswith("Erro ao extrair")
+            ):
+                analysis["fit_com_vaga"] = _compute_job_fit(markdown_text, jd_clean)
 
-            analysis['_extractor_used'] = extractor_used
-            analysis['_links'] = [link['url'] for link in links_info]
+            analysis["_extractor_used"] = extractor_used
+            analysis["_links"] = [link["url"] for link in links_info]
 
             # Salvar log com texto extraído e prompt — a sanitização anti-PII
             # (hash + resumo) acontece na escrita em logging_service.log_request.
-            llm_prompt = (f"SYSTEM (passo 1):\n{sys_prompt_estrut}\n\nUSER (passo 1):\n{user_content_estrut}\n\n"
-                          f"SYSTEM (passo 2):\n{sys_prompt_qual}\n\nUSER (passo 2):\n{user_content_qual}")
-            response_summary_json = json.dumps(analysis, ensure_ascii=False)
+            # O resumo persistido é SÓ metadados (_resumo_seguro): o JSON
+            # completo da análise contém citações do CV e não vai ao banco.
+            llm_prompt = (
+                f"SYSTEM (passo 1):\n{sys_prompt_estrut}\n\nUSER (passo 1):\n{user_content_estrut}\n\n"
+                f"SYSTEM (passo 2):\n{sys_prompt_qual}\n\nUSER (passo 2):\n{user_content_qual}"
+            )
             log_request(
                 endpoint="/api/cv/analyze",
                 method="POST",
                 status_code=200,
-                duration_ms=0,
+                duration_ms=int((time.time() - t0) * 1000),
                 model=selected_model,
                 api_key_preview=_mask_key_preview(key),
-                response_summary=response_summary_json,
+                response_summary=json.dumps(_resumo_seguro(analysis), ensure_ascii=False),
                 extracted_text=markdown_text,
                 llm_prompt=llm_prompt,
             )
@@ -254,34 +311,53 @@ async def analyze_cv(
 
     except HTTPException:
         raise
-    except Exception:
+    except Exception as exc:
         # Detalhe/stacktrace vão só para os logs — o cliente recebe mensagem
         # genérica (nunca exceção crua ou conteúdo do CV).
         logger.exception("[CV] Erro ao processar o currículo")
-        raise HTTPException(status_code=500, detail="Erro ao processar o currículo. Tente novamente.")
+        # O middleware pula /api/cv/analyze — sem isso, falha nenhuma deste
+        # endpoint aparecia no painel de logs.
+        try:
+            log_request(
+                endpoint="/api/cv/analyze",
+                method="POST",
+                status_code=500,
+                duration_ms=int((time.time() - t0) * 1000),
+                model=modelo_log,
+                api_key_preview="",
+                error=f"{type(exc).__name__}: {str(exc)[:200]}",
+            )
+        except Exception:
+            logger.exception("[CV] Falha ao registrar o erro do analyze nos logs")
+        raise HTTPException(
+            status_code=500, detail="Erro ao processar o currículo. Tente novamente."
+        )
 
 
 # ---------------------------------------------------------------------------
 # Fit CV × Vagas do Mercado — ranking determinístico (sem LLM, sem chave)
 # ---------------------------------------------------------------------------
 
+
 def _list_relevant_market_jobs() -> list:
     """Leitura síncrona da base de vagas (SQLite).
 
     Chamar via run_in_threadpool a partir de endpoints async para não
     bloquear o event loop. Lê market_db.DB_FILE por acesso de módulo (e não
-    import de cópia) para os testes poderem apontar o DB via monkeypatch."""
+    import de cópia) para os testes poderem apontar o DB via monkeypatch.
+    LIMIT igual ao teto do pre-filtro do pipeline (3000) — acima disso a
+    base não muda o top-N e a query só fica mais pesada por request."""
     conn = sqlite3.connect(market_db.DB_FILE)
     try:
         return conn.execute(
             "SELECT id, title, company, location, modality, source_url, requirements, nice_to_have "
-            "FROM market_jobs WHERE is_relevant = 1"
+            "FROM market_jobs WHERE is_relevant = 1 LIMIT 3000"
         ).fetchall()
     finally:
         conn.close()
 
 
-@router.post('/api/market/cv-fit')
+@router.post("/api/market/cv-fit")
 @limiter.limit("10/minute")
 async def market_cv_fit(
     request: Request,
@@ -296,21 +372,26 @@ async def market_cv_fit(
         raise HTTPException(status_code=400, detail="Arquivo vazio.")
     ext = os.path.splitext(cv_file.filename or "")[1].lower()
     if ext not in _ALLOWED_EXTS:
-        raise HTTPException(status_code=400, detail=f"Formato de arquivo não suportado. Use {_SUPPORTED_EXTS_MSG}.")
+        raise HTTPException(
+            status_code=400, detail=f"Formato de arquivo não suportado. Use {_SUPPORTED_EXTS_MSG}."
+        )
     if len(content) > _MAX_FILE_SIZE:
         raise HTTPException(status_code=400, detail="Arquivo excede 10MB.")
 
     limit = max(1, min(limit, 50))
 
     t0 = time.time()
-    temp_fd, temp_path = tempfile.mkstemp(suffix=ext, prefix='cvfit_')
+    temp_fd, temp_path = tempfile.mkstemp(suffix=ext, prefix="cvfit_")
     extractor_used = "none"
     try:
-        with os.fdopen(temp_fd, 'wb') as f:
+        with os.fdopen(temp_fd, "wb") as f:
             f.write(content)
         cv_text, extractor_used, _ = await run_in_threadpool(_extract_cv_text, temp_path, ext)
         if not cv_text or not cv_text.strip():
-            raise HTTPException(status_code=400, detail="Não foi possível extrair texto do arquivo. Tente outro PDF ou um .docx.")
+            raise HTTPException(
+                status_code=400,
+                detail="Não foi possível extrair texto do arquivo. Tente outro PDF ou um .docx.",
+            )
     finally:
         if os.path.exists(temp_path):
             os.remove(temp_path)
@@ -318,12 +399,15 @@ async def market_cv_fit(
     rows = await run_in_threadpool(_list_relevant_market_jobs)
 
     if not rows:
-        raise HTTPException(status_code=400, detail="Base de mercado vazia. Rode uma análise de mercado primeiro (aba Mercado).")
+        raise HTTPException(
+            status_code=400,
+            detail="Base de mercado vazia. Rode uma análise de mercado primeiro (aba Mercado).",
+        )
 
     cv_norm = _norm_text(cv_text)
     results = []
     missing_counter: Counter = Counter()
-    for (job_id, title, company, location, modality, source_url, reqs_json, nice_json) in rows:
+    for job_id, title, company, location, modality, source_url, reqs_json, nice_json in rows:
         try:
             reqs = json.loads(reqs_json) if reqs_json else []
             nice = json.loads(nice_json) if nice_json else []
@@ -339,23 +423,28 @@ async def market_cv_fit(
         nice_cobertas = [t for t in nice if _term_in_text(t, cv_norm)]
         nice_faltantes = [t for t in nice if not _term_in_text(t, cv_norm)]
         nota = calc_fit_score(cobertos, nice_cobertas, total_units)
-        results.append({
-            "id": job_id,
-            "titulo": title,
-            "empresa": company,
-            "localizacao": location,
-            "modalidade": modality,
-            "url": source_url or None,
-            "score": nota,
-            "cobertos": cobertos,
-            "faltantes": faltantes,
-            "desejaveis_faltantes": nice_faltantes,
-        })
+        results.append(
+            {
+                "id": job_id,
+                "titulo": title,
+                "empresa": company,
+                "localizacao": location,
+                "modalidade": modality,
+                "url": source_url or None,
+                "score": nota,
+                "cobertos": cobertos,
+                "faltantes": faltantes,
+                "desejaveis_faltantes": nice_faltantes,
+            }
+        )
         for term in faltantes:
             missing_counter[term] += 1
 
     if not results:
-        raise HTTPException(status_code=400, detail="Nenhuma vaga relevante com requisitos extraíveis na base do mercado.")
+        raise HTTPException(
+            status_code=400,
+            detail="Nenhuma vaga relevante com requisitos extraíveis na base do mercado.",
+        )
 
     results.sort(key=lambda r: r["score"], reverse=True)
     top = results[:limit]
@@ -366,10 +455,19 @@ async def market_cv_fit(
     ]
     resumo = (
         f"{len(results)} vaga(s) da base do mercado comparadas. Fit médio: {score_medio}%. "
-        + (f"Mais faltas do seu CV: {', '.join(t['termo'] for t in faltantes_topicos[:5])}." if faltantes_topicos else "Seu CV cobre a maior parte do que o mercado exige.")
+        + (
+            f"Mais faltas do seu CV: {', '.join(t['termo'] for t in faltantes_topicos[:5])}."
+            if faltantes_topicos
+            else "Seu CV cobre a maior parte do que o mercado exige."
+        )
     )
     log_request(
-        "/api/market/cv-fit", "POST", 200, round((time.time() - t0) * 1000, 1), None, None,
+        "/api/market/cv-fit",
+        "POST",
+        200,
+        round((time.time() - t0) * 1000, 1),
+        None,
+        None,
         request_body={"limit": limit, "total_vagas": len(results)},
         response_summary=f"Fit médio {score_medio}% sobre {len(results)} vagas; top: {top[0]['titulo'][:60]}",
     )
@@ -381,9 +479,11 @@ async def market_cv_fit(
         "extractor_used": extractor_used,
     }
 
+
 # ---------------------------------------------------------------------------
 # Fit Semântico CV × Vaga (LLM) — requisitos reais da vaga + reescritas XYZ
 # ---------------------------------------------------------------------------
+
 
 def _semantic_fit_evidence_valid(citation: str, cv_text: str) -> bool:
     """Validação anti-alucinação: True se a citação (trecho citado como
@@ -394,8 +494,10 @@ def _semantic_fit_evidence_valid(citation: str, cv_text: str) -> bool:
       palavras relevantes (>3 letras) estiverem no CV (mín. 2 palavras).
     - Citação com menos de 2 palavras relevantes e sem match exato → inválida.
     """
+
     def normalize(s: str) -> str:
-        return _norm_text(re.sub(r'\s+', ' ', s).strip())
+        return _norm_text(re.sub(r"\s+", " ", s).strip())
+
     cit = normalize(citation)
     cv = normalize(cv_text)
     if not cit:
@@ -412,24 +514,28 @@ def _semantic_fit_validate(fit: dict, cv_text: str) -> dict:
     """Pós-processo do fit semântico: zera `evidencia` e `texto_atual` que não
     ocorrem no CV — citação que não bate com o texto extraído é alucinação
     e vira null (com `presente=false` no requisito). Retorna o mesmo dict."""
-    requisitos = fit.get('requisitos')
+    requisitos = fit.get("requisitos")
     if isinstance(requisitos, list):
         for req in requisitos:
             if not isinstance(req, dict):
                 continue
-            ev = req.get('evidencia')
+            ev = req.get("evidencia")
             if isinstance(ev, str) and ev.strip() and not _semantic_fit_evidence_valid(ev, cv_text):
-                req['evidencia'] = None
-                req['presente'] = False
-                req['alias_encontrado'] = None
-    sugestoes = fit.get('sugestoes_de_reescrita')
+                req["evidencia"] = None
+                req["presente"] = False
+                req["alias_encontrado"] = None
+    sugestoes = fit.get("sugestoes_de_reescrita")
     if isinstance(sugestoes, list):
         for sug in sugestoes:
             if not isinstance(sug, dict):
                 continue
-            atual = sug.get('texto_atual')
-            if isinstance(atual, str) and atual.strip() and not _semantic_fit_evidence_valid(atual, cv_text):
-                sug['texto_atual'] = None
+            atual = sug.get("texto_atual")
+            if (
+                isinstance(atual, str)
+                and atual.strip()
+                and not _semantic_fit_evidence_valid(atual, cv_text)
+            ):
+                sug["texto_atual"] = None
     return fit
 
 
@@ -437,9 +543,9 @@ def _semantic_fit_validate(fit: dict, cv_text: str) -> dict:
 # Simulador de Recrutador CV × Vaga (LLM) — veredito honesto + perguntas
 # ---------------------------------------------------------------------------
 
-_RECRUITER_VEREDICTS = {'aprovado', 'duvida', 'reprovado'}
+_RECRUITER_VEREDICTS = {"aprovado", "duvida", "reprovado"}
 # Teto de itens por lista, como definido no prompt (e ≤ ao limite geral de 8)
-_RECRUITER_LIST_MAX = {'por_que': 6, 'sinais_vermelhos': 5, 'perguntas_de_entrevista': 3}
+_RECRUITER_LIST_MAX = {"por_que": 6, "sinais_vermelhos": 5, "perguntas_de_entrevista": 3}
 
 
 def _clean_recruiter_list(items, max_items: int) -> list:
@@ -459,15 +565,15 @@ def _recruiter_sim_validate(sim: dict) -> dict:
     if not isinstance(sim, dict):
         sim = {}
 
-    veredito = sim.get('veredito')
+    veredito = sim.get("veredito")
     if not isinstance(veredito, str) or veredito.strip().lower() not in _RECRUITER_VEREDICTS:
-        veredito = 'duvida'
-    sim['veredito'] = veredito.strip().lower()
+        veredito = "duvida"
+    sim["veredito"] = veredito.strip().lower()
 
-    conf = sim.get('confianca')
-    if isinstance(conf, bool) or not isinstance(conf, (int, float)):
+    conf = sim.get("confianca")
+    if isinstance(conf, bool) or not isinstance(conf, int | float):
         conf = 5
-    sim['confianca'] = max(0.0, min(10.0, round(float(conf), 1)))
+    sim["confianca"] = max(0.0, min(10.0, round(float(conf), 1)))
 
     for campo, max_items in _RECRUITER_LIST_MAX.items():
         sim[campo] = _clean_recruiter_list(sim.get(campo), max_items)
@@ -494,12 +600,12 @@ _METRIC_RE = re.compile(
 # Cabeçalhos que abrem a seção de experiências e cabeçalhos estruturais que a
 # encerram (em linha própria, como sai dos extratores markdown).
 _EXP_HEADING_RE = re.compile(
-    r'^(experi[êe]ncias?|trabalho|atu[açc][ãa]o|hist[oó]rico profissional|experi[êe]ncia profissional)(\s*:.*)?$'
+    r"^(experi[êe]ncias?|trabalho|atu[açc][ãa]o|hist[oó]rico profissional|experi[êe]ncia profissional)(\s*:.*)?$"
 )
 _END_HEADING_RE = re.compile(
-    r'^(forma[çc][ãa]o(s)?|educa[çc][ãa]o|cursos|h[áa]bilidades|tecnologias|idiomas|certifica[çc][oõ]es|projetos|links|contatos?|informa[çc][oõ]es)(\s*:.*)?$'
+    r"^(forma[çc][ãa]o(s)?|educa[çc][ãa]o|cursos|h[áa]bilidades|tecnologias|idiomas|certifica[çc][oõ]es|projetos|links|contatos?|informa[çc][oõ]es)(\s*:.*)?$"
 )
-_BULLET_LINE_RE = re.compile(r'^\s*[-•*▪·]\s+\S')
+_BULLET_LINE_RE = re.compile(r"^\s*[-•*▪·]\s+\S")
 
 
 def _count_bullets_experiencia(text: str) -> int:
@@ -511,7 +617,7 @@ def _count_bullets_experiencia(text: str) -> int:
     inicio = None
     fim = None
     for i, linha in enumerate(linhas):
-        low = re.sub(r'\s+', ' ', linha.strip().lower())
+        low = re.sub(r"\s+", " ", linha.strip().lower())
         if inicio is None:
             if _EXP_HEADING_RE.fullmatch(low):
                 inicio = i + 1
@@ -527,7 +633,8 @@ def _repeated_terms(text: str) -> dict:
     candidatos a skills/palavras-chave do próprio CV, no padrão de
     _check_tech_stack_by_experience. Retorna {termo: ocorrencias}."""
     counts = Counter(
-        t.lower() for t in re.findall(r"[A-Za-zÀ-ÖØ-öø-ÿ]{4,}", text)
+        t.lower()
+        for t in re.findall(r"[A-Za-zÀ-ÖØ-öø-ÿ]{4,}", text)
         if t.lower() not in _STOPWORDS_PT
     )
     return {t: c for t, c in counts.items() if c >= 2}
@@ -580,33 +687,44 @@ def _diff_cv_validate(narrativa: dict, texto_anterior: str, texto_novo: str) -> 
                 item = {"item": item, "evidencia_antiga": None, "evidencia_nova": None}
             if not isinstance(item, dict):
                 continue
-            desc = _item_str(item, 'item', 'texto', 'descricao')
-            ev_ant = item.get('evidencia_antiga')
-            ev_nov = item.get('evidencia_nova')
+            desc = _item_str(item, "item", "texto", "descricao")
+            ev_ant = item.get("evidencia_antiga")
+            ev_nov = item.get("evidencia_nova")
             # Zera evidência que não existe no texto da versão citada
-            if isinstance(ev_ant, str) and ev_ant.strip() and not _semantic_fit_evidence_valid(ev_ant, texto_anterior):
+            if (
+                isinstance(ev_ant, str)
+                and ev_ant.strip()
+                and not _semantic_fit_evidence_valid(ev_ant, texto_anterior)
+            ):
                 ev_ant = None
-            if isinstance(ev_nov, str) and ev_nov.strip() and not _semantic_fit_evidence_valid(ev_nov, texto_novo):
+            if (
+                isinstance(ev_nov, str)
+                and ev_nov.strip()
+                and not _semantic_fit_evidence_valid(ev_nov, texto_novo)
+            ):
                 ev_nov = None
             if not desc:
                 continue
-            out.append({
-                "item": desc,
-                "evidencia_antiga": ev_ant if isinstance(ev_ant, str) else None,
-                "evidencia_nova": ev_nov if isinstance(ev_nov, str) else None,
-            })
+            out.append(
+                {
+                    "item": desc,
+                    "evidencia_antiga": ev_ant if isinstance(ev_ant, str) else None,
+                    "evidencia_nova": ev_nov if isinstance(ev_nov, str) else None,
+                }
+            )
         return out
 
-    narrativa['melhorias'] = _normalizar(narrativa.get('melhorias'), 8)
-    narrativa['piorou'] = _normalizar(narrativa.get('piorou'), 8)
+    narrativa["melhorias"] = _normalizar(narrativa.get("melhorias"), 8)
+    narrativa["piorou"] = _normalizar(narrativa.get("piorou"), 8)
 
-    for campo in ('resumo', 'recomendacao_proxima'):
+    for campo in ("resumo", "recomendacao_proxima"):
         v = narrativa.get(campo)
         narrativa[campo] = v.strip() if isinstance(v, str) else ""
 
     return narrativa
 
-@router.post('/api/cv/semantic-fit')
+
+@router.post("/api/cv/semantic-fit")
 @limiter.limit("10/minute")
 async def cv_semantic_fit(
     request: Request,
@@ -623,44 +741,55 @@ async def cv_semantic_fit(
     (aceita alias) com evidência literal e devolve reescritas prontas (XYZ).
     Pós-processamento zera evidências que não existem no texto extraído."""
     if len(job_description.strip()) < 40:
-        raise HTTPException(status_code=400, detail="Cole a descrição completa da vaga (mín. 40 caracteres).")
+        raise HTTPException(
+            status_code=400, detail="Cole a descrição completa da vaga (mín. 40 caracteres)."
+        )
 
     content = await cv_file.read()
     if not content:
         raise HTTPException(status_code=400, detail="Arquivo vazio.")
     ext = os.path.splitext(cv_file.filename or "")[1].lower()
     if ext not in _ALLOWED_EXTS:
-        raise HTTPException(status_code=400, detail=f"Formato de arquivo não suportado. Use {_SUPPORTED_EXTS_MSG}.")
+        raise HTTPException(
+            status_code=400, detail=f"Formato de arquivo não suportado. Use {_SUPPORTED_EXTS_MSG}."
+        )
     if len(content) > _MAX_FILE_SIZE:
         raise HTTPException(status_code=400, detail="Arquivo excede 10MB.")
 
     # Resolve credenciais e client LLM (provider_id → TRIVOR_IAS → OPENAI_API_KEY → provider salvo)
-    client, key, selected_model, _ = _resolve_key_and_client(provider_id, api_key, api_url, model_name)
+    client, key, selected_model, _ = _resolve_key_and_client(
+        provider_id, api_key, api_url, model_name
+    )
     if client is None:
         raise HTTPException(status_code=400, detail="Chave de API não fornecida.")
 
     t0 = time.time()
-    temp_fd, temp_path = tempfile.mkstemp(suffix=ext, prefix='cvfitsem_')
+    temp_fd, temp_path = tempfile.mkstemp(suffix=ext, prefix="cvfitsem_")
     extractor_used = "none"
     try:
-        with os.fdopen(temp_fd, 'wb') as f:
+        with os.fdopen(temp_fd, "wb") as f:
             f.write(content)
         cv_text, extractor_used, _ = await run_in_threadpool(_extract_cv_text, temp_path, ext)
         if not cv_text or not cv_text.strip():
-            raise HTTPException(status_code=400, detail="Não foi possível extrair texto do arquivo. Tente outro PDF ou um .docx.")
+            raise HTTPException(
+                status_code=400,
+                detail="Não foi possível extrair texto do arquivo. Tente outro PDF ou um .docx.",
+            )
     finally:
         if os.path.exists(temp_path):
             os.remove(temp_path)
 
     # Carregar prompt de sistema (fallback mínimo se o arquivo sumiu)
     if CV_FIT_PROMPT_FILE.exists():
-        with open(CV_FIT_PROMPT_FILE, encoding='utf-8') as f:
+        with open(CV_FIT_PROMPT_FILE, encoding="utf-8") as f:
             sys_prompt = f.read()
     else:
-        sys_prompt = ("Você é um consultor sênior de recrutamento. Compare o currículo com a "
-                      "descrição da vaga e retorne o JSON exato especificado. NUNCA invente "
-                      "requisitos nem evidências: toda citação do currículo deve existir "
-                      "literalmente no texto fornecido.")
+        sys_prompt = (
+            "Você é um consultor sênior de recrutamento. Compare o currículo com a "
+            "descrição da vaga e retorne o JSON exato especificado. NUNCA invente "
+            "requisitos nem evidências: toda citação do currículo deve existir "
+            "literalmente no texto fornecido."
+        )
 
     user_content = f"""DESCRIÇÃO COMPLETA DA VAGA:
 ---
@@ -672,13 +801,14 @@ CURRÍCULO DO CANDIDATO (texto extraído, Markdown):
 {cv_text}
 ---
 
-ÁREA DO CANDIDATO: {area.strip() if area and area.strip() else 'Não especificada (analise de forma genérica, não assuma tecnologia)'}
+ÁREA DO CANDIDATO: {area.strip() if area and area.strip() else "Não especificada (analise de forma genérica, não assuma tecnologia)"}
 
 Compare os dois textos seguindo rigorosamente o prompt de sistema e retorne o JSON exato."""
 
     try:
         start_time = time.time()
-        response = await run_in_threadpool(client.chat.completions.create,
+        response = await run_in_threadpool(
+            client.chat.completions.create,
             model=selected_model,
             messages=[
                 {"role": "system", "content": sys_prompt},
@@ -692,20 +822,31 @@ Compare os dois textos seguindo rigorosamente o prompt de sistema e retorne o JS
 
         raw_content = response.choices[0].message.content or ""
         fit = _parse_llm_json(raw_content)
+        # Resposta não-JSON vira {"raw": ...} — sem isso o endpoint devolvia
+        # 200 com análise vazia para o front.
+        if not isinstance(fit, dict) or "raw" in fit:
+            raise HTTPException(
+                status_code=502,
+                detail="O provedor de IA devolveu uma resposta que não é JSON válido. Tente novamente.",
+            )
 
         # Anti-alucinação: zera evidências/texto_atual que não existem no CV
         fit = _semantic_fit_validate(fit, cv_text)
 
         uso_tokens = None
-        if hasattr(response, 'usage') and response.usage:
+        if hasattr(response, "usage") and response.usage:
             uso_tokens = {
-                'prompt_tokens': response.usage.prompt_tokens,
-                'completion_tokens': response.usage.completion_tokens,
-                'total_tokens': response.usage.total_tokens,
+                "prompt_tokens": response.usage.prompt_tokens,
+                "completion_tokens": response.usage.completion_tokens,
+                "total_tokens": response.usage.total_tokens,
             }
 
-        reqs_list = fit.get('requisitos') if isinstance(fit.get('requisitos'), list) else []
-        sugg_list = fit.get('sugestoes_de_reescrita') if isinstance(fit.get('sugestoes_de_reescrita'), list) else []
+        reqs_list = fit.get("requisitos") if isinstance(fit.get("requisitos"), list) else []
+        sugg_list = (
+            fit.get("sugestoes_de_reescrita")
+            if isinstance(fit.get("sugestoes_de_reescrita"), list)
+            else []
+        )
         log_request(
             endpoint="/api/cv/semantic-fit",
             method="POST",
@@ -725,11 +866,13 @@ Compare os dois textos seguindo rigorosamente o prompt de sistema e retorne o JS
             result["uso_tokens"] = uso_tokens
         result["api_info"] = {
             "model": selected_model,
-            "request_id": str(getattr(response, 'id', None) or uuid.uuid4()),
+            "request_id": str(getattr(response, "id", None) or uuid.uuid4()),
             "response_time_ms": int(response_time_ms),
         }
         return result
 
+    except HTTPException:
+        raise  # 4xx/502 gerados acima mantêm o status próprio
     except Exception as e:
         logger.error(f"[SEMANTIC-FIT] Erro na chamada LLM: {e}")
         log_request(
@@ -741,10 +884,13 @@ Compare os dois textos seguindo rigorosamente o prompt de sistema e retorne o JS
             api_key_preview=_mask_key_preview(key),
             error=str(e),
         )
-        raise HTTPException(status_code=500, detail="Erro ao gerar o fit semântico. Verifique a chave de API e tente novamente.")
+        raise HTTPException(
+            status_code=500,
+            detail="Erro ao gerar o fit semântico. Verifique a chave de API e tente novamente.",
+        )
 
 
-@router.post('/api/cv/recruiter-sim')
+@router.post("/api/cv/recruiter-sim")
 @limiter.limit("10/minute")
 async def cv_recruiter_sim(
     request: Request,
@@ -763,63 +909,75 @@ async def cv_recruiter_sim(
     motivos, sinais vermelhos e as 3 perguntas que faria na entrevista.
     Pós-processo normaliza o JSON sem confiar na saída bruta da LLM."""
     if len(job_description.strip()) < 40:
-        raise HTTPException(status_code=400, detail="Cole a descrição completa da vaga (mín. 40 caracteres).")
+        raise HTTPException(
+            status_code=400, detail="Cole a descrição completa da vaga (mín. 40 caracteres)."
+        )
 
     content = await cv_file.read()
     if not content:
         raise HTTPException(status_code=400, detail="Arquivo vazio.")
     ext = os.path.splitext(cv_file.filename or "")[1].lower()
     if ext not in _ALLOWED_EXTS:
-        raise HTTPException(status_code=400, detail=f"Formato de arquivo não suportado. Use {_SUPPORTED_EXTS_MSG}.")
+        raise HTTPException(
+            status_code=400, detail=f"Formato de arquivo não suportado. Use {_SUPPORTED_EXTS_MSG}."
+        )
     if len(content) > _MAX_FILE_SIZE:
         raise HTTPException(status_code=400, detail="Arquivo excede 10MB.")
 
     # Resolve credenciais e client LLM (mesmo padrão dos demais endpoints CV)
-    client, key, selected_model, _ = _resolve_key_and_client(provider_id, api_key, api_url, model_name)
+    client, key, selected_model, _ = _resolve_key_and_client(
+        provider_id, api_key, api_url, model_name
+    )
     if client is None:
         raise HTTPException(status_code=400, detail="Chave de API não fornecida.")
 
     t0 = time.time()
-    temp_fd, temp_path = tempfile.mkstemp(suffix=ext, prefix='cvrecruit_')
+    temp_fd, temp_path = tempfile.mkstemp(suffix=ext, prefix="cvrecruit_")
     try:
-        with os.fdopen(temp_fd, 'wb') as f:
+        with os.fdopen(temp_fd, "wb") as f:
             f.write(content)
         cv_text, _, _ = await run_in_threadpool(_extract_cv_text, temp_path, ext)
         if not cv_text or not cv_text.strip():
-            raise HTTPException(status_code=400, detail="Não foi possível extrair texto do arquivo. Tente outro PDF ou um .docx.")
+            raise HTTPException(
+                status_code=400,
+                detail="Não foi possível extrair texto do arquivo. Tente outro PDF ou um .docx.",
+            )
     finally:
         if os.path.exists(temp_path):
             os.remove(temp_path)
 
     # Carregar prompt de sistema (fallback mínimo se o arquivo sumiu)
     if RECRUITER_PROMPT_FILE.exists():
-        with open(RECRUITER_PROMPT_FILE, encoding='utf-8') as f:
+        with open(RECRUITER_PROMPT_FILE, encoding="utf-8") as f:
             sys_prompt = f.read()
     else:
-        sys_prompt = ("Você é um recrutador experiente. Leia a descrição da vaga e o "
-                      "currículo e retorne o JSON exato especificado. NUNCA invente "
-                      "lacunas que não existem no currículo: todo apontamento deve "
-                      "citar um trecho do texto fornecido.")
+        sys_prompt = (
+            "Você é um recrutador experiente. Leia a descrição da vaga e o "
+            "currículo e retorne o JSON exato especificado. NUNCA invente "
+            "lacunas que não existem no currículo: todo apontamento deve "
+            "citar um trecho do texto fornecido."
+        )
 
     user_content = f"""DESCRIÇÃO COMPLETA DA VAGA:
 ---
 {job_description.strip()}
 ---
 
-CARGO ALVO: {target_role.strip() if target_role and target_role.strip() else 'Não especificado'}
+CARGO ALVO: {target_role.strip() if target_role and target_role.strip() else "Não especificado"}
 
 CURRÍCULO DO CANDIDATO (texto extraído, Markdown):
 ---
 {cv_text}
 ---
 
-ÁREA DO CANDIDATO: {area.strip() if area and area.strip() else 'Não especificada (analise de forma genérica, não assuma que o candidato é dev)'}
+ÁREA DO CANDIDATO: {area.strip() if area and area.strip() else "Não especificada (analise de forma genérica, não assuma que o candidato é dev)"}
 
 Execute a simulação seguindo rigorosamente o prompt de sistema e retorne o JSON exato."""
 
     try:
         start_time = time.time()
-        response = await run_in_threadpool(client.chat.completions.create,
+        response = await run_in_threadpool(
+            client.chat.completions.create,
             model=selected_model,
             messages=[
                 {"role": "system", "content": sys_prompt},
@@ -833,16 +991,21 @@ Execute a simulação seguindo rigorosamente o prompt de sistema e retorne o JSO
 
         raw_content = response.choices[0].message.content or ""
         sim = _parse_llm_json(raw_content)
+        if not isinstance(sim, dict) or "raw" in sim:
+            raise HTTPException(
+                status_code=502,
+                detail="O provedor de IA devolveu uma resposta que não é JSON válido. Tente novamente.",
+            )
 
         # Normalização: não confiar no JSON bruto da LLM
         sim = _recruiter_sim_validate(sim)
 
         uso_tokens = None
-        if hasattr(response, 'usage') and response.usage:
+        if hasattr(response, "usage") and response.usage:
             uso_tokens = {
-                'prompt_tokens': response.usage.prompt_tokens,
-                'completion_tokens': response.usage.completion_tokens,
-                'total_tokens': response.usage.total_tokens,
+                "prompt_tokens": response.usage.prompt_tokens,
+                "completion_tokens": response.usage.completion_tokens,
+                "total_tokens": response.usage.total_tokens,
             }
 
         log_request(
@@ -853,7 +1016,7 @@ Execute a simulação seguindo rigorosamente o prompt de sistema e retorne o JSO
             model=selected_model,
             api_key_preview=_mask_key_preview(key),
             response_summary=json.dumps(
-                {"veredito": sim.get('veredito'), "confianca": sim.get('confianca')},
+                {"veredito": sim.get("veredito"), "confianca": sim.get("confianca")},
                 ensure_ascii=False,
             ),
             extracted_text=cv_text,
@@ -864,11 +1027,13 @@ Execute a simulação seguindo rigorosamente o prompt de sistema e retorne o JSO
             result["uso_tokens"] = uso_tokens
         result["api_info"] = {
             "model": selected_model,
-            "request_id": str(getattr(response, 'id', None) or uuid.uuid4()),
+            "request_id": str(getattr(response, "id", None) or uuid.uuid4()),
             "response_time_ms": int(response_time_ms),
         }
         return result
 
+    except HTTPException:
+        raise  # 4xx/502 gerados acima mantêm o status próprio
     except Exception as e:
         logger.error(f"[RECRUITER-SIM] Erro na chamada LLM: {e}")
         log_request(
@@ -880,14 +1045,17 @@ Execute a simulação seguindo rigorosamente o prompt de sistema e retorne o JSO
             api_key_preview=_mask_key_preview(key),
             error=str(e),
         )
-        raise HTTPException(status_code=500, detail="Erro ao rodar a simulação do recrutador. Verifique a chave de API e tente novamente.")
+        raise HTTPException(
+            status_code=500,
+            detail="Erro ao rodar a simulação do recrutador. Verifique a chave de API e tente novamente.",
+        )
 
 
 # ---------------------------------------------------------------------------
 # Geração de Cover Letter CV × Vaga (LLM) — carta pronta a partir do CV + vaga
 # ---------------------------------------------------------------------------
 
-_COVER_LETTER_FORMATS = {'completa', 'curta'}
+_COVER_LETTER_FORMATS = {"completa", "curta"}
 
 
 def _cover_letter_validate(carta: dict, cv_text: str, formato_solicitado: str) -> dict:
@@ -898,15 +1066,15 @@ def _cover_letter_validate(carta: dict, cv_text: str, formato_solicitado: str) -
     if not isinstance(carta, dict):
         carta = {}
 
-    texto = carta.get('texto')
-    carta['texto'] = texto if isinstance(texto, str) else ""
+    texto = carta.get("texto")
+    carta["texto"] = texto if isinstance(texto, str) else ""
 
-    formato = carta.get('formato')
+    formato = carta.get("formato")
     if not isinstance(formato, str) or formato.strip().lower() not in _COVER_LETTER_FORMATS:
         formato = formato_solicitado
-    carta['formato'] = formato.strip().lower()
+    carta["formato"] = formato.strip().lower()
 
-    brutos = carta.get('fatos_usados')
+    brutos = carta.get("fatos_usados")
     brutos = brutos if isinstance(brutos, list) else []
     validos = [f for f in brutos if isinstance(f, str) and f.strip()]
     dedupados = _dedupe_keep_order(validos)
@@ -919,12 +1087,12 @@ def _cover_letter_validate(carta: dict, cv_text: str, formato_solicitado: str) -
             descartados.append(fato)
     if descartados:
         logger.info(f"[COVER-LETTER] fatos_usados descartados (não ocorrem no CV): {descartados}")
-    carta['fatos_usados'] = mantidos
+    carta["fatos_usados"] = mantidos
 
     return carta
 
 
-@router.post('/api/cv/cover-letter')
+@router.post("/api/cv/cover-letter")
 @limiter.limit("10/minute")
 async def cv_cover_letter(
     request: Request,
@@ -942,7 +1110,9 @@ async def cv_cover_letter(
     CV ou afirmações genéricas. Pós-processo descarta `fatos_usados` que
     não ocorrem no texto extraído (auditoria anti-alucinação)."""
     if len(job_description.strip()) < 40:
-        raise HTTPException(status_code=400, detail="Cole a descrição completa da vaga (mín. 40 caracteres).")
+        raise HTTPException(
+            status_code=400, detail="Cole a descrição completa da vaga (mín. 40 caracteres)."
+        )
 
     formato_norm = formato.strip().lower() if isinstance(formato, str) else ""
     if formato_norm not in _COVER_LETTER_FORMATS:
@@ -953,43 +1123,52 @@ async def cv_cover_letter(
         raise HTTPException(status_code=400, detail="Arquivo vazio.")
     ext = os.path.splitext(cv_file.filename or "")[1].lower()
     if ext not in _ALLOWED_EXTS:
-        raise HTTPException(status_code=400, detail=f"Formato de arquivo não suportado. Use {_SUPPORTED_EXTS_MSG}.")
+        raise HTTPException(
+            status_code=400, detail=f"Formato de arquivo não suportado. Use {_SUPPORTED_EXTS_MSG}."
+        )
     if len(content) > _MAX_FILE_SIZE:
         raise HTTPException(status_code=400, detail="Arquivo excede 10MB.")
 
     # Resolve credenciais e client LLM (mesmo padrão dos demais endpoints CV)
-    client, key, selected_model, _ = _resolve_key_and_client(provider_id, api_key, api_url, model_name)
+    client, key, selected_model, _ = _resolve_key_and_client(
+        provider_id, api_key, api_url, model_name
+    )
     if client is None:
         raise HTTPException(status_code=400, detail="Chave de API não fornecida.")
 
     t0 = time.time()
-    temp_fd, temp_path = tempfile.mkstemp(suffix=ext, prefix='cvcover_')
+    temp_fd, temp_path = tempfile.mkstemp(suffix=ext, prefix="cvcover_")
     try:
-        with os.fdopen(temp_fd, 'wb') as f:
+        with os.fdopen(temp_fd, "wb") as f:
             f.write(content)
         cv_text, _, _ = await run_in_threadpool(_extract_cv_text, temp_path, ext)
         if not cv_text or not cv_text.strip():
-            raise HTTPException(status_code=400, detail="Não foi possível extrair texto do arquivo. Tente outro PDF ou um .docx.")
+            raise HTTPException(
+                status_code=400,
+                detail="Não foi possível extrair texto do arquivo. Tente outro PDF ou um .docx.",
+            )
     finally:
         if os.path.exists(temp_path):
             os.remove(temp_path)
 
     # Carregar prompt de sistema (fallback mínimo se o arquivo sumiu)
     if COVER_LETTER_PROMPT_FILE.exists():
-        with open(COVER_LETTER_PROMPT_FILE, encoding='utf-8') as f:
+        with open(COVER_LETTER_PROMPT_FILE, encoding="utf-8") as f:
             sys_prompt = f.read()
     else:
-        sys_prompt = ("Você escreve cartas de apresentação profissionais, em PT-BR, "
-                      "com tom simpático. Use SOMENTE fatos do currículo fornecido ou "
-                      "afirmações genéricas; NUNCA invente empresa, cargo, métrica ou "
-                      "formação. Retorne o JSON exato especificado.")
+        sys_prompt = (
+            "Você escreve cartas de apresentação profissionais, em PT-BR, "
+            "com tom simpático. Use SOMENTE fatos do currículo fornecido ou "
+            "afirmações genéricas; NUNCA invente empresa, cargo, métrica ou "
+            "formação. Retorne o JSON exato especificado."
+        )
 
     user_content = f"""DESCRIÇÃO COMPLETA DA VAGA:
 ---
 {job_description.strip()}
 ---
 
-CARGO ALVO: {target_role.strip() if target_role and target_role.strip() else 'Não especificado'}
+CARGO ALVO: {target_role.strip() if target_role and target_role.strip() else "Não especificado"}
 
 FORMATO SOLICITADO DA CARTA: {formato_norm}
 
@@ -1002,7 +1181,8 @@ Escreva a cover letter seguindo rigorosamente o prompt de sistema e retorne o JS
 
     try:
         start_time = time.time()
-        response = await run_in_threadpool(client.chat.completions.create,
+        response = await run_in_threadpool(
+            client.chat.completions.create,
             model=selected_model,
             messages=[
                 {"role": "system", "content": sys_prompt},
@@ -1016,16 +1196,21 @@ Escreva a cover letter seguindo rigorosamente o prompt de sistema e retorne o JS
 
         raw_content = response.choices[0].message.content or ""
         carta = _parse_llm_json(raw_content)
+        if not isinstance(carta, dict) or "raw" in carta:
+            raise HTTPException(
+                status_code=502,
+                detail="O provedor de IA devolveu uma resposta que não é JSON válido. Tente novamente.",
+            )
 
         # Normalização + auditoria anti-alucinação (fatos ausentes no CV saem)
         carta = _cover_letter_validate(carta, cv_text, formato_norm)
 
         uso_tokens = None
-        if hasattr(response, 'usage') and response.usage:
+        if hasattr(response, "usage") and response.usage:
             uso_tokens = {
-                'prompt_tokens': response.usage.prompt_tokens,
-                'completion_tokens': response.usage.completion_tokens,
-                'total_tokens': response.usage.total_tokens,
+                "prompt_tokens": response.usage.prompt_tokens,
+                "completion_tokens": response.usage.completion_tokens,
+                "total_tokens": response.usage.total_tokens,
             }
 
         log_request(
@@ -1036,7 +1221,10 @@ Escreva a cover letter seguindo rigorosamente o prompt de sistema e retorne o JS
             model=selected_model,
             api_key_preview=_mask_key_preview(key),
             response_summary=json.dumps(
-                {"formato": carta.get('formato'), "fatos_usados": len(carta.get('fatos_usados', []))},
+                {
+                    "formato": carta.get("formato"),
+                    "fatos_usados": len(carta.get("fatos_usados", [])),
+                },
                 ensure_ascii=False,
             ),
             extracted_text=cv_text,
@@ -1047,11 +1235,13 @@ Escreva a cover letter seguindo rigorosamente o prompt de sistema e retorne o JS
             result["uso_tokens"] = uso_tokens
         result["api_info"] = {
             "model": selected_model,
-            "request_id": str(getattr(response, 'id', None) or uuid.uuid4()),
+            "request_id": str(getattr(response, "id", None) or uuid.uuid4()),
             "response_time_ms": int(response_time_ms),
         }
         return result
 
+    except HTTPException:
+        raise  # 4xx/502 gerados acima mantêm o status próprio
     except Exception as e:
         logger.error(f"[COVER-LETTER] Erro na chamada LLM: {e}")
         log_request(
@@ -1063,10 +1253,13 @@ Escreva a cover letter seguindo rigorosamente o prompt de sistema e retorne o JS
             api_key_preview=_mask_key_preview(key),
             error=str(e),
         )
-        raise HTTPException(status_code=500, detail="Erro ao gerar a cover letter. Verifique a chave de API e tente novamente.")
+        raise HTTPException(
+            status_code=500,
+            detail="Erro ao gerar a cover letter. Verifique a chave de API e tente novamente.",
+        )
 
 
-@router.post('/api/cv/diff')
+@router.post("/api/cv/diff")
 @limiter.limit("10/minute")
 async def cv_diff(
     request: Request,
@@ -1094,7 +1287,10 @@ async def cv_diff(
             raise HTTPException(status_code=400, detail=f"Arquivo {rotulo} vazio.")
         ext = os.path.splitext(uf.filename or "")[1].lower()
         if ext not in _ALLOWED_EXTS:
-            raise HTTPException(status_code=400, detail=f"Formato de arquivo não suportado ({rotulo}). Use {_SUPPORTED_EXTS_MSG}.")
+            raise HTTPException(
+                status_code=400,
+                detail=f"Formato de arquivo não suportado ({rotulo}). Use {_SUPPORTED_EXTS_MSG}.",
+            )
         if len(content) > _MAX_FILE_SIZE:
             raise HTTPException(status_code=400, detail=f"Arquivo {rotulo} excede 10MB.")
         return content, ext
@@ -1105,24 +1301,31 @@ async def cv_diff(
     async def _extrair(content: bytes, ext: str, prefixo: str, rotulo: str) -> tuple:
         temp_fd, temp_path = tempfile.mkstemp(suffix=ext, prefix=prefixo)
         try:
-            with os.fdopen(temp_fd, 'wb') as f:
+            with os.fdopen(temp_fd, "wb") as f:
                 f.write(content)
             texto, extractor_used, _ = await run_in_threadpool(_extract_cv_text, temp_path, ext)
         finally:
             if os.path.exists(temp_path):
                 os.remove(temp_path)
         if not texto or not texto.strip():
-            raise HTTPException(status_code=400, detail=f"Não foi possível extrair texto do arquivo {rotulo}. Tente outro PDF ou um .docx.")
+            raise HTTPException(
+                status_code=400,
+                detail=f"Não foi possível extrair texto do arquivo {rotulo}. Tente outro PDF ou um .docx.",
+            )
         return texto, extractor_used
 
-    texto_novo, extractor_novo = await _extrair(content_novo, ext_novo, 'cvdiffnovo_', "novo")
-    texto_anterior, extractor_anterior = await _extrair(content_anterior, ext_anterior, 'cvdiffant_', "anterior")
+    texto_novo, extractor_novo = await _extrair(content_novo, ext_novo, "cvdiffnovo_", "novo")
+    texto_anterior, extractor_anterior = await _extrair(
+        content_anterior, ext_anterior, "cvdiffant_", "anterior"
+    )
 
     # Diferença determinística não depende de LLM — calculada antes de tudo
     deterministico = _diff_cv_deterministic(texto_anterior, texto_novo)
 
     # Resolve credenciais e client LLM (mesmo padrão dos demais endpoints CV)
-    client, key, selected_model, _ = _resolve_key_and_client(provider_id, api_key, api_url, model_name)
+    client, key, selected_model, _ = _resolve_key_and_client(
+        provider_id, api_key, api_url, model_name
+    )
     if client is None:
         raise HTTPException(status_code=400, detail="Chave de API não fornecida.")
 
@@ -1130,13 +1333,15 @@ async def cv_diff(
 
     # Carregar prompt de sistema (fallback mínimo se o arquivo sumiu)
     if CV_DIFF_PROMPT_FILE.exists():
-        with open(CV_DIFF_PROMPT_FILE, encoding='utf-8') as f:
+        with open(CV_DIFF_PROMPT_FILE, encoding="utf-8") as f:
             sys_prompt = f.read()
     else:
-        sys_prompt = ("Você compara duas versões do currículo de um candidato, em PT-BR, "
-                      "e devolve JSON exato. NUNCA invente conteúdo: toda citação deve "
-                      "existir literalmente na versão referida; evidências que não existem "
-                      "ficam null.")
+        sys_prompt = (
+            "Você compara duas versões do currículo de um candidato, em PT-BR, "
+            "e devolve JSON exato. NUNCA invente conteúdo: toda citação deve "
+            "existir literalmente na versão referida; evidências que não existem "
+            "ficam null."
+        )
 
     user_content = f"""VERSÃO ANTIGUA DO CURRÍCULO (texto extraído, Markdown):
 ---
@@ -1148,13 +1353,14 @@ VERSÃO NOVA DO CURRÍCULO (texto extraído, Markdown):
 {texto_novo}
 ---
 
-ÁREA DO CANDIDATO: {area.strip() if area and area.strip() else 'Não especificada (analise de forma genérica, não assuma tecnologia)'}
+ÁREA DO CANDIDATO: {area.strip() if area and area.strip() else "Não especificada (analise de forma genérica, não assuma tecnologia)"}
 
 Compare as duas versões seguindo rigorosamente o prompt de sistema e retorne o JSON exato."""
 
     try:
         start_time = time.time()
-        response = await run_in_threadpool(client.chat.completions.create,
+        response = await run_in_threadpool(
+            client.chat.completions.create,
             model=selected_model,
             messages=[
                 {"role": "system", "content": sys_prompt},
@@ -1168,16 +1374,21 @@ Compare as duas versões seguindo rigorosamente o prompt de sistema e retorne o 
 
         raw_content = response.choices[0].message.content or ""
         narrativa = _parse_llm_json(raw_content)
+        if not isinstance(narrativa, dict) or "raw" in narrativa:
+            raise HTTPException(
+                status_code=502,
+                detail="O provedor de IA devolveu uma resposta que não é JSON válido. Tente novamente.",
+            )
 
         # Anti-alucinação: zera evidências que não existem na versão citada
         narrativa = _diff_cv_validate(narrativa, texto_anterior, texto_novo)
 
         uso_tokens = None
-        if hasattr(response, 'usage') and response.usage:
+        if hasattr(response, "usage") and response.usage:
             uso_tokens = {
-                'prompt_tokens': response.usage.prompt_tokens,
-                'completion_tokens': response.usage.completion_tokens,
-                'total_tokens': response.usage.total_tokens,
+                "prompt_tokens": response.usage.prompt_tokens,
+                "completion_tokens": response.usage.completion_tokens,
+                "total_tokens": response.usage.total_tokens,
             }
 
         log_request(
@@ -1189,9 +1400,9 @@ Compare as duas versões seguindo rigorosamente o prompt de sistema e retorne o 
             api_key_preview=_mask_key_preview(key),
             response_summary=json.dumps(
                 {
-                    "melhorias": len(narrativa.get('melhorias', [])),
-                    "piorou": len(narrativa.get('piorou', [])),
-                    "termos_adicionados": len(deterministico['termos_adicionados']),
+                    "melhorias": len(narrativa.get("melhorias", [])),
+                    "piorou": len(narrativa.get("piorou", [])),
+                    "termos_adicionados": len(deterministico["termos_adicionados"]),
                 },
                 ensure_ascii=False,
             ),
@@ -1207,11 +1418,13 @@ Compare as duas versões seguindo rigorosamente o prompt de sistema e retorne o 
             result["uso_tokens"] = uso_tokens
         result["api_info"] = {
             "model": selected_model,
-            "request_id": str(getattr(response, 'id', None) or uuid.uuid4()),
+            "request_id": str(getattr(response, "id", None) or uuid.uuid4()),
             "response_time_ms": int(response_time_ms),
         }
         return result
 
+    except HTTPException:
+        raise  # 4xx/502 gerados acima mantêm o status próprio
     except Exception as e:
         logger.error(f"[CV-DIFF] Erro na chamada LLM: {e}")
         log_request(
@@ -1223,4 +1436,7 @@ Compare as duas versões seguindo rigorosamente o prompt de sistema e retorne o 
             api_key_preview=_mask_key_preview(key),
             error=str(e),
         )
-        raise HTTPException(status_code=500, detail="Erro ao comparar as versões do currículo. Verifique a chave de API e tente novamente.")
+        raise HTTPException(
+            status_code=500,
+            detail="Erro ao comparar as versões do currículo. Verifique a chave de API e tente novamente.",
+        )

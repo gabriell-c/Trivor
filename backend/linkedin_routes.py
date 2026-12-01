@@ -21,7 +21,9 @@ logger = get_app_logger(__name__)
 router = APIRouter()
 
 
-def error_response(code: str, message: str, details: dict | None = None, status_code: int = 400) -> JSONResponse:
+def error_response(
+    code: str, message: str, details: dict | None = None, status_code: int = 400
+) -> JSONResponse:
     """Retorna resposta de erro padronizada."""
     return JSONResponse(
         status_code=status_code,
@@ -30,13 +32,13 @@ def error_response(code: str, message: str, details: dict | None = None, status_
                 "code": code,
                 "message": message,
                 "details": details or {},
-                "timestamp": time.strftime('%Y-%m-%dT%H:%M:%S%z')
+                "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
             }
-        }
+        },
     )
 
 
-@router.post('/api/linkedin/analyze')
+@router.post("/api/linkedin/analyze")
 @limiter.limit("20/minute")
 async def analyze_linkedin(
     request: Request,
@@ -53,27 +55,38 @@ async def analyze_linkedin(
         return error_response(
             code="INVALID_INPUT",
             message="O texto do perfil deve ter pelo menos 10 caracteres",
-            status_code=400
+            status_code=400,
+        )
+    # Teto de entrada: campo sem limite vira prompt injection ampliado e
+    # estouro de contexto do provider. 100 mil caracteres cobre qualquer
+    # perfil colado com folga (um perfil real tem ~10-50 mil).
+    if len(text) > 100_000:
+        return error_response(
+            code="INVALID_INPUT",
+            message="O texto do perfil excede 100.000 caracteres — encurte e tente novamente.",
+            status_code=400,
         )
     # Se provider_id fornecido, buscar credenciais salvas
     if provider_id:
         try:
-            providers = json.loads(os.environ.get('TRIVOR_IAS', '[]'))
-            prov = next((p for p in providers if p.get('id') == provider_id), None)
-            if prov and prov.get('usedFor') not in ('none', 'market'):
-                api_key = prov['apiKey']
-                api_url = prov.get('apiUrl') or api_url
-                model_name = prov.get('modelName') or model_name
+            providers = json.loads(os.environ.get("TRIVOR_IAS", "[]"))
+            prov = next((p for p in providers if p.get("id") == provider_id), None)
+            if prov and prov.get("usedFor") not in ("none", "market"):
+                api_key = prov["apiKey"]
+                api_url = prov.get("apiUrl") or api_url
+                model_name = prov.get("modelName") or model_name
         except Exception:
-            logger.warning(f"[LINKEDIN] provider_id={provider_id} não resolvido (TRIVOR_IAS inválida ou ausente); segue com fallback de chave.")
+            logger.warning(
+                f"[LINKEDIN] provider_id={provider_id} não resolvido (TRIVOR_IAS inválida ou ausente); segue com fallback de chave."
+            )
 
     # Auto-select provider for linkedin if not provided
     if not api_key or not api_key.strip():
-        prov = _get_provider_for_tool('curriculo')
+        prov = _get_provider_for_tool("curriculo")
         if prov:
-            api_key = prov['apiKey']
-            api_url = prov.get('apiUrl') or api_url
-            model_name = prov.get('modelName') or model_name
+            api_key = prov["apiKey"]
+            api_url = prov.get("apiUrl") or api_url
+            model_name = prov.get("modelName") or model_name
 
     key = api_key or os.getenv("OPENAI_API_KEY")
     if not key or key.strip() == "":
@@ -84,7 +97,7 @@ async def analyze_linkedin(
 
     # Carregar prompt de sistema
     if LINKEDIN_PROMPT_FILE.exists():
-        with open(LINKEDIN_PROMPT_FILE, encoding='utf-8') as f:
+        with open(LINKEDIN_PROMPT_FILE, encoding="utf-8") as f:
             sys_p = f.read()
     else:
         sys_p = "Você é um especialista em análise de perfis LinkedIn."
@@ -111,18 +124,29 @@ async def analyze_linkedin(
     }
 
     # Se imagem fornecida e modelo suporta visão, incluir
-    if image_url and selected_model in ('gpt-4o', 'gpt-4o-mini', 'claude-sonnet-4', 'claude-3-5-sonnet-20241022'):
+    if image_url and selected_model in (
+        "gpt-4o",
+        "gpt-4o-mini",
+        "claude-sonnet-4",
+        "claude-3-5-sonnet-20241022",
+    ):
         create_kwargs["messages"] = [
             {"role": "system", "content": sys_p},
-            {"role": "user", "content": [
-                {"type": "text", "text": "A imagem abaixo é a FOTO DE PERFIL do usuário no LinkedIn. Analise-a profissionalmente: rosto visível? fundo neutro? iluminação boa? profissional? Em seguida, analise o texto do perfil a seguir seguindo rigorosamente o prompt de sistema."},
-                {"type": "image_url", "image_url": {"url": image_url}},
-            ]},
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "A imagem abaixo é a FOTO DE PERFIL do usuário no LinkedIn. Analise-a profissionalmente: rosto visível? fundo neutro? iluminação boa? profissional? Em seguida, analise o texto do perfil a seguir seguindo rigorosamente o prompt de sistema.",
+                    },
+                    {"type": "image_url", "image_url": {"url": image_url}},
+                ],
+            },
             {"role": "user", "content": user_prompt},
         ]
 
     try:
-        if not base_url or 'openai.com' in base_url:
+        if not base_url or "openai.com" in base_url:
             client = OpenAI(api_key=key, timeout=_LLM_TIMEOUT)
         else:
             client = OpenAI(api_key=key, base_url=base_url, timeout=_LLM_TIMEOUT)
@@ -152,23 +176,27 @@ async def analyze_linkedin(
             )
         if not isinstance(data, dict):
             # JSON válido mas não objeto (ex.: número/texto solto) — mesmo tratamento
-            logger.error(f"[LINKEDIN] resposta da IA não é um objeto JSON (type={type(data).__name__})")
+            logger.error(
+                f"[LINKEDIN] resposta da IA não é um objeto JSON (type={type(data).__name__})"
+            )
             return error_response(
                 code="ANALYSIS_PARSE_ERROR",
                 message="Não foi possível interpretar a análise da IA. Tente novamente.",
                 status_code=502,
             )
 
-        if hasattr(comp, 'usage') and comp.usage:
-            data['uso_tokens'] = {
-                'prompt_tokens': comp.usage.prompt_tokens,
-                'completion_tokens': comp.usage.completion_tokens,
-                'total_tokens': comp.usage.total_tokens
+        if hasattr(comp, "usage") and comp.usage:
+            data["uso_tokens"] = {
+                "prompt_tokens": comp.usage.prompt_tokens,
+                "completion_tokens": comp.usage.completion_tokens,
+                "total_tokens": comp.usage.total_tokens,
             }
-            data['api_info'] = {
-                'model': selected_model,
-                'request_id': getattr(getattr(comp, 'id', None), 'id', str(comp.id)) if hasattr(comp, 'id') else str(uuid.uuid4()),
-                'response_time_ms': int(response_time_ms),
+            data["api_info"] = {
+                "model": selected_model,
+                "request_id": getattr(getattr(comp, "id", None), "id", str(comp.id))
+                if hasattr(comp, "id")
+                else str(uuid.uuid4()),
+                "response_time_ms": int(response_time_ms),
             }
 
         log_request(
@@ -195,7 +223,5 @@ async def analyze_linkedin(
             api_key_preview=_mask_key_preview(key),
         )
         return error_response(
-            code="ANALYSIS_ERROR",
-            message="Erro na análise do LinkedIn",
-            status_code=500
+            code="ANALYSIS_ERROR", message="Erro na análise do LinkedIn", status_code=500
         )

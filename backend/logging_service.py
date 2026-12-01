@@ -105,8 +105,14 @@ def log_request(
             extracted_text, llm_prompt)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
-            log_id, now, endpoint, method, status_code, duration_ms,
-            model, api_key_preview,
+            log_id,
+            now,
+            endpoint,
+            method,
+            status_code,
+            duration_ms,
+            model,
+            api_key_preview,
             json.dumps(request_body) if request_body else None,
             response_summary,
             error,
@@ -224,13 +230,13 @@ def cleanup_logs(days_old: int = 90) -> int:
     c = conn.cursor()
     c.execute(
         "SELECT COUNT(*) FROM api_logs WHERE timestamp < ? OR timestamp IS NULL",
-        ((datetime.now() - timedelta(days=days_old)).isoformat(),)
+        ((datetime.now() - timedelta(days=days_old)).isoformat(),),
     )
     count = c.fetchone()[0]
     if count > 0:
         c.execute(
             "DELETE FROM api_logs WHERE timestamp < ? OR timestamp IS NULL",
-            ((datetime.now() - timedelta(days=days_old)).isoformat(),)
+            ((datetime.now() - timedelta(days=days_old)).isoformat(),),
         )
         conn.commit()
         _invalidar_stats_cache()

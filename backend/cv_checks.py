@@ -10,34 +10,49 @@ from collections import Counter
 
 _md_cache: dict[str, str] = {}
 
+
 def _detect_sensitive_data(text: str) -> list[dict]:
     """Detecta CPF, RG, CTPS, dados bancários no texto."""
     encontrados = []
 
     # CPF: 11 dígitos com ou sem pontuação
-    cpf_pattern = r'\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b'
+    cpf_pattern = r"\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b"
     if re.search(cpf_pattern, text):
-        encontrados.append({"tipo": "cpf", "descricao": "CPF detectado no currículo", "exemplo": "XXX.XXX.XXX-XX"})
+        encontrados.append(
+            {"tipo": "cpf", "descricao": "CPF detectado no currículo", "exemplo": "XXX.XXX.XXX-XX"}
+        )
 
-    # RG: 8-9 dígitos
-    rg_pattern = r'\b\d{8,9}\b'
-    # Filtrar para não confundir com anos
-    rg_matches = re.findall(rg_pattern, text)
-    for match in rg_matches:
-        num = int(match)
-        if 10000000 <= num <= 999999999:  # Intervalo típico de RG
-            encontrados.append({"tipo": "rg", "descricao": "RG detectado no currículo", "exemplo": match})
+    # RG: 8-9 dígitos, SÓ perto de "RG"/"registro geral". Sem a âncora de
+    # contexto, qualquer número de 8-9 dígitos (celular sem DDD, CEP,
+    # matrícula) virava falso "RG detectado".
+    for m in re.finditer(r"\b\d{8,9}\b", text):
+        janela = text[max(0, m.start() - 15) : m.end() + 15].lower()
+        if "rg" in janela or "registro geral" in janela:
+            num = int(m.group())
+            if 10000000 <= num <= 999999999:  # Intervalo típico de RG
+                encontrados.append(
+                    {"tipo": "rg", "descricao": "RG detectado no currículo", "exemplo": m.group()}
+                )
 
     # CTPS
-    if 'ctps' in text.lower() or 'carteira de trabalho' in text.lower():
-        encontrados.append({"tipo": "ctps", "descricao": "CTPS mencionada no currículo", "exemplo": "CTPS"})
+    if "ctps" in text.lower() or "carteira de trabalho" in text.lower():
+        encontrados.append(
+            {"tipo": "ctps", "descricao": "CTPS mencionada no currículo", "exemplo": "CTPS"}
+        )
 
     # Dados bancários
-    banc_pattern = r'(agência|conta|banco|ficha|saldo)\s*[::]?\s*\d+'
+    banc_pattern = r"(agência|conta|banco|ficha|saldo)\s*[::]?\s*\d+"
     if re.search(banc_pattern, text, re.IGNORECASE):
-        encontrados.append({"tipo": "dados_bancarios", "descricao": "Possíveis dados bancários detectados", "exemplo": "agência/conta"})
+        encontrados.append(
+            {
+                "tipo": "dados_bancarios",
+                "descricao": "Possíveis dados bancários detectados",
+                "exemplo": "agência/conta",
+            }
+        )
 
     return encontrados
+
 
 def _detect_abbreviations(text: str) -> list[dict]:
     """Detecta abreviações que o recrutador pode não entender."""
@@ -45,19 +60,19 @@ def _detect_abbreviations(text: str) -> list[dict]:
 
     # Mapeamento de abreviações comuns
     abrev_map = {
-        'JS': 'JavaScript',
-        'html': 'HTML',
-        'css': 'CSS',
-        'UI': 'Interface do Usuário',
-        'UX': 'Experiência do Usuário',
-        'API': 'API',  # API é aceito, mas verificar contexto
-        'APIs': 'APIs',
-        'SDK': 'SDK',
-        'CLI': 'CLI',
-        'GUI': 'GUI',
-        'RAM': 'Memória RAM',
-        'CPU': 'CPU',
-        'GPU': 'GPU',
+        "JS": "JavaScript",
+        "html": "HTML",
+        "css": "CSS",
+        "UI": "Interface do Usuário",
+        "UX": "Experiência do Usuário",
+        "API": "API",  # API é aceito, mas verificar contexto
+        "APIs": "APIs",
+        "SDK": "SDK",
+        "CLI": "CLI",
+        "GUI": "GUI",
+        "RAM": "Memória RAM",
+        "CPU": "CPU",
+        "GPU": "GPU",
     }
 
     # Verificar cada abreviação
@@ -65,27 +80,32 @@ def _detect_abbreviations(text: str) -> list[dict]:
         # Padrão: a abreviação isolada, não parte de outra palavra.
         # (?<!\.) evita flaggear o "js" de nomes compostos legítimos
         # (Next.js, React.js, Express.js — o ponto é parte do nome oficial).
-        pattern = rf'(?<!\.)\b{abrev}\b'
-        matches = re.findall(pattern, text, re.IGNORECASE)
-        for match in matches:
+        pattern = rf"(?<!\.)\b{abrev}\b"
+        for m in re.finditer(pattern, text, re.IGNORECASE):
+            match = m.group()
             # Não flaggear se for parte de nome próprio ou sigla conhecida
-            if match == 'API' or match == 'APIs':
+            if match == "API" or match == "APIs":
                 continue  # API é amplamente aceito
-            # Verificar se está em contexto técnico aceito
-            ctx_start = max(0, text.find(match) - 30)
-            ctx_end = min(len(text), text.find(match) + len(match) + 30)
+            # Contexto de CADA ocorrência (finditer dá o span exato;
+            # text.find() só a primeira ocorrência case-sensitive — uma
+            # ocorrência posterior recebia a janela da anterior).
+            ctx_start = max(0, m.start() - 30)
+            ctx_end = min(len(text), m.end() + 30)
             ctx = text[ctx_start:ctx_end].lower()
             # Se o contexto já tem a expansão, não flaggear
             if expansao.lower() in ctx:
                 continue
-            abreviacoes.append({
-                "tipo": "abreviacao",
-                "descricao": f"Abreviação '{match}' pode não ser clara para recrutadores",
-                "exemplo": match,
-                "sugestao": f"Escrever por extenso: {expansao}"
-            })
+            abreviacoes.append(
+                {
+                    "tipo": "abreviacao",
+                    "descricao": f"Abreviação '{match}' pode não ser clara para recrutadores",
+                    "exemplo": match,
+                    "sugestao": f"Escrever por extenso: {expansao}",
+                }
+            )
 
     return abreviacoes
+
 
 def _check_chronological_order(text: str) -> dict:
     """Verifica se experiências estão em ordem cronológica reversa.
@@ -99,10 +119,10 @@ def _check_chronological_order(text: str) -> dict:
     vira flag de "fora de ordem" mesmo em ordem correta.
     """
     date_patterns = (
-        r'(?:jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\.?\s+de\s+\d{4}',
-        r'\d{4}\s*[-–]\s*(?:\d{4}|presente|atual)',
+        r"(?:jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\.?\s+de\s+\d{4}",
+        r"\d{4}\s*[-–]\s*(?:\d{4}|presente|atual)",
     )
-    year_re = re.compile(r'(?:20\d{2}|19\d{2})')
+    year_re = re.compile(r"(?:20\d{2}|19\d{2})")
 
     seq: list[int] = []  # anos de início, em ordem de aparição no documento
     for linha in text.splitlines():
@@ -127,38 +147,39 @@ def _check_chronological_order(text: str) -> dict:
         return {"cronologica": True, "problema": None}  # Poucas datas, não avaliar
 
     # Verificar se está em ordem decrescente (mais recente primeiro)
-    is_reverse = all(seq[i] >= seq[i+1] for i in range(len(seq) - 1))
+    is_reverse = all(seq[i] >= seq[i + 1] for i in range(len(seq) - 1))
 
     if is_reverse:
         return {"cronologica": True, "problema": None}
     else:
         return {
             "cronologica": False,
-            "problema": "Experiências não estão em ordem cronológica reversa (mais recente primeiro)"
+            "problema": "Experiências não estão em ordem cronológica reversa (mais recente primeiro)",
         }
+
 
 def _check_profile_summary(text: str) -> dict:
     """Verifica se o Profile Summary é genérico demais."""
     genericos = [
-        'apaixonado por',
-        'adoro trabalhar',
-        'busco crescimento',
-        'em busca de',
-        'em procura de',
-        'interessado em',
-        'desejo atuar',
-        'procurando primeira',
-        'vagas de estagio',
-        'estagio',
-        'primeiro emprego',
-        'inicio de carreira',
+        "apaixonado por",
+        "adoro trabalhar",
+        "busco crescimento",
+        "em busca de",
+        "em procura de",
+        "interessado em",
+        "desejo atuar",
+        "procurando primeira",
+        "vagas de estagio",
+        "estagio",
+        "primeiro emprego",
+        "inicio de carreira",
     ]
 
     # Procurar por resumo/objetivo
     resumo_patterns = [
-        r'(?i)resumo[:\s]+([^\n]+)',
-        r'(?i)objetivo[:\s]+([^\n]+)',
-        r'(?i)perfil[:\s]+([^\n]+)',
+        r"(?i)resumo[:\s]+([^\n]+)",
+        r"(?i)objetivo[:\s]+([^\n]+)",
+        r"(?i)perfil[:\s]+([^\n]+)",
     ]
 
     for pattern in resumo_patterns:
@@ -170,7 +191,7 @@ def _check_profile_summary(text: str) -> dict:
                     return {
                         "genérico": True,
                         "problema": f"Profile Summary parece genérico: '{gen}'",
-                        "sugestao": "Seja específico: cargo + anos de exp + principal realização"
+                        "sugestao": "Seja específico: cargo + anos de exp + principal realização",
                     }
 
     return {"genérico": False, "problema": None}
@@ -180,33 +201,115 @@ def _check_profile_summary(text: str) -> dict:
 # Fit CV × vaga — camada determinística (sem LLM)
 # ---------------------------------------------------------------------------
 
+
 def _norm_text(text: str) -> str:
     """Normaliza texto para matching: minúsculas + sem acentos."""
-    return unicodedata.normalize('NFD', text.lower()).encode('ascii', 'ignore').decode('ascii')
+    return unicodedata.normalize("NFD", text.lower()).encode("ascii", "ignore").decode("ascii")
 
 
 # Stopwords de PT-BR + termos genéricos de CV que não valem como "skill de referência"
 
 _STOPWORDS_PT = {
-    'a', 'o', 'e', 'de', 'da', 'do', 'das', 'dos', 'para', 'pra', 'com', 'em',
-    'no', 'na', 'nos', 'nas', 'ao', 'aos', 'um', 'uma', 'uns', 'umas', 'se',
-    'ou', 'foi', 'ser', 'ter', 'pelo', 'pela', 'entre', 'sobre', 'quando',
-    'mais', 'menos', 'muito', 'pouco', 'tambem', 'como', 'qual', 'cada',
-    'esse', 'essa', 'este', 'esta', 'isso', 'isto', 'aquilo', 'pode', 'deve',
-    'dever', 'saber', 'fazer', 'conhecimento', 'conhecimentos', 'vivencia',
-    'experiencia', 'experiencias', 'experiência', 'experiências', 'habilidade',
-    'habilidades', 'atuar', 'atuacao', 'atuação', 'trabalho', 'trabalhos',
-    'empresa', 'empresas', 'equipe', 'equipes', 'projeto', 'projetos',
-    'sistema', 'sistemas', 'responsavel', 'responsável', 'gerencia', 'gerência',
-    'pessoas', 'cliente', 'clientes', 'resultados', 'resultado',
+    "a",
+    "o",
+    "e",
+    "de",
+    "da",
+    "do",
+    "das",
+    "dos",
+    "para",
+    "pra",
+    "com",
+    "em",
+    "no",
+    "na",
+    "nos",
+    "nas",
+    "ao",
+    "aos",
+    "um",
+    "uma",
+    "uns",
+    "umas",
+    "se",
+    "ou",
+    "foi",
+    "ser",
+    "ter",
+    "pelo",
+    "pela",
+    "entre",
+    "sobre",
+    "quando",
+    "mais",
+    "menos",
+    "muito",
+    "pouco",
+    "tambem",
+    "como",
+    "qual",
+    "cada",
+    "esse",
+    "essa",
+    "este",
+    "esta",
+    "isso",
+    "isto",
+    "aquilo",
+    "pode",
+    "deve",
+    "dever",
+    "saber",
+    "fazer",
+    "conhecimento",
+    "conhecimentos",
+    "vivencia",
+    "experiencia",
+    "experiencias",
+    "experiência",
+    "experiências",
+    "habilidade",
+    "habilidades",
+    "atuar",
+    "atuacao",
+    "atuação",
+    "trabalho",
+    "trabalhos",
+    "empresa",
+    "empresas",
+    "equipe",
+    "equipes",
+    "projeto",
+    "projetos",
+    "sistema",
+    "sistemas",
+    "responsavel",
+    "responsável",
+    "gerencia",
+    "gerência",
+    "pessoas",
+    "cliente",
+    "clientes",
+    "resultados",
+    "resultado",
     # palavras de tempo/duração: '3 anos de experiência com X' não pode ser
     # satisfeito por 'anos' (L10)
-    'ano', 'anos', 'mes', 'meses', 'dia', 'dias', 'tempo', 'periodo', 'durante',
+    "ano",
+    "anos",
+    "mes",
+    "meses",
+    "dia",
+    "dias",
+    "tempo",
+    "periodo",
+    "durante",
 }
 
 # L10: token puramente numérico (com ou sem fração sufixo +): não é skill
 
-_RE_NUMERO_TERM = re.compile(r'^\d+(?:[.,]\d+)?\+?$')
+_RE_NUMERO_TERM = re.compile(r"^\d+(?:[.,]\d+)?\+?$")
+
 
 def _term_in_text(term: str, cv_norm: str) -> bool:
     """Retorna True se o termo (ou todas as palavras relevantes dele) aparece no CV normalizado.
@@ -223,12 +326,14 @@ def _term_in_text(term: str, cv_norm: str) -> bool:
     # Termo composto: cobre se TODAS as palavras relevantes aparecerem no CV.
     # Relevantes = >3 letras, fora do stopword set e não número.
     palavras = [
-        w for w in norm.split()
+        w
+        for w in norm.split()
         if len(w) > 3 and w not in _STOPWORDS_PT and not _RE_NUMERO_TERM.match(w)
     ]
     if not palavras:
         return False
     return all(w in cv_norm for w in palavras)
+
 
 def _dedupe_keep_order(items: list) -> list:
     seen = set()
@@ -245,6 +350,7 @@ def _dedupe_keep_order(items: list) -> list:
 
 NICE_TO_HAVE_WEIGHT = 0.5
 
+
 def calc_fit_score(cobertos: list, nice_cobertas: list, total_units: float) -> float:
     """Nota de fit 0-100: cada requisito obrigatório coberto vale 1, cada
     desejável (nice to have) vale NICE_TO_HAVE_WEIGHT — normalizado pelo
@@ -252,14 +358,20 @@ def calc_fit_score(cobertos: list, nice_cobertas: list, total_units: float) -> f
     ranking do /api/market/cv-fit."""
     return round(100 * (len(cobertos) + NICE_TO_HAVE_WEIGHT * len(nice_cobertas)) / total_units, 1)
 
+
 def _compute_job_fit(cv_text: str, job_description: str) -> dict:
     """Fit determinístico CV × vaga única: extrai requisitos da descrição da vaga
     (heurística do módulo de mercado + dicionário de skills canônicas) e mede a
     cobertura no texto do CV. Sem LLM — reproducible entre execuções."""
     from market_service import extract_mentioned_skills, heuristic_extract
+
     extraction = heuristic_extract(job_description)
-    requirements = [r for r in extraction.get('requirements', []) if isinstance(r, str) and len(r.strip()) > 2]
-    nice_to_have = [n for n in extraction.get('nice_to_have', []) if isinstance(n, str) and len(n.strip()) > 2]
+    requirements = [
+        r for r in extraction.get("requirements", []) if isinstance(r, str) and len(r.strip()) > 2
+    ]
+    nice_to_have = [
+        n for n in extraction.get("nice_to_have", []) if isinstance(n, str) and len(n.strip()) > 2
+    ]
 
     # Complementa com skills canônicas mencionadas em qualquer parte da descrição
     requirements.extend(extract_mentioned_skills(job_description))
@@ -291,7 +403,11 @@ def _compute_job_fit(cv_text: str, job_description: str) -> dict:
     nota = calc_fit_score(cobertos, nice_cobertas, total_units)
     resumo = (
         f"{len(cobertos)} de {len(requirements)} requisito(s) identificado(s) na vaga aparecem no currículo."
-        + (f" Adicione {len(faltantes)} item(ns) em falta para elevar a aderência." if faltantes else " Todos os requisitos identificados estão cobertos.")
+        + (
+            f" Adicione {len(faltantes)} item(ns) em falta para elevar a aderência."
+            if faltantes
+            else " Todos os requisitos identificados estão cobertos."
+        )
     )
     return {
         "calculado": True,
@@ -303,87 +419,107 @@ def _compute_job_fit(cv_text: str, job_description: str) -> dict:
         "resumo": resumo,
     }
 
+
 def _check_tech_stack_by_experience(text: str) -> dict:
     """Verifica se cada experiência menciona ao menos uma skill/ferramenta da área.
     Agnóstico de área: os termos de referência são derivados do próprio CV
     (tokens que se repetem), não de uma lista fechada de tecnologias dev."""
     # Candidatos: tokens com 4+ letras que se repetem no CV (skills/ferramentas
     # costumam reaparecer); remove stopwords genéricas.
-    token_counts = Counter(t.lower() for t in re.findall(r"[A-Za-zÀ-ÖØ-öø-ÿ]{4,}", text) if t.lower() not in _STOPWORDS_PT)
+    token_counts = Counter(
+        t.lower()
+        for t in re.findall(r"[A-Za-zÀ-ÖØ-öø-ÿ]{4,}", text)
+        if t.lower() not in _STOPWORDS_PT
+    )
     candidates = {t for t, c in token_counts.items() if c >= 2}
     if len(candidates) < 5:
         # Base insuficiente para avaliar (CV curto ou sem termos repetidos)
         return {"por_experiencia": True, "problema": None}
 
     # Dividir por experiências (presumindo que há seções de experiência)
-    exp_sections = re.split(r'(?i)experiência|experiencia|trabalho|atuação|atuacao', text)
+    exp_sections = re.split(r"(?i)experiência|experiencia|trabalho|atuação|atuacao", text)
 
     issues = []
-    for i, section in enumerate(exp_sections[1:]):  # Pular a primeira parte (antes da primeira experiência)
+    for i, section in enumerate(
+        exp_sections[1:]
+    ):  # Pular a primeira parte (antes da primeira experiência)
         if len(section.strip()) < 50:
             continue
         # Cobre se QUALQUER termo de referência (repetido no CV) aparece na seção
         section_norm = _norm_text(section)
         hits = sum(1 for c in candidates if _norm_text(c) in section_norm)
         if hits == 0:
-            issues.append({
-                "experiencia": i + 1,
-                "problema": "Skill/ferramenta não mencionada na descrição"
-            })
+            issues.append(
+                {"experiencia": i + 1, "problema": "Skill/ferramenta não mencionada na descrição"}
+            )
 
     if issues:
         return {
             "por_experiencia": False,
-            "problema": f"{len(issues)} experiência(s) sem especificar skills/ferramentas"
+            "problema": f"{len(issues)} experiência(s) sem especificar skills/ferramentas",
         }
     return {"por_experiencia": True, "problema": None}
+
 
 def _detect_exit_reason(text: str) -> list[dict]:
     """Detecta menção a motivo de saída do emprego."""
     motivos = [
-        'demissão',
-        'demissao',
-        'dispensa',
-        'justa causa',
-        'justacausa',
-        'pedido de demissão',
-        'pedido de demissa',
-        'rescisão',
-        'rescisao',
-        'saída',
-        'saida',
-        'foi demitido',
-        'fui demitido',
-        'processo seletivo',
-        'vaga aberta',
+        "demissão",
+        "demissao",
+        "dispensa",
+        "justa causa",
+        "justacausa",
+        "pedido de demissão",
+        "pedido de demissa",
+        "rescisão",
+        "rescisao",
+        "saída",
+        "saida",
+        "foi demitido",
+        "fui demitido",
+        "processo seletivo",
+        "vaga aberta",
     ]
 
     encontrados = []
     text_lower = text.lower()
     for motivo in motivos:
         if motivo in text_lower:
-            encontrados.append({
-                "tipo": "motivo_saida",
-                "descricao": f"Motivo de saída mencionado: '{motivo}'",
-                "exemplo": motivo
-            })
+            encontrados.append(
+                {
+                    "tipo": "motivo_saida",
+                    "descricao": f"Motivo de saída mencionado: '{motivo}'",
+                    "exemplo": motivo,
+                }
+            )
 
     return encontrados
+
 
 def _check_project_links(text: str, links_info: list) -> dict:
     """Verifica se projetos têm links."""
     # Palavras-chave que indicam link de projeto/portfólio
-    projeto_keywords = {'github', 'gitlab', 'portfolio', 'codepen', 'behance', 'dribbble', 'linkedin', 'vercel', 'netlify'}
+    projeto_keywords = {
+        "github",
+        "gitlab",
+        "portfolio",
+        "codepen",
+        "behance",
+        "dribbble",
+        "linkedin",
+        "vercel",
+        "netlify",
+    }
 
     # Verificar se há links de projeto nos links extraídos do PDF
     for link in links_info:
-        url = link.get('url', '').lower()
+        url = link.get("url", "").lower()
         if any(kw in url for kw in projeto_keywords):
             return {"com_links": True, "problema": None}
 
     # Procurar por seção de projetos no texto
     proj_patterns = [
-        r'(?i)projetos?[^\n]*(?:\n[^\n]+){0,20}',
+        r"(?i)projetos?[^\n]*(?:\n[^\n]+){0,20}",
     ]
 
     for pattern in proj_patterns:
@@ -391,23 +527,29 @@ def _check_project_links(text: str, links_info: list) -> dict:
         for match in matches:
             proj_section = match.group(0)
             # Verificar se há URLs na seção
-            has_url = bool(re.search(r'https?://|www\.|linkedin\.com|github\.com|portfolio', proj_section, re.IGNORECASE))
+            has_url = bool(
+                re.search(
+                    r"https?://|www\.|linkedin\.com|github\.com|portfolio",
+                    proj_section,
+                    re.IGNORECASE,
+                )
+            )
             if not has_url:
-                return {
-                    "com_links": False,
-                    "problema": "Projeto(s) sem link visível"
-                }
+                return {"com_links": False, "problema": "Projeto(s) sem link visível"}
 
     return {"com_links": True, "problema": None}
+
 
 def _detect_multiple_cvs(text: str) -> dict:
     """Detecta se o documento parece conter múltiplos currículos misturados."""
     # Procurar nomes de pessoas (padrão: 2+ palavras capitalizadas no início)
-    name_pattern = r'\b([A-Z][a-záàâãéêíóôõúçñ]+\s+[A-Z][a-záàâãéêíóôõúçñ]+(?:\s+[A-Z][a-záàâãéêíóôõúçñ]+)?)\b'
+    name_pattern = (
+        r"\b([A-Z][a-záàâãéêíóôõúçñ]+\s+[A-Z][a-záàâãéêíóôõúçñ]+(?:\s+[A-Z][a-záàâãéêíóôõúçñ]+)?)\b"
+    )
     names = re.findall(name_pattern, text)
 
     # Também procurar por padrões de seção de experiência múltipla
-    exp_sections = re.findall(r'(?i)experiência|experiencia|trabalho|atuação|atuacao', text)
+    exp_sections = re.findall(r"(?i)experiência|experiencia|trabalho|atuação|atuacao", text)
 
     # Se encontrou muitos nomes diferentes no documento, pode ser múltiplos CVs
     # Nome no topo + nome em outra seção = possível mistura
@@ -427,31 +569,32 @@ def _detect_multiple_cvs(text: str) -> dict:
     return {
         "multiplos": len(distinct_names) >= 3 and exp_count >= 4,
         "nomes_encontrados": distinct_names[:5],
-        "problema": problema
+        "problema": problema,
     }
+
 
 def _detect_cover_letter(text: str) -> dict:
     """Detecta se o documento é uma cover letter em vez de um currículo."""
     cover_letter_patterns = [
-        r'(?i)prezado\(a\)\s*senhor\(a\)',
-        r'(?i)sra\.?\s+\w+',
-        r'(?i)venho\s+por\s+meio\s+deste',
-        r'(?i)gostaria\s+de\s+me\s+candidatar',
-        r'(?i)vi\s+a\s+vaga',
-        r'(?i)referente\s+a\s+vaga',
-        r'(?i)espero\s+contar\s+com\s+a\s+oportunidade',
-        r'(?i)att\s*\.?\s*\w+',
-        r'(?i)atenciosamente',
-        r'(?i)cordialmente',
-        r'(?i)prezado\s+seletor',
-        r'(?i)respeitavelmente',
+        r"(?i)prezado\(a\)\s*senhor\(a\)",
+        r"(?i)sra\.?\s+\w+",
+        r"(?i)venho\s+por\s+meio\s+deste",
+        r"(?i)gostaria\s+de\s+me\s+candidatar",
+        r"(?i)vi\s+a\s+vaga",
+        r"(?i)referente\s+a\s+vaga",
+        r"(?i)espero\s+contar\s+com\s+a\s+oportunidade",
+        r"(?i)att\s*\.?\s*\w+",
+        r"(?i)atenciosamente",
+        r"(?i)cordialmente",
+        r"(?i)prezado\s+seletor",
+        r"(?i)respeitavelmente",
     ]
 
     cv_section_patterns = [
-        r'(?i)^experiência\s+profissional',
-        r'(?i)^educação\s+acadêmica',
-        r'(?i)^habilidades',
-        r'(?i)^idiomas',
+        r"(?i)^experiência\s+profissional",
+        r"(?i)^educação\s+acadêmica",
+        r"(?i)^habilidades",
+        r"(?i)^idiomas",
     ]
 
     cover_score = 0
@@ -471,8 +614,11 @@ def _detect_cover_letter(text: str) -> dict:
         "is_cover_letter": is_cover_letter,
         "cover_letter_score": cover_score,
         "cv_score": cv_score,
-        "problema": "O documento parece ser uma Cover Letter, não um currículo. Envie o CV principal." if is_cover_letter else None
+        "problema": "O documento parece ser uma Cover Letter, não um currículo. Envie o CV principal."
+        if is_cover_letter
+        else None,
     }
+
 
 def _text_to_markdown(text: str) -> str:
     """Converte texto extraído para markdown estruturado, PRESERVANDO a ordem original.
@@ -482,32 +628,46 @@ def _text_to_markdown(text: str) -> str:
     'Atuação em telemarketing...' sejam tratados como cabeçalho.
     """
     import re
-    lines = text.split('\n')
+
+    lines = text.split("\n")
     result = []
 
     # Nomes de seções conhecidos (com variações possíveis)
     # Todos usam $ no final para exigir match EXATO — evita falsos positivos
     SECTION_PATTERNS = [
-        r'^EXPERIÊNCIA(\s+PROFISSIONAL)?$', r'^EXPERIENCIA(\s+PROFISSIONAL)?$',
-        r'^EDUCAÇÃO(\s+ACADÊMICA)?$', r'^EDUCACAO(\s+ACADEMICA)?$',
-        r'^FORMAÇÃO(\s+ACADÊMICA)?$', r'^FORMACAO(\s+ACADEMICA)?$',
-        r'^HABILIDADES$', r'^SKILLS$',
-        r'^IDIOMAS$',
-        r'^OBJETIVO$',
-        r'^RESUMO(\s+PROFISSIONAL)?$', r'^SOBRE(\s+MIM|\s+EU)?$',
-        r'^CERTIFICAÇÕES(\s+E\s+QUALIFICAÇÕES)?$', r'^CERTIFICACOES(\s+E\s+QUALIFICACOES)?$',
-        r'^PROJETOS$', r'^LINKS$', r'^CONTATO$',
-        r'^INFORMAÇÕES(\s+PESSOAIS)?$', r'^INFORMACOES(\s+PESSOAIS)?$',
-        r'^TRABALHO$', r'^ATUAÇÃO$', r'^ATUACAO$',
-        r'^QUALIFICAÇÕES(\s+E\s+CERTIFICAÇÕES)?$', r'^QUALIFICACOES(\s+E\s+CERTIFICACOES)?$',
-        r'^DADOS\s+PESSOAIS$', r'^DADOSPESSOAIS$',
-        r'^INTERESSES?$',
+        r"^EXPERIÊNCIA(\s+PROFISSIONAL)?$",
+        r"^EXPERIENCIA(\s+PROFISSIONAL)?$",
+        r"^EDUCAÇÃO(\s+ACADÊMICA)?$",
+        r"^EDUCACAO(\s+ACADEMICA)?$",
+        r"^FORMAÇÃO(\s+ACADÊMICA)?$",
+        r"^FORMACAO(\s+ACADEMICA)?$",
+        r"^HABILIDADES$",
+        r"^SKILLS$",
+        r"^IDIOMAS$",
+        r"^OBJETIVO$",
+        r"^RESUMO(\s+PROFISSIONAL)?$",
+        r"^SOBRE(\s+MIM|\s+EU)?$",
+        r"^CERTIFICAÇÕES(\s+E\s+QUALIFICAÇÕES)?$",
+        r"^CERTIFICACOES(\s+E\s+QUALIFICACOES)?$",
+        r"^PROJETOS$",
+        r"^LINKS$",
+        r"^CONTATO$",
+        r"^INFORMAÇÕES(\s+PESSOAIS)?$",
+        r"^INFORMACOES(\s+PESSOAIS)?$",
+        r"^TRABALHO$",
+        r"^ATUAÇÃO$",
+        r"^ATUACAO$",
+        r"^QUALIFICAÇÕES(\s+E\s+CERTIFICAÇÕES)?$",
+        r"^QUALIFICACOES(\s+E\s+CERTIFICACOES)?$",
+        r"^DADOS\s+PESSOAIS$",
+        r"^DADOSPESSOAIS$",
+        r"^INTERESSES?$",
     ]
 
     for line in lines:
         stripped = line.strip()
         if not stripped:
-            result.append('')
+            result.append("")
             continue
 
         # Detectar títulos de seção APENAS se a linha for CURTA E corresponder EXATAMENTE
@@ -522,11 +682,11 @@ def _text_to_markdown(text: str) -> str:
                     break
 
         if is_header:
-            result.append(f'## {stripped}')
-            result.append('')
-        elif re.match(r'^[-•*]\s', stripped):
-            result.append(f'- {stripped[2:]}')
+            result.append(f"## {stripped}")
+            result.append("")
+        elif re.match(r"^[-•*]\s", stripped):
+            result.append(f"- {stripped[2:]}")
         else:
             result.append(stripped)
 
-    return '\n'.join(result)
+    return "\n".join(result)

@@ -15,12 +15,13 @@ _MAX_JOBS_FOR_ANALYSIS = 3000
 
 def sanitize(text: str) -> str:
     """Remove emojis e caracteres surrogates Unicode."""
-    return text.encode('utf-8', 'ignore').decode('utf-8')
+    return text.encode("utf-8", "ignore").decode("utf-8")
+
 
 def normalize_term(term: str) -> str:
     """Normaliza qualquer termo (skill, certificação, idioma, etc) para padronização."""
     t = term.strip()
-    return ' '.join(w.capitalize() for w in t.split())
+    return " ".join(w.capitalize() for w in t.split())
 
 
 # ---------------------------------------------------------------------------
@@ -29,7 +30,8 @@ def normalize_term(term: str) -> str:
 
 _GARBAGE_PATTERNS = [
     # Salários
-    r"r\$\s*\d[\d\s.]*", r"\d{3,}\s*(mil|milhares)",
+    r"r\$\s*\d[\d\s.]*",
+    r"\d{3,}\s*(mil|milhares)",
     # Horários
     r"\d{1,2}\s*h\s*(à|a|até|ate)\s*\d{1,2}\s*h",
     r"\d{1,2}:\d{2}\s*(às?\s*\d{1,2}:\d{2})?",
@@ -45,12 +47,15 @@ _GARBAGE_PATTERNS = [
     r"\b(vale|auxílio|auxilio|benefício|beneficio)\s+(transporte|alimentação|refeição|combustível|saúde|saude|creche|festividade|particpação)",
     r"\b(plano\s+(de|de\s+saúde|de\s+saude)|convênio|convenio)\s+\w+",
     # Formatação e lixo
-    r"^—+$", r"^—\s*$", r"^\s*$",
+    r"^—+$",
+    r"^—\s*$",
+    r"^\s*$",
     r"\b(abrangência|abrangencia|escopo|alcance)\s+.+",
     r"\b(conforme\s+escala|conforme\s+demand|necessidade\s+do\s+cliente)",
     r"\b(horário\s+(combinar|flexível|flexivel|de\s+acordo|indisponível))",
     # Números soltos que não fazem sentido como skill
-    r"^\d{4,}$", r"^\d{2,3}\s*\%?\s*$",
+    r"^\d{4,}$",
+    r"^\d{2,3}\s*\%?\s*$",
 ]
 
 # Mapeamento de normalização de skills para agrupar variações
@@ -83,7 +88,6 @@ _SKILL_NORMALIZATION = {
     r"\bgoogle\s+drive\b": "Google Drive",
     r"\bplanilhas\s+eletrônicas\b": "Planilhas Eletrônicas",
     r"\bplanilha\b": "Planilhas Eletrônicas",
-
     # ═══════════════════════════════════════════════════════════
     # 2. PROGRAMAÇÃO
     # ═══════════════════════════════════════════════════════════
@@ -110,7 +114,6 @@ _SKILL_NORMALIZATION = {
     r"\b\.?net\b": ".NET",
     r"\basp\.?net\b": "ASP.NET",
     r"\bnode\.?js\b": "Node.js",
-
     # ═══════════════════════════════════════════════════════════
     # 3. FRAMEWORKS
     # ═══════════════════════════════════════════════════════════
@@ -135,7 +138,6 @@ _SKILL_NORMALIZATION = {
     r"\bbootstrap\b": "Bootstrap",
     r"\btailwind\b": "Tailwind",
     r"\btailwind\s*css\b": "Tailwind",
-
     # ═══════════════════════════════════════════════════════════
     # 4. BANCOS DE DADOS
     # ═══════════════════════════════════════════════════════════
@@ -151,7 +153,6 @@ _SKILL_NORMALIZATION = {
     r"\bdynamodb\b": "DynamoDB",
     r"\bmariadb\b": "MariaDB",
     r"\btransact\s*sql\b": "T-SQL",
-
     # ═══════════════════════════════════════════════════════════
     # 5. CLOUD & DEVOPS
     # ═══════════════════════════════════════════════════════════
@@ -170,7 +171,6 @@ _SKILL_NORMALIZATION = {
     r"\bazure\s*dev\s*ops\b": "Azure DevOps",
     r"\bgithub\b": "GitHub",
     r"\bgitlab\b": "GitLab",
-
     # ═══════════════════════════════════════════════════════════
     # 6. FERRAMENTAS GERAIS
     # ═══════════════════════════════════════════════════════════
@@ -207,8 +207,9 @@ _SKILL_NORMALIZATION = {
     r"\bshopify\b": "Shopify",
     r"\btotvs\b": "TOTVS",
     r"\bms\s*365\b": "Microsoft 365",
-    r"\b365\b": "Microsoft 365",
-
+    r"\bmicrosoft\s+365\b": "Microsoft 365",
+    # (o antigo "\b365\b" solto ia para cá: "365 usuários" virava "skill"
+    # Microsoft 365 — número fora de contexto de produto não mapeia.)
     # ═══════════════════════════════════════════════════════════
     # 7. IDIOMAS
     # ═══════════════════════════════════════════════════════════
@@ -230,7 +231,6 @@ _SKILL_NORMALIZATION = {
     r"\bchines\b": "Chinês",
     r"\barabe\b": "Árabe",
     r"\bportuguês\s*(brasileiro|br)\b": "Português (BR)",
-
     # ═══════════════════════════════════════════════════════════
     # 8. FORMAÇÃO ACADÊMICA
     # ═══════════════════════════════════════════════════════════
@@ -242,7 +242,6 @@ _SKILL_NORMALIZATION = {
     r"\b(doutorado|ph\.?d)\b": "Doutorado",
     r"\b(técnico|tecnico)\s*(em\s+(informática|computação|administrativo|contábil|enfermagem|mecânica))?\b": "Técnico",
     r"\bcurso\s+técnico\b": "Técnico",
-
     # ═══════════════════════════════════════════════════════════
     # 9. SOFT SKILLS
     # ═══════════════════════════════════════════════════════════
@@ -270,7 +269,6 @@ _SKILL_NORMALIZATION = {
     r"\b(empathy|empatia)\b": "Empatia",
     r"\b(paciência|paciente)\b": "Paciência",
     r"\b(orientação\s+para\s+resultados|orientado\s+a\s+resultados)\b": "Orientação para Resultados",
-
     # ═══════════════════════════════════════════════════════════
     # 10. CERTIFICAÇÕES
     # ═══════════════════════════════════════════════════════════
@@ -283,7 +281,6 @@ _SKILL_NORMALIZATION = {
     r"\b(cism)\b": "CISM",
     r"\b(ceh|ethical\s*hacker)\b": "CEH",
     r"\b(cissp)\b": "CISSP",
-
     # ═══════════════════════════════════════════════════════════
     # 11. OUTROS TERMOS COMUNS
     # ═══════════════════════════════════════════════════════════
@@ -321,7 +318,7 @@ def _is_garbage_requirement(text: str) -> bool:
         if re.search(pattern, t, re.IGNORECASE):
             return True
     # Verifica se é apenas números/pontuação
-    return bool(re.match(r'^[\d\s.,%\-/]+$', t))
+    return bool(re.match(r"^[\d\s.,%\-/]+$", t))
 
 
 def normalize_skill(skill: str) -> str:
@@ -331,16 +328,16 @@ def normalize_skill(skill: str) -> str:
         return ""
     t = skill.strip().lower()
     # Remove parênteses e conteúdo interno
-    t = re.sub(r'\s*\([^)]*\)\s*', ' ', t).strip()
+    t = re.sub(r"\s*\([^)]*\)\s*", " ", t).strip()
     # Remove níveis numéricos (30%, 2 anos, etc.)
-    t = re.sub(r'\b\d{1,3}\s*%?\b', '', t).strip()
-    t = re.sub(r'\b\d+\s*(ano|anos|horas|h)\b', '', t).strip()
+    t = re.sub(r"\b\d{1,3}\s*%?\b", "", t).strip()
+    t = re.sub(r"\b\d+\s*(ano|anos|horas|h)\b", "", t).strip()
     # Aplica mapeamentos
     for pattern, replacement in _SKILL_NORMALIZATION.items():
         if re.search(pattern, t, re.IGNORECASE):
             return replacement.strip()
     # Normalização final: capitalização padrão
-    return ' '.join(w.capitalize() for w in t.split()) if t else ""
+    return " ".join(w.capitalize() for w in t.split()) if t else ""
 
 
 def extract_mentioned_skills(text: str) -> list[str]:
@@ -372,10 +369,10 @@ def _parse_br_number(raw: str) -> float:
     s = raw.strip()
     if not s:
         raise ValueError("número de salário vazio")
-    if ',' in s:
-        return float(s.replace('.', '').replace(',', '.'))
-    if re.fullmatch(r'\d{1,3}(\.\d{3})+', s):
-        return float(s.replace('.', ''))
+    if "," in s:
+        return float(s.replace(".", "").replace(",", "."))
+    if re.fullmatch(r"\d{1,3}(\.\d{3})+", s):
+        return float(s.replace(".", ""))
     return float(s)
 
 
@@ -383,19 +380,29 @@ def _parse_br_number(raw: str) -> float:
 # Detecção: senioridade, janela de datas e nacionalidade da vaga
 # ---------------------------------------------------------------------------
 
+
 def _detect_job_seniority(job_text_lower: str) -> str:
     """Detecta a senioridade da vaga pelo texto. Retorna 'júnior', 'pleno', 'sênior' ou ''."""
     # Check in reverse priority: senior first, then junior
-    for kw in ['sênior', 'senior', 'staff', 'lead', 'principal', 'arquiteto', 'architect', 'especialista']:
+    for kw in [
+        "sênior",
+        "senior",
+        "staff",
+        "lead",
+        "principal",
+        "arquiteto",
+        "architect",
+        "especialista",
+    ]:
         if kw in job_text_lower:
-            return 'sênior'
-    for kw in ['pleno', 'middle']:
+            return "sênior"
+    for kw in ["pleno", "middle"]:
         if kw in job_text_lower:
-            return 'pleno'
-    for kw in ['júnior', 'junior', 'estagiário', 'estagiario', 'intern', 'trainee']:
+            return "pleno"
+    for kw in ["júnior", "junior", "estagiário", "estagiario", "intern", "trainee"]:
         if kw in job_text_lower:
-            return 'júnior'
-    return ''
+            return "júnior"
+    return ""
 
 
 def map_time_window_to_date_posted(time_window: str) -> str:
@@ -406,21 +413,22 @@ def map_time_window_to_date_posted(time_window: str) -> str:
     'month'=30d, 'all'). Janelas acima de 30 dias viram 'all', o que pode
     incluir vagas mais antigas, mas nunca subestima a recência pedida.
     """
-    match = re.search(r'(\d+)\s*dias?', time_window.lower().strip())
+    match = re.search(r"(\d+)\s*dias?", time_window.lower().strip())
     if not match:
-        return 'all'
+        return "all"
     days = int(match.group(1))
     if days <= 3:
-        return '3days'
+        return "3days"
     if days <= 7:
-        return 'week'
+        return "week"
     if days <= 30:
-        return 'month'
-    return 'all'
+        return "month"
+    return "all"
 
 
-def detect_job_nationality(job_text: str, job_country: str = "", salary: str = "",
-                           job_location: str = "") -> str:
+def detect_job_nationality(
+    job_text: str, job_country: str = "", salary: str = "", job_location: str = ""
+) -> str:
     """Detecta se uma vaga é nacional (BR) ou internacional.
     Rigoroso: mesmo com job_country='br', verifica sinais de internacional no texto.
 
@@ -433,9 +441,20 @@ def detect_job_nationality(job_text: str, job_country: str = "", salary: str = "
 
     # Sinais fortes de internacional NO TEXTO → rejeita mesmo com country=br
     # Check each individually
-    for sig in ["usd", "dollar", "us dollar", "remote international",
-                "work remotely abroad", "english required", "bilingual",
-                "native english", "gbp", "€", "euro", "contractor us"]:
+    for sig in [
+        "usd",
+        "dollar",
+        "us dollar",
+        "remote international",
+        "work remotely abroad",
+        "english required",
+        "bilingual",
+        "native english",
+        "gbp",
+        "€",
+        "euro",
+        "contractor us",
+    ]:
         if sig in text_lower:
             return "internacional"
 
@@ -452,11 +471,26 @@ def detect_job_nationality(job_text: str, job_country: str = "", salary: str = "
     # --- Espanhol (verificar PRIMEIRO) ---
     # USAR APENAS palavras exclusivas do espanhol, evitar falsos positivos com português
     spanish_strong = [
-        "español", "espanol", "trabajo", "atención",
-        "representante", "servicio", "ventas", "seguros", "licencia",
-        "otorgada", "llamamos", "sueldo", "contratación",
-        "contratacion", "experiencia", "requerimientos", "responsabilidades",
-        "remoto 100%", "concesiones", "resiliencia",
+        "español",
+        "espanol",
+        "trabajo",
+        "atención",
+        "representante",
+        "servicio",
+        "ventas",
+        "seguros",
+        "licencia",
+        "otorgada",
+        "llamamos",
+        "sueldo",
+        "contratación",
+        "contratacion",
+        "experiencia",
+        "requerimientos",
+        "responsabilidades",
+        "remoto 100%",
+        "concesiones",
+        "resiliencia",
         # "jornada" REMOVIDO — bate com "jornadas" (português comum)
         # "operativa" REMOVIDO — existe em português também
         # "oportunidad" REMOVIDO — bate com "oportunidade" (PT)
@@ -469,8 +503,16 @@ def detect_job_nationality(job_text: str, job_country: str = "", salary: str = "
 
     # --- Holandês / Norueguês ---
     nordic_patterns = [
-        "raadgever", "alreial", "miljø", "natur", "vilt", "kulturskolerådet",
-        "innen", "stilling", "søker", "arbeid",
+        "raadgever",
+        "alreial",
+        "miljø",
+        "natur",
+        "vilt",
+        "kulturskolerådet",
+        "innen",
+        "stilling",
+        "søker",
+        "arbeid",
     ]
     if any(s in text_lower for s in nordic_patterns):
         return "internacional"
@@ -478,17 +520,31 @@ def detect_job_nationality(job_text: str, job_country: str = "", salary: str = "
     # --- Francês ---
     # Usar delimitadores de espaço para evitar falsos positivos por substring
     french_patterns = [
-        " français ", " française ", " francais ", " française ",
-        " franco ", " emploi ", " requis ", " salaire ", " poste ",
-        " experience ", "competitif", "candidate",
+        " français ",
+        " française ",
+        " francais ",
+        " française ",
+        " franco ",
+        " emploi ",
+        " requis ",
+        " salaire ",
+        " poste ",
+        " experience ",
+        "competitif",
+        "candidate",
     ]
     if any(s in text_lower for s in french_patterns):
         return "internacional"
 
     # --- Inglês ---
     english_patterns = [
-        "native english", "english required", "bilingual",
-        "fluency", "required", "fluent", "salary in usd",
+        "native english",
+        "english required",
+        "bilingual",
+        "fluency",
+        "required",
+        "fluent",
+        "salary in usd",
     ]
     if any(s in text_lower for s in english_patterns):
         return "internacional"
@@ -500,27 +556,65 @@ def detect_job_nationality(job_text: str, job_country: str = "", salary: str = "
     if job_location and job_location.strip():
         loc_lower = job_location.lower()
         loc_country_terms = [
-            "puerto rico", "puerto", "pr",
-            "united states", "usa", "us",
-            "united kingdom", "uk", "londres", "inglaterra",
-            "netherlands", "holanda", "mexico", "espanha", "españa",
-            "canadá", "canada", "portugal", "frança", "france",
-            "trøndelag", "snåsa", "san german", "são tomé", "tomé",
+            "puerto rico",
+            "puerto",
+            "pr",
+            "united states",
+            "usa",
+            "us",
+            "united kingdom",
+            "uk",
+            "londres",
+            "inglaterra",
+            "netherlands",
+            "holanda",
+            "mexico",
+            "espanha",
+            "españa",
+            "canadá",
+            "canada",
+            "portugal",
+            "frança",
+            "france",
+            "trøndelag",
+            "snåsa",
+            "san german",
+            "são tomé",
+            "tomé",
         ]
         for term in loc_country_terms:
-            if re.search(r'\b' + re.escape(term) + r'\b', loc_lower):
+            if re.search(r"\b" + re.escape(term) + r"\b", loc_lower):
                 return "internacional"
 
     # --- Português (só agora — depois de descartar espanhol/idiomas estrangeiros e geografia) ---
     # Agora podemos usar "vaga" e "emprego" com segurança porque espanhol e geografia já foram descartados
     pt_brazilian_patterns = [
-        "vaga", "emprego", "home office",
-        "salário", "salario", "brasileiro", "brasileira", "clt", "pj",
-        "híbrido", "hibrido", "remuneracao",
-        "requisitos", "atribuições", "benefícios",
-        "vínculo", "cnpj", "fgts", "13º", "13o",
-        "vt", "vr", "vale transporte", "vale refeição",
-        "carteira assinada", "regime clt",
+        "vaga",
+        "emprego",
+        "home office",
+        "salário",
+        "salario",
+        "brasileiro",
+        "brasileira",
+        "clt",
+        "pj",
+        "híbrido",
+        "hibrido",
+        "remuneracao",
+        "requisitos",
+        "atribuições",
+        "benefícios",
+        "vínculo",
+        "cnpj",
+        "fgts",
+        "13º",
+        "13o",
+        "vt",
+        "vr",
+        "vale transporte",
+        "vale refeição",
+        "carteira assinada",
+        "regime clt",
     ]
     if any(p in text_lower for p in pt_brazilian_patterns):
         return "nacional"
@@ -542,37 +636,57 @@ def detect_job_nationality(job_text: str, job_country: str = "", salary: str = "
 # ---------------------------------------------------------------------------
 
 _LOCATION_MATCHES = {
-    'remoto': ['remoto', 'remote', 'home office', 'trabalho remoto'],
-    'nacional': ['nacional', 'brasil', 'todo o brasil'],
-    'internacional': ['internacional', 'estrangeiro', 'foreign'],
-    'sp': ['são paulo', 'sp', 'sampa'],
-    'rj': ['rio de janeiro', 'rj'],
-    'bh': ['belo horizonte', 'bh'],
-    'curitiba': ['curitiba', 'ctba'],
-    'porto alegre': ['porto alegre', 'poa'],
-    'salvador': ['salvador', 'ba'],
-    'fortaleza': ['fortaleza', 'ce'],
-    'brasilia': ['brasília', 'brasil ia', 'df'],
-    'manaus': ['manaus', 'am'],
-    'recife': ['recife', 'pe'],
-    'belém': ['belém', 'pa'],
+    "remoto": ["remoto", "remote", "home office", "trabalho remoto"],
+    "nacional": ["nacional", "brasil", "todo o brasil"],
+    "internacional": ["internacional", "estrangeiro", "foreign"],
+    "sp": ["são paulo", "sp", "sampa"],
+    "rj": ["rio de janeiro", "rj"],
+    "bh": ["belo horizonte", "bh"],
+    "curitiba": ["curitiba", "ctba"],
+    "porto alegre": ["porto alegre", "poa"],
+    "salvador": ["salvador", "ba"],
+    "fortaleza": ["fortaleza", "ce"],
+    "brasilia": ["brasília", "brasil ia", "df"],
+    "manaus": ["manaus", "am"],
+    "recife": ["recife", "pe"],
+    "belém": ["belém", "pa"],
 }
 
 _SENIORITY_MATCHES = {
-    'júnior': ['júnior', 'junior', 'estagiário', 'estagiario', 'intern', 'trainee'],
-    'pleno': ['pleno', 'middle', 'meio'],
-    'sênior': ['sênior', 'senior', 'staff', 'lead', 'principal', 'arquiteto', 'architect'],
+    "júnior": ["júnior", "junior", "estagiário", "estagiario", "intern", "trainee"],
+    "pleno": ["pleno", "middle", "meio"],
+    "sênior": ["sênior", "senior", "staff", "lead", "principal", "arquiteto", "architect"],
 }
 
 # Senioridades que DEVEM ser REJEITADAS quando o usuário selecionou outro nível
 _SENIORITY_REJECTS = {
-    'júnior': ['sênior', 'senior', 'staff', 'lead', 'principal', 'arquiteto', 'architect', 'especialista'],
-    'pleno': ['sênior', 'senior', 'staff', 'lead', 'principal', 'arquiteto', 'architect', 'especialista'],
-    'sênior': ['júnior', 'junior', 'estagiário', 'estagiario', 'intern', 'trainee'],
+    "júnior": [
+        "sênior",
+        "senior",
+        "staff",
+        "lead",
+        "principal",
+        "arquiteto",
+        "architect",
+        "especialista",
+    ],
+    "pleno": [
+        "sênior",
+        "senior",
+        "staff",
+        "lead",
+        "principal",
+        "arquiteto",
+        "architect",
+        "especialista",
+    ],
+    "sênior": ["júnior", "junior", "estagiário", "estagiario", "intern", "trainee"],
 }
 
 
-def _keyword_score(job_text_lower: str, job_title: str, target_stack: list[str], seniority: str, location: str) -> int:
+def _keyword_score(
+    job_text_lower: str, job_title: str, target_stack: list[str], seniority: str, location: str
+) -> int:
     """Retorna score de relevância permissivo. Nunca zera por falta de palavra exata."""
     if seniority.lower() == "nenhum":
         sen_matches = []
@@ -586,7 +700,7 @@ def _keyword_score(job_text_lower: str, job_title: str, target_stack: list[str],
 
     if target_stack:
         for kw in keywords:
-            if re.search(r'\b' + re.escape(kw.lower()) + r'\b', job_text_lower):
+            if re.search(r"\b" + re.escape(kw.lower()) + r"\b", job_text_lower):
                 score += 3
     else:
         for kw in keywords:
@@ -606,7 +720,7 @@ def _keyword_score(job_text_lower: str, job_title: str, target_stack: list[str],
             if lm in job_text_lower:
                 score += 2
                 break
-    elif 'remoto' in job_text_lower:
+    elif "remoto" in job_text_lower:
         score += 1
 
     return score
@@ -624,29 +738,29 @@ def _pre_filter_jobs(
     filtered = []
 
     selected_loc_lower = location.lower().strip()
-    is_nacional = 'nacional' in selected_loc_lower and 'internacional' not in selected_loc_lower
-    is_internacional = 'internacional' in selected_loc_lower
+    is_nacional = "nacional" in selected_loc_lower and "internacional" not in selected_loc_lower
+    is_internacional = "internacional" in selected_loc_lower
     modality_restriction = None
     if is_nacional or is_internacional:
-        modality_restriction = 'remote'
-    elif 'presencial' in selected_loc_lower:
-        modality_restriction = 'onsite'
-    elif 'híbrido' in selected_loc_lower or 'hibrido' in selected_loc_lower:
-        modality_restriction = 'hybrid'
+        modality_restriction = "remote"
+    elif "presencial" in selected_loc_lower:
+        modality_restriction = "onsite"
+    elif "híbrido" in selected_loc_lower or "hibrido" in selected_loc_lower:
+        modality_restriction = "hybrid"
 
     for j in raw_jobs:
         job_id, title, company, description, loc, mod, source, source_url = j
         job_text_lower = (title + " " + description).lower()
 
         # Extrai job_country do metadado anexado na descrição
-        _country_match = re.search(r'\[PAÍS:\s*(\w+)\]', description)
+        _country_match = re.search(r"\[PAÍS:\s*(\w+)\]", description)
         job_country_val = _country_match.group(1) if _country_match else ""
 
         # Remove negative keywords (word boundary match)
         if neg_list:
             skip = False
             for nk in neg_list:
-                if re.search(r'\b' + re.escape(nk.lower()) + r'\b', job_text_lower):
+                if re.search(r"\b" + re.escape(nk.lower()) + r"\b", job_text_lower):
                     skip = True
                     break
             if skip:
@@ -665,36 +779,59 @@ def _pre_filter_jobs(
         if is_nacional:
             loc_text = (loc + " " + description).lower()
             _NON_BR_LOCATIONS = [
-                "puerto rico", "puerto ", " pr,", " pr ",
-                "united states", "usa,", "usa ",
-                "united kingdom", "uk,", "uk ", "londres", "inglaterra",
-                "netherlands", "holanda", "mexico", "espanha",
-                "canadá", "canada", "portugal", "frança",
-                "trøndelag", "snåsa", "san german",
+                "puerto rico",
+                "puerto ",
+                " pr,",
+                " pr ",
+                "united states",
+                "usa,",
+                "usa ",
+                "united kingdom",
+                "uk,",
+                "uk ",
+                "londres",
+                "inglaterra",
+                "netherlands",
+                "holanda",
+                "mexico",
+                "espanha",
+                "canadá",
+                "canada",
+                "portugal",
+                "frança",
+                "trøndelag",
+                "snåsa",
+                "san german",
             ]
             if any(loc in loc_text for loc in _NON_BR_LOCATIONS):
                 continue
 
         # MODALIDADE — ativada para filtrar vagas irrelevantes
-        if modality_restriction == 'remote':
-            if 'presencial' in job_text_lower or 'no local' in job_text_lower:
+        if modality_restriction == "remote":
+            if "presencial" in job_text_lower or "no local" in job_text_lower:
                 continue
-        elif modality_restriction == 'onsite':
-            if 'remoto' in job_text_lower or 'home office' in job_text_lower:
+        elif modality_restriction == "onsite":
+            if "remoto" in job_text_lower or "home office" in job_text_lower:
                 continue
-        elif modality_restriction == 'hybrid':
-            if ('exclusivamente remoto' in job_text_lower) or ('exclusivamente presencial' in job_text_lower):
+        elif modality_restriction == "hybrid":
+            if ("exclusivamente remoto" in job_text_lower) or (
+                "exclusivamente presencial" in job_text_lower
+            ):
                 continue
 
         score = _keyword_score(job_text_lower, title, target_stack, seniority, location)
         if score > 0:
             job_text = f"Título: {title}\nEmpresa: {company}\nLocalização: {loc}\nModalidade: {mod}\nDescrição:\n{description}"
-            filtered.append((score, job_id, title, company, description, loc, mod, source, source_url, job_text))
+            filtered.append(
+                (score, job_id, title, company, description, loc, mod, source, source_url, job_text)
+            )
 
     # Fallback: Se o pré-filtro descartou tudo (0 vagas) mas existem vagas brutas,
     # aplica fallback COM filtro de localização (não adiciona vagas de países errados)
     if not filtered and raw_jobs:
-        logger.warning(f"[MARKET] Pré-filtro descartou todas as {len(raw_jobs)} vagas — aplicando fallback com filtro de localização")
+        logger.warning(
+            f"[MARKET] Pré-filtro descartou todas as {len(raw_jobs)} vagas — aplicando fallback com filtro de localização"
+        )
         for j in raw_jobs[:max_jobs]:
             job_id, title, company, description, loc, mod, source, source_url = j
             job_text_lower = (title + " " + description).lower()
@@ -707,30 +844,49 @@ def _pre_filter_jobs(
             # ("agendador de viagens"), não é spam espanhol.
             loc_lower = (loc or "").lower()
             _FALLBACK_SKIP_LOC = [
-                "puerto rico", "puerto", "pr",
-                "united states", "usa", "uk", "londres", "inglaterra",
-                "netherlands", "holanda", "mexico", "espanha",
-                "canadá", "canada", "portugal", "frança",
-                "trøndelag", "snåsa", "san german",
+                "puerto rico",
+                "puerto",
+                "pr",
+                "united states",
+                "usa",
+                "uk",
+                "londres",
+                "inglaterra",
+                "netherlands",
+                "holanda",
+                "mexico",
+                "espanha",
+                "canadá",
+                "canada",
+                "portugal",
+                "frança",
+                "trøndelag",
+                "snåsa",
+                "san german",
             ]
             _FALLBACK_SKIP_IDIOMA = [
-                "español", "espanol", "trabajo", "servicio",
+                "español",
+                "espanol",
+                "trabajo",
+                "servicio",
             ]
             skip = False
             if loc_lower:
                 for s in _FALLBACK_SKIP_LOC:
-                    if re.search(r'\b' + re.escape(s) + r'\b', loc_lower):
+                    if re.search(r"\b" + re.escape(s) + r"\b", loc_lower):
                         skip = True
                         break
             if not skip:
                 for s in _FALLBACK_SKIP_IDIOMA:
-                    if re.search(r'\b' + re.escape(s) + r'\b', job_text_lower):
+                    if re.search(r"\b" + re.escape(s) + r"\b", job_text_lower):
                         skip = True
                         break
             if skip:
                 continue
             job_text = f"Título: {title}\nEmpresa: {company}\nLocalização: {loc}\nModalidade: {mod}\nDescrição:\n{description}"
-            filtered.append((1, job_id, title, company, description, loc, mod, source, source_url, job_text))
+            filtered.append(
+                (1, job_id, title, company, description, loc, mod, source, source_url, job_text)
+            )
 
     filtered.sort(key=lambda x: -x[0])
     return [(f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9]) for f in filtered[:max_jobs]]
