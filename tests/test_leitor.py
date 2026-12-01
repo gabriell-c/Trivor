@@ -5,6 +5,7 @@ navegação real entra: o módulo é duck-typed em `crawler.start()/arun()/stop(
 Cobre o caminho ok, os quatro modos de falha e a regra de ouro do fallback:
 toda leitura ruim devolve o texto do pagelens intacto.
 """
+
 import importlib.util
 import sys
 from pathlib import Path
@@ -13,8 +14,8 @@ ROOT = Path(__file__).parent.parent
 
 
 def _carregar_leitor():
-    p = ROOT / 'apply' / 'common' / 'leitor.py'
-    spec = importlib.util.spec_from_file_location('apply_leitor_teste', p)
+    p = ROOT / "apply" / "common" / "leitor.py"
+    spec = importlib.util.spec_from_file_location("apply_leitor_teste", p)
     mod = importlib.util.module_from_spec(spec)
     # dataclasses resolve anotações em sys.modules[nome do módulo];
     # registrar antes do exec evita KeyError->None no _process_class
@@ -46,10 +47,14 @@ class _ResFake:
     def __init__(self, markdown="", links=None, success=True, error=""):
         self.url = "https://site/etapa"
         self.markdown = markdown
-        self.links = links if links is not None else {
-            "internal": [],
-            "external": [{"href": "https://site/x", "text": "X"}],
-        }
+        self.links = (
+            links
+            if links is not None
+            else {
+                "internal": [],
+                "external": [{"href": "https://site/x", "text": "X"}],
+            }
+        )
         self.success = success
         self.error = error
 
@@ -89,8 +94,9 @@ class _CrawlerFake:
 
 def test_leitura_ok_prende_texto_e_links():
     crawler = _CrawlerFake([_ResFake(markdown=_MarkdownFake("conteudo da pagina"))])
-    leitura = leitor.leitura_estruturada("https://site/etapa", "http://127.0.0.1:9333",
-                                         factory=lambda u: crawler)
+    leitura = leitor.leitura_estruturada(
+        "https://site/etapa", "http://127.0.0.1:9333", factory=lambda u: crawler
+    )
     assert leitura.ok is True
     assert leitura.fonte == "c4a"
     assert leitura.texto == "conteudo da pagina"
@@ -155,11 +161,17 @@ def test_crawl4ai_nao_instalado_vira_indisponivel():
 
 
 def test_links_desduplicados_e_com_teto():
-    crawler = _CrawlerFake([_ResFake(
-        markdown=_MarkdownFake("x"),
-        links={"internal": [{"href": "https://site/a"}, {"href": "https://site/a"}],
-               "external": [{"href": f"https://outro/{i}"} for i in range(50)]},
-    )])
+    crawler = _CrawlerFake(
+        [
+            _ResFake(
+                markdown=_MarkdownFake("x"),
+                links={
+                    "internal": [{"href": "https://site/a"}, {"href": "https://site/a"}],
+                    "external": [{"href": f"https://outro/{i}"} for i in range(50)],
+                },
+            )
+        ]
+    )
     leitura = leitor.leitura_estruturada("u", "c", factory=lambda u: crawler)
     assert leitura.links[0] == "https://site/a"
     assert leitura.links.count("https://site/a") == 1
@@ -167,8 +179,9 @@ def test_links_desduplicados_e_com_teto():
 
 
 def test_resumo_uma_leitura_bem_sucedida():
-    leitura = leitor.Leitura(url="u", ok=True, texto="corpo",
-                             referencias="[1] https://x", links=("https://a",))
+    leitura = leitor.Leitura(
+        url="u", ok=True, texto="corpo", referencias="[1] https://x", links=("https://a",)
+    )
     texto = leitor.resumo_para_llm(leitura, fallback="fallback")
     assert texto.startswith("corpo")
     assert "[links]" in texto
@@ -207,12 +220,17 @@ def test_motor_roda_em_thread_separada_do_chamador():
 
 # ── Mapa de seções (inteligência estrutural pro LLM) ─────────────────────────
 
+
 def test_leitura_extrai_mapa_de_secoes():
     md = "# Portal de Candidaturas\n## Etapa 2: Dados pessoais\n### Dados bancários\n## Revisão"
     crawler = _CrawlerFake([_ResFake(markdown=_MarkdownFake(md))])
     leitura = leitor.leitura_estruturada("u", "c", factory=lambda u: crawler)
-    assert leitura.secoes == ("# Portal de Candidaturas", "## Etapa 2: Dados pessoais",
-                               "### Dados bancários", "## Revisão")
+    assert leitura.secoes == (
+        "# Portal de Candidaturas",
+        "## Etapa 2: Dados pessoais",
+        "### Dados bancários",
+        "## Revisão",
+    )
     resumo = leitor.resumo_para_llm(leitura)
     assert "[mapa de seções]" in resumo
     assert "## Etapa 2: Dados pessoais" in resumo
@@ -251,10 +269,14 @@ def test_links_com_items_objeto_nao_dict():
         def __init__(self, href: str):
             self.href = href
 
-    crawler = _CrawlerFake([_ResFake(
-        markdown=_MarkdownFake("x"),
-        links={"internal": [_LinkObj("https://site/interna")], "external": []},
-    )])
+    crawler = _CrawlerFake(
+        [
+            _ResFake(
+                markdown=_MarkdownFake("x"),
+                links={"internal": [_LinkObj("https://site/interna")], "external": []},
+            )
+        ]
+    )
     leitura = leitor.leitura_estruturada("u", "c", factory=lambda u: crawler)
     assert "https://site/interna" in leitura.links
 
@@ -272,4 +294,3 @@ def test_container_sem_atributo_results_vira_falha():
     leitura = leitor.leitura_estruturada("u", "c", factory=lambda u: crawler)
     assert leitura.ok is False
     assert "sem resultado" in leitura.erro
-

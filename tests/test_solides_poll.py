@@ -8,6 +8,7 @@ O módulo é pesado (playwright, groq, config.yaml com path relativo), então
 o fixture faz chdir para apply/ e carrega por spec. O login em si é
 fingado: page fake + sessao_valida patcheada + relógio fake no timeout.
 """
+
 import importlib.util
 import sys
 import time
@@ -23,8 +24,7 @@ def solides_mod(monkeypatch):
     monkeypatch.chdir(APPLY_DIR)
     monkeypatch.syspath_prepend(str(APPLY_DIR))
     sys.modules.pop("solides", None)
-    spec = importlib.util.spec_from_file_location(
-        "trivor_solides_teste", APPLY_DIR / "solides.py")
+    spec = importlib.util.spec_from_file_location("trivor_solides_teste", APPLY_DIR / "solides.py")
     mod = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = mod
     spec.loader.exec_module(mod)
@@ -60,9 +60,7 @@ URL_SIGN_IN = "https://auth.vagas.solides.com.br/sign-in"
 
 
 def test_poll_detecta_o_login_e_encerra(solides_mod, monkeypatch):
-    monkeypatch.setattr(
-        solides_mod, "sessao_valida",
-        lambda p: "sign-in" not in p.url.lower())
+    monkeypatch.setattr(solides_mod, "sessao_valida", lambda p: "sign-in" not in p.url.lower())
     page = PageFalso(URL_SIGN_IN, flip_apos=2)
     assert solides_mod._aguardar_login_manual(page, 50) is True
     assert page.polls >= 2
@@ -86,6 +84,7 @@ class _ObjetoComClose:
 
 class _PlaywrightFake:
     """Context manager que finge sync_playwright() — devolve um p qualquer."""
+
     def __enter__(self):
         return object()
 
@@ -109,8 +108,7 @@ def test_solo_login_nao_pula_por_hora_ou_limite(solides_mod, monkeypatch):
     monkeypatch.setattr(solides_mod, "fazer_login", _fazer_login_falso)
     monkeypatch.setattr(solides_mod, "horario_ok", lambda: False)
     monkeypatch.setattr(solides_mod, "carregar_relatorio", lambda: {"ja_candidatado": []})
-    monkeypatch.setattr(solides_mod, "candidaturas_hoje",
-                        lambda _rel: solides_mod.MAX_POR_DIA)
+    monkeypatch.setattr(solides_mod, "candidaturas_hoje", lambda _rel: solides_mod.MAX_POR_DIA)
 
     solides_mod.main()
     assert chamadas["fazer_login"] == 1

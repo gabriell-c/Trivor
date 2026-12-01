@@ -13,6 +13,7 @@ Uso:
     leitura = leitor.leitura_estruturada(url, cdp_url="http://127.0.0.1:9333")
     texto   = leitor.resumo_para_llm(leitura, fallback=pagelens.resumo_pagina(driver))
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -41,11 +42,11 @@ class Leitura:
 
     url: str
     ok: bool
-    texto: str = ""             # markdown da página (já cortado no limite)
-    referencias: str = ""       # seção de citações/links gerada pelo markdown
-    links: tuple[str, ...] = () # links interno+externo (dedup, com teto)
-    secoes: tuple[str, ...] = () # mapa da página: títulos (#/##/...) na ordem
-    fonte: str = ""             # "c4a" | "falha_c4a" | "indisponivel"
+    texto: str = ""  # markdown da página (já cortado no limite)
+    referencias: str = ""  # seção de citações/links gerada pelo markdown
+    links: tuple[str, ...] = ()  # links interno+externo (dedup, com teto)
+    secoes: tuple[str, ...] = ()  # mapa da página: títulos (#/##/...) na ordem
+    fonte: str = ""  # "c4a" | "falha_c4a" | "indisponivel"
     erro: str = ""
 
 
@@ -146,6 +147,7 @@ def _rodar_async(coro: Any) -> Any:
     do processo, o que evita a traceback de GC de loops fechados no
     Windows e deixa o estado asyncio da thread principal intacto.
     """
+
     def rodar_no_worker() -> Any:
         global _WORKER_LOOP
         if _WORKER_LOOP is None or _WORKER_LOOP.is_closed():
@@ -178,8 +180,7 @@ def _secoes_do_markdown(markdown: str) -> tuple[str, ...]:
     importam pro resgate do passo atual. Só linhas que COMEÇAM com '#'
     (um '#' dentro de frase, tipo "prêmio #2", não conta)."""
     mapa: tuple[str, ...] = tuple(
-        linha.strip() for linha in markdown.splitlines()
-        if linha.lstrip().startswith("#")
+        linha.strip() for linha in markdown.splitlines() if linha.lstrip().startswith("#")
     )
     return mapa[:_LIMITE_SECOES]
 
@@ -216,8 +217,9 @@ def leitura_estruturada(
         return Leitura(url=url, ok=False, fonte="falha_c4a", erro="sem resultado no container")
     res = resultados[0]
     if not bool(getattr(res, "success", False)):
-        return Leitura(url=url, ok=False, fonte="falha_c4a",
-                       erro=str(getattr(res, "error", "falha de crawl")))
+        return Leitura(
+            url=url, ok=False, fonte="falha_c4a", erro=str(getattr(res, "error", "falha de crawl"))
+        )
 
     markdown = getattr(res, "markdown", "") or ""
     texto = str(markdown)[: max(0, limite)]
@@ -225,9 +227,15 @@ def leitura_estruturada(
         return Leitura(url=url, ok=False, fonte="falha_c4a", erro="markdown vazio")
     dump = markdown.model_dump() if callable(getattr(markdown, "model_dump", None)) else {}
     referencias = str(dump.get("references_markdown") or "")[: max(0, limite) // 2]
-    return Leitura(url=url, ok=True, texto=texto, referencias=referencias,
-                   links=_links_do_resultado(res), secoes=_secoes_do_markdown(texto),
-                   fonte="c4a")
+    return Leitura(
+        url=url,
+        ok=True,
+        texto=texto,
+        referencias=referencias,
+        links=_links_do_resultado(res),
+        secoes=_secoes_do_markdown(texto),
+        fonte="c4a",
+    )
 
 
 def resumo_para_llm(leitura: Leitura, fallback: str = "") -> str:

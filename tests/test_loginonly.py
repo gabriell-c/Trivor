@@ -3,6 +3,7 @@ Testes do modo login-só (apply/common/loginonly.py) — a chave do botão
 "Logar" da UI: o runner define TRIVOR_LOGIN_ONLY=1 e os 5 bots cortam o
 fluxo após garantir a sessão.
 """
+
 import importlib.util
 from pathlib import Path
 
@@ -11,7 +12,8 @@ APPLY_DIR = Path(__file__).parent.parent / "apply"
 
 def _carregar():
     spec = importlib.util.spec_from_file_location(
-        "trivor_loginonly_teste", APPLY_DIR / "common" / "loginonly.py")
+        "trivor_loginonly_teste", APPLY_DIR / "common" / "loginonly.py"
+    )
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod

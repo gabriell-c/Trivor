@@ -10,6 +10,7 @@ Módulo autossuficiente: re-lê config.yaml/.env no import (mesmo processo →
 mesmos valores). O bot re-importa tudo via star import — os nomes no escopo
 de solides.py seguem iguais para os call sites.
 """
+
 from __future__ import annotations
 
 import re
@@ -27,27 +28,44 @@ load_dotenv()
 with open("config.yaml", encoding="utf-8") as _f:
     CONFIG: dict = yaml.safe_load(_f)
 
-TZ               = ZoneInfo("America/Sao_Paulo")
-CANDIDATO        = CONFIG["candidato"]
-DIVERSIDADE      = CONFIG.get("diversidade", {})
-LOCALIZACAO      = CONFIG.get("localizacao", {})
+TZ = ZoneInfo("America/Sao_Paulo")
+CANDIDATO = CONFIG["candidato"]
+DIVERSIDADE = CONFIG.get("diversidade", {})
+LOCALIZACAO = CONFIG.get("localizacao", {})
 PALAVRAS_EXCLUIR = [p.lower() for p in CONFIG["busca"].get("palavras_excluir", [])]
 
 # ---------------------------------------------------------------------------
 # Logging (cópias exatas do bot — o bot re-importa via star)
 # ---------------------------------------------------------------------------
 
+
 def _now() -> str:
     return datetime.now(TZ).strftime("%H:%M:%S")
+
 
 def log(msg: str, level: str = "INFO") -> None:
     print(f"[{_now()}] [{level}] {msg}")
 
-def log_ok(msg: str)   -> None: log(msg, "✅")
-def log_err(msg: str)  -> None: log(msg, "❌")
-def log_skip(msg: str) -> None: log(msg, "⏭️ ")
-def log_info(msg: str) -> None: log(msg, "ℹ️ ")
-def log_warn(msg: str) -> None: log(msg, "⚠️ ")
+
+def log_ok(msg: str) -> None:
+    log(msg, "✅")
+
+
+def log_err(msg: str) -> None:
+    log(msg, "❌")
+
+
+def log_skip(msg: str) -> None:
+    log(msg, "⏭️ ")
+
+
+def log_info(msg: str) -> None:
+    log(msg, "ℹ️ ")
+
+
+def log_warn(msg: str) -> None:
+    log(msg, "⚠️ ")
+
 
 __all__ = [
     "NIVEL_HABILIDADE",
@@ -71,13 +89,15 @@ __all__ = [
 #  LLM — somente provedores cadastrados na UI (config.yaml → ia)
 # ═══════════════════════════════════════════════════════════════
 
+
 def chamar_llm(prompt: str, max_tokens: int = 300, temperature: float = 0.1) -> str:
     """LLM do Sólides: somente provedores cadastrados na UI (aba IA do Trivor).
 
     Sem cadastro, ou todos falharem, levanta LLMError — os chamadores
     (nível de habilidade / killer questions) têm fallbacks determinísticos."""
     return _llm_lib.chamar_ia(
-        CONFIG, prompt,
+        CONFIG,
+        prompt,
         temperatura=temperature,
         max_tokens=max_tokens,
         log_info=lambda m: log_warn(m),
@@ -87,6 +107,7 @@ def chamar_llm(prompt: str, max_tokens: int = 300, temperature: float = 0.1) -> 
 # ═══════════════════════════════════════════════════════════════
 #  PERFIL COMPLETO DO CANDIDATO (para o LLM)
 # ═══════════════════════════════════════════════════════════════
+
 
 def _perfil_extras_solides() -> str:
     """O que o contexto comum não cobre: valores dos select do site Sólides.
@@ -105,10 +126,7 @@ def _perfil_extras_solides() -> str:
     )
 
 
-PERFIL_COMPLETO = (
-    perfil.contexto_perfil(CONFIG)
-    + "\n\n" + _perfil_extras_solides()
-)
+PERFIL_COMPLETO = perfil.contexto_perfil(CONFIG) + "\n\n" + _perfil_extras_solides()
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -117,22 +135,58 @@ PERFIL_COMPLETO = (
 
 NIVEL_HABILIDADE: dict[str, int] = {
     # Avançado
-    "python": 3, "php": 3, "javascript": 3, "js": 3, "html": 3, "html5": 3,
-    "css": 3, "css3": 3, "mysql": 3, "bootstrap": 3, "tailwind": 3, "tailwind css": 3,
-    "api rest": 3, "api restful": 3, "rest": 3, "git": 3, "github": 3,
-    "windows": 3, "programação php": 3, "performance de sites": 3,
-    "segurança de sites": 2, "segurança de sites e sistemas": 2,
+    "python": 3,
+    "php": 3,
+    "javascript": 3,
+    "js": 3,
+    "html": 3,
+    "html5": 3,
+    "css": 3,
+    "css3": 3,
+    "mysql": 3,
+    "bootstrap": 3,
+    "tailwind": 3,
+    "tailwind css": 3,
+    "api rest": 3,
+    "api restful": 3,
+    "rest": 3,
+    "git": 3,
+    "github": 3,
+    "windows": 3,
+    "programação php": 3,
+    "performance de sites": 3,
+    "segurança de sites": 2,
+    "segurança de sites e sistemas": 2,
     # Intermediário
-    "react": 2, "postgresql": 2, "django": 2, "django rest": 2, "django rest framework": 2,
-    "drf": 2, "flask": 2, "typescript": 2,
-    "programação de temas wordpress": 2, "programação de plugins wordpress": 2,
+    "react": 2,
+    "postgresql": 2,
+    "django": 2,
+    "django rest": 2,
+    "django rest framework": 2,
+    "drf": 2,
+    "flask": 2,
+    "typescript": 2,
+    "programação de temas wordpress": 2,
+    "programação de plugins wordpress": 2,
     "wordpress": 2,
     # Básico
-    "docker": 1, "numpy": 1, "pandas": 1, "redis": 1,
-    "espanhol": 1, "inglês": 2,
+    "docker": 1,
+    "numpy": 1,
+    "pandas": 1,
+    "redis": 1,
+    "espanhol": 1,
+    "inglês": 2,
     # Nenhum
-    ".net": 0, "c#": 0, "java": 0, "spring": 0, "c++": 0, "kotlin": 0,
-    "swift": 0, "flutter": 0, "angular": 0, "vue": 0,
+    ".net": 0,
+    "c#": 0,
+    "java": 0,
+    "spring": 0,
+    "c++": 0,
+    "kotlin": 0,
+    "swift": 0,
+    "flutter": 0,
+    "angular": 0,
+    "vue": 0,
 }
 
 
@@ -186,10 +240,18 @@ def ia_responder_killer_question_radio(pergunta: str) -> str:
     pergunta_lower = pergunta.lower()
 
     CONFIRMAR_SIM = [
-        "compreende", "está ciente", "está de acordo", "concorda",
-        "aceita", "tem ciência", "você sabe que", "confirma",
-        "tem disponibilidade", "disponibilidade para",
-        "aceita trabalhar", "disposto a",
+        "compreende",
+        "está ciente",
+        "está de acordo",
+        "concorda",
+        "aceita",
+        "tem ciência",
+        "você sabe que",
+        "confirma",
+        "tem disponibilidade",
+        "disponibilidade para",
+        "aceita trabalhar",
+        "disposto a",
     ]
     if any(p in pergunta_lower for p in CONFIRMAR_SIM):
         log_info("    [killer] Pergunta de confirmação → Sim")
@@ -222,7 +284,9 @@ def ia_responder_killer_question_radio(pergunta: str) -> str:
         m = re.match(r"(?i)^\s*(sim|n[ãa]o|no)\b", r)
         if m:
             return "Sim" if m.group(1).lower() == "sim" else "Não"
-        log_warn(f"    [killer] resposta do LLM fora do formato ({r[:40]!r}) — regra de dúvida → Sim")
+        log_warn(
+            f"    [killer] resposta do LLM fora do formato ({r[:40]!r}) — regra de dúvida → Sim"
+        )
         return "Sim"
     except Exception:
         # LLM fora: mesma regra do prompt ("em dúvida → Sim, melhor tentar
@@ -235,7 +299,9 @@ def ia_responder_killer_question_radio(pergunta: str) -> str:
 def ia_responder_killer_question_texto(pergunta: str, contexto_vaga: str = "") -> str:
     pergunta_lower = pergunta.lower()
 
-    if any(p in pergunta_lower for p in ["pretens", "salarial", "remuner", "expectativa", "salário"]):
+    if any(
+        p in pergunta_lower for p in ["pretens", "salarial", "remuner", "expectativa", "salário"]
+    ):
         eh_pj = any(p in pergunta_lower for p in ["pj", "pessoa jurídica", "mei"])
         eh_hora = "hora" in pergunta_lower
         if eh_pj and eh_hora:
@@ -271,4 +337,3 @@ def ia_responder_killer_question_texto(pergunta: str, contexto_vaga: str = "") -
         # afirmava "disponibilidade imediata" do nada).
         log_warn("    [killer] LLM indisponível na pergunta aberta — resposta neutra")
         return "Gostaria de alinhar os detalhes da vaga em entrevista."
-

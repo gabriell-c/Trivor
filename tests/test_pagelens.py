@@ -5,6 +5,7 @@ duck-typed em `driver.find_element(by=..., value=...)` + `execute_script`,
 então o teste simula uma página e confere quando o seletores-conhecidos
 cumprem (sem LLM) e quando o resgate semântico precisa do LLM.
 """
+
 import importlib.util
 import json
 import sys
@@ -15,8 +16,8 @@ ROOT = Path(__file__).parent.parent
 
 
 def _carregar_pagelens():
-    p = ROOT / 'apply' / 'common' / 'pagelens.py'
-    spec = importlib.util.spec_from_file_location('apply_pagelens_teste', p)
+    p = ROOT / "apply" / "common" / "pagelens.py"
+    spec = importlib.util.spec_from_file_location("apply_pagelens_teste", p)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -35,6 +36,7 @@ class _El:
 
 class _Corpo:
     """body fake — grava quantas vezes a tecla ESC foi 'pressionada'."""
+
     def __init__(self):
         self.escapes = 0
 
@@ -44,30 +46,40 @@ class _Corpo:
 
 class _Switch:
     """switch_to fake — grava a trilha de frames e mantém frame_atual no driver."""
+
     def __init__(self, fake: "_DriverFake"):
         self._fake = fake
         self.log: list[str] = []
 
     def frame(self, target) -> None:
-        self.log.append(f'frame:{target}')
+        self.log.append(f"frame:{target}")
         self._fake.frame_atual = target
 
     def default_content(self) -> None:
-        self.log.append('default')
+        self.log.append("default")
         self._fake.frame_atual = None
 
 
 class _DriverFake:
-    def __init__(self, mapa: dict | None = None, digest: dict | None = None,
-                 bloqueio: str | None = None, close_el: object | None = None,
-                 close_por_frame: dict | None = None,
-                 iframes: list | None = None, campos: dict | None = None):
+    def __init__(
+        self,
+        mapa: dict | None = None,
+        digest: dict | None = None,
+        bloqueio: str | None = None,
+        close_el: object | None = None,
+        close_por_frame: dict | None = None,
+        iframes: list | None = None,
+        campos: dict | None = None,
+    ):
         self.mapa = mapa or {}
         self.digest = digest
         self.bloqueio = bloqueio
         # qual botão de fechamento "existe" em cada frame (None = main)
-        self.close_map = close_por_frame if close_por_frame is not None \
+        self.close_map = (
+            close_por_frame
+            if close_por_frame is not None
             else ({None: close_el} if close_el is not None else {})
+        )
         self.frame_atual = None
         self.iframes = iframes or []
         self.campos = campos or {}
@@ -79,7 +91,7 @@ class _DriverFake:
         return self.mapa.get(value)
 
     def find_elements(self, by: str, value: str) -> list:
-        if value == 'iframe':
+        if value == "iframe":
             return self.iframes
         return []
 
@@ -95,22 +107,42 @@ class _DriverFake:
         return self.digest
 
 
-_SNAPSHOT = {"titulo": "Aplicação | Empresa X",
-             "passo": "Etapa 2 de 5: Dados pessoais",
-             "els": [
-                 {"t": "botao", "txt": "Avançar para etapa 3", "id": "next-btn",
-                  "tid": "", "aria": "", "n": "", "ty": "button"},
-                 {"t": "botao", "txt": "Voltar", "id": "back",
-                  "tid": "", "aria": "", "n": "", "ty": "button"},
-             ]}
+_SNAPSHOT = {
+    "titulo": "Aplicação | Empresa X",
+    "passo": "Etapa 2 de 5: Dados pessoais",
+    "els": [
+        {
+            "t": "botao",
+            "txt": "Avançar para etapa 3",
+            "id": "next-btn",
+            "tid": "",
+            "aria": "",
+            "n": "",
+            "ty": "button",
+        },
+        {
+            "t": "botao",
+            "txt": "Voltar",
+            "id": "back",
+            "tid": "",
+            "aria": "",
+            "n": "",
+            "ty": "button",
+        },
+    ],
+}
 
 
 def test_seletor_conhecido_sem_llm():
     el = _El()
     d = _DriverFake(mapa={"[data-testid='next']": el}, digest=_SNAPSHOT)
     chamadas: list[str] = []
-    got = pagelens.achar(d, seletores=["[data-testid='next']"], objetivo="avancar",
-                         chamar=lambda p, m: chamadas.append(p) or "{}")
+    got = pagelens.achar(
+        d,
+        seletores=["[data-testid='next']"],
+        objetivo="avancar",
+        chamar=lambda p, m: chamadas.append(p) or "{}",
+    )
     assert got is el
     assert not chamadas  # happy path nunca chama LLM
 
@@ -126,9 +158,12 @@ def test_resgate_llm_acha_botao_de_pagina_nova():
     el = _El()
     d = _DriverFake(mapa={"#next-btn": el}, digest=_SNAPSHOT)
     resp = json.dumps({"seletores": ["#next-btn"], "motivo": "botão avança a etapa"})
-    got = pagelens.achar(d, seletores=["#inexistente"],
-                         objetivo="Avançar para o próximo passo",
-                         chamar=lambda p, m: resp)
+    got = pagelens.achar(
+        d,
+        seletores=["#inexistente"],
+        objetivo="Avançar para o próximo passo",
+        chamar=lambda p, m: resp,
+    )
     assert got is el
     assert "#inexistente" in d.sel_tentados and "#next-btn" in d.sel_tentados
 
@@ -142,8 +177,7 @@ def test_resgate_erro_anterior_entra_na_2a_rodada():
         return json.dumps({"seletores": ["#certo"], "motivo": "ok"})
 
     d = _DriverFake(mapa={"#certo": el}, digest=_SNAPSHOT)
-    pagelens.achar(d, seletores=[], objetivo="x",
-                   chamar=llm, tentativas_llm=1)
+    pagelens.achar(d, seletores=[], objetivo="x", chamar=llm, tentativas_llm=1)
     assert len(prompts) == 1
 
     # candidato errado → a segunda rodada deve mencionar a falha anterior
@@ -162,16 +196,16 @@ def test_resgate_erro_anterior_entra_na_2a_rodada():
 
 def test_llm_json_invalido_nao_lanca():
     d = _DriverFake(mapa={}, digest=_SNAPSHOT)
-    got = pagelens.achar(d, seletores=[], objetivo="x",
-                         chamar=lambda p, m: "isso não é JSON")
+    got = pagelens.achar(d, seletores=[], objetivo="x", chamar=lambda p, m: "isso não é JSON")
     assert got is None
 
 
 def test_snapshot_vazio_nao_chama_llm():
     d = _DriverFake(mapa={}, digest={"titulo": "", "passo": "", "els": []})
     chamadas: list[str] = []
-    got = pagelens.achar(d, seletores=[], objetivo="x",
-                         chamar=lambda p, m: chamadas.append(p) or "{}")
+    got = pagelens.achar(
+        d, seletores=[], objetivo="x", chamar=lambda p, m: chamadas.append(p) or "{}"
+    )
     assert got is None
     assert not chamadas
 
@@ -185,15 +219,20 @@ def test_sem_chamar_apenas_seletores():
 
 
 def test_prompt_inclui_objetivo_snapshot_e_regras():
-    p = pagelens.montar_prompt("Avançar", json.dumps(_SNAPSHOT),
-                               regras="pretensão 3000", erro_anterior="falhou #antigo")
+    p = pagelens.montar_prompt(
+        "Avançar", json.dumps(_SNAPSHOT), regras="pretensão 3000", erro_anterior="falhou #antigo"
+    )
     assert "Avançar" in p and "next-btn" in p and "pretensão 3000" in p and "#antigo" in p
 
 
 def test_parse_seletores_markdown_e_limite():
     r = '```json\n{"seletores": ["#a", "//b"], "motivo": "ok"}\n```'
     assert pagelens.parse_seletores(r) == ["#a", "//b"]
-    assert pagelens.parse_seletores(json.dumps({"seletores": ["a", "b", "c", "d", "e"]})) == ["a", "b", "c"]
+    assert pagelens.parse_seletores(json.dumps({"seletores": ["a", "b", "c", "d", "e"]})) == [
+        "a",
+        "b",
+        "c",
+    ]
     assert pagelens.parse_seletores("sem json aqui") == []
     assert pagelens.parse_seletores('{"seletores": []}') == []
 
@@ -205,15 +244,29 @@ def test_digest_js_nao_inclui_value_de_input():
 
 
 def test_resumo_corta_para_limite():
-    grande = {"titulo": "t", "passo": "p",
-              "els": [{"t": "botao", "txt": "x" * 40, "id": f"id{i}", "tid": "",
-                       "aria": "", "n": "", "ty": ""} for i in range(40)]}
+    grande = {
+        "titulo": "t",
+        "passo": "p",
+        "els": [
+            {
+                "t": "botao",
+                "txt": "x" * 40,
+                "id": f"id{i}",
+                "tid": "",
+                "aria": "",
+                "n": "",
+                "ty": "",
+            }
+            for i in range(40)
+        ],
+    }
     s = pagelens.resumo_pagina(_DriverFake(mapa={}, digest=grande), limite=500)
     assert len(s) <= 500
     assert '"titulo"' in s  # título/passo sobrevivem ao corte
 
 
 # ── Supervisor de bloqueios (modal/overlay/captcha) ─────────────────────────
+
 
 def test_bloqueio_tela_livre_nao_chama_llm():
     chamadas: list[str] = []
@@ -225,10 +278,18 @@ def test_bloqueio_tela_livre_nao_chama_llm():
 
 def test_bloqueio_llm_fecha_modal():
     el = _El()
-    d = _DriverFake(mapa={"#fechar-modal": el}, digest=_SNAPSHOT,
-                    bloqueio="modal :: Aviso: as candidaturas encerram em breve. [Fechar]")
-    resp = json.dumps({"acao": "clicar", "seletor": "#fechar-modal",
-                       "texto": "modal informativo com botão fechar"})
+    d = _DriverFake(
+        mapa={"#fechar-modal": el},
+        digest=_SNAPSHOT,
+        bloqueio="modal :: Aviso: as candidaturas encerram em breve. [Fechar]",
+    )
+    resp = json.dumps(
+        {
+            "acao": "clicar",
+            "seletor": "#fechar-modal",
+            "texto": "modal informativo com botão fechar",
+        }
+    )
     r = pagelens.tratar_bloqueio(d, chamar=lambda p, m: resp)
     assert r["tipo"] == "fechou"
     assert r["el"] is el
@@ -236,8 +297,9 @@ def test_bloqueio_llm_fecha_modal():
 
 
 def test_bloqueio_llm_captcha_sinaliza_humano():
-    d = _DriverFake(mapa={}, digest=_SNAPSHOT,
-                    bloqueio="overlay :: I am not a robot — Verificação de segurança")
+    d = _DriverFake(
+        mapa={}, digest=_SNAPSHOT, bloqueio="overlay :: I am not a robot — Verificação de segurança"
+    )
     resp = json.dumps({"acao": "humano", "seletor": "", "texto": "reCAPTCHA"})
     r = pagelens.tratar_bloqueio(d, chamar=lambda p, m: resp)
     assert r["tipo"] == "captcha"
@@ -262,9 +324,12 @@ def test_bloqueio_texto_rapido_fecha_sem_llm():
     # Camada 1: overlay com botão "OK" visível → fecha SEM LLM (o caso que
     # travava antes, mesmo com provedor fora do ar)
     el = _El()
-    d = _DriverFake(mapa={}, digest=_SNAPSHOT,
-                    bloqueio="modal :: Aviso: candidaturas encerram em breve",
-                    close_el=el)
+    d = _DriverFake(
+        mapa={},
+        digest=_SNAPSHOT,
+        bloqueio="modal :: Aviso: candidaturas encerram em breve",
+        close_el=el,
+    )
     chamadas: list[str] = []
     r = pagelens.tratar_bloqueio(d, chamar=lambda p, m: chamadas.append(p) or "{}")
     assert r["tipo"] == "fechou"
@@ -274,8 +339,7 @@ def test_bloqueio_texto_rapido_fecha_sem_llm():
 
 def test_bloqueio_captcha_por_keyword_sem_llm():
     # Gate determinístico: palavra-chave já sinaliza humano, sem LLM
-    d = _DriverFake(mapa={}, digest=_SNAPSHOT,
-                    bloqueio="overlay :: Turnstile: I am not a robot")
+    d = _DriverFake(mapa={}, digest=_SNAPSHOT, bloqueio="overlay :: Turnstile: I am not a robot")
     r = pagelens.tratar_bloqueio(d, chamar=None)
     assert r["tipo"] == "captcha"
 
@@ -283,10 +347,10 @@ def test_bloqueio_captcha_por_keyword_sem_llm():
 def test_bloqueio_llm_miltiplos_candidatos_no_erro():
     # Camada 3: 1º seletor falha, 2º acerta — na mesma rodada
     el = _El()
-    d = _DriverFake(mapa={"#certo": el}, digest=_SNAPSHOT,
-                    bloqueio="modal :: aviso de privacidade")
-    resp = json.dumps({"humano": False, "seletores": ["#errado", "#certo"],
-                       "texto": "modal de aviso"})
+    d = _DriverFake(mapa={"#certo": el}, digest=_SNAPSHOT, bloqueio="modal :: aviso de privacidade")
+    resp = json.dumps(
+        {"humano": False, "seletores": ["#errado", "#certo"], "texto": "modal de aviso"}
+    )
     r = pagelens.tratar_bloqueio(d, chamar=lambda p, m: resp)
     assert r["tipo"] == "fechou"
     assert r["el"] is el
@@ -309,8 +373,9 @@ def test_parse_bloqueio_aceita_formatos_antigo_e_novo():
 
 def test_bloqueio_esc_pressionado_quando_nada_fecha():
     corpo = _Corpo()
-    d = _DriverFake(mapa={"body": corpo}, digest=_SNAPSHOT,
-                    bloqueio="modal :: aviso sem botão conhecido")
+    d = _DriverFake(
+        mapa={"body": corpo}, digest=_SNAPSHOT, bloqueio="modal :: aviso sem botão conhecido"
+    )
     r = pagelens.tratar_bloqueio(d, chamar=None)
     assert r["tipo"] == "indeciso"
     assert corpo.escapes == 1  # último recurso determinístico
@@ -320,10 +385,13 @@ def test_bloqueio_iframe_fecha_modal_dentro_de_frame():
     # O botão "OK" existe SÓ dentro do iframe (cookie notice de fornecedor
     # externo) — a camada de texto do frame principal não o vê.
     el = _El()
-    d = _DriverFake(mapa={}, digest=_SNAPSHOT,
-                    bloqueio="modal :: cookie notice",
-                    close_por_frame={"cookie-frame": el},
-                    iframes=["cookie-frame"])
+    d = _DriverFake(
+        mapa={},
+        digest=_SNAPSHOT,
+        bloqueio="modal :: cookie notice",
+        close_por_frame={"cookie-frame": el},
+        iframes=["cookie-frame"],
+    )
     r = pagelens.tratar_bloqueio(d, chamar=None)
     assert r["tipo"] == "fechou"
     assert r["el"] is None  # fechado no próprio frame, nada pra _click fora
@@ -332,10 +400,12 @@ def test_bloqueio_iframe_fecha_modal_dentro_de_frame():
 
 
 def test_bloqueio_llm_julga_inofensivo_retorna_nada():
-    d = _DriverFake(mapa={}, digest=_SNAPSHOT,
-                    bloqueio="overlay :: erro de campo: preencha o email")
-    resp = json.dumps({"humano": False, "seletores": [],
-                       "texto": "só erro de validação, some sozinho"})
+    d = _DriverFake(
+        mapa={}, digest=_SNAPSHOT, bloqueio="overlay :: erro de campo: preencha o email"
+    )
+    resp = json.dumps(
+        {"humano": False, "seletores": [], "texto": "só erro de validação, some sozinho"}
+    )
     r = pagelens.tratar_bloqueio(d, chamar=lambda p, m: resp)
     assert r["tipo"] == "nada"
     assert "erro de validação" in r["detalhe"]
@@ -359,19 +429,26 @@ def test_parse_acao_invalido_vira_nada():
 # ── Agente de passo (todos os campos em 1 chamada de LLM) ──────────────────
 
 _CAMPOS = [
-    {"id": "r_0", "tipo": "radio", "pergunta": "Qual seu nível?",
-     "opcoes": ["Estágio", "Júnior", "Pleno", "Sênior"]},
-    {"id": "t_1", "tipo": "texto", "pergunta": "Quantos anos de experiência?",
-     "opcoes": []},
-    {"id": "cb_2", "tipo": "checkbox", "pergunta": "Quais tecnologias você domina?",
-     "opcoes": ["Python", "Java", "React", "Go"]},
+    {
+        "id": "r_0",
+        "tipo": "radio",
+        "pergunta": "Qual seu nível?",
+        "opcoes": ["Estágio", "Júnior", "Pleno", "Sênior"],
+    },
+    {"id": "t_1", "tipo": "texto", "pergunta": "Quantos anos de experiência?", "opcoes": []},
+    {
+        "id": "cb_2",
+        "tipo": "checkbox",
+        "pergunta": "Quais tecnologias você domina?",
+        "opcoes": ["Python", "Java", "React", "Go"],
+    },
 ]
 
 
 def test_montar_prompt_agente_inclui_todos_campos():
     p = pagelens.montar_prompt_agente(_CAMPOS, "Cargo: Dev Jr | Empresa: X")
     for esperado in ["r_0", "t_1", "cb_2", "1:Júnior", "Dev Jr", "PULAR", '"respostas"']:
-        assert esperado in p, f'falta no prompt: {esperado!r}'
+        assert esperado in p, f"falta no prompt: {esperado!r}"
 
 
 def test_parse_batch_coercao_por_tipo():
@@ -401,28 +478,30 @@ def test_parse_batch_json_invalido_vira_vazio():
 
 def test_agente_campos_faz_uma_sola_chamada():
     chamadas: list[str] = []
+
     def llm(prompt: str, max_tokens: int) -> str:
         chamadas.append(prompt)
         return json.dumps({"respostas": {"r_0": 1, "t_1": "PULAR", "cb_2": [0]}})
-    got = pagelens.agente_campos(_CAMPOS, "cargo x",
-                                 chamar=llm)
+
+    got = pagelens.agente_campos(_CAMPOS, "cargo x", chamar=llm)
     assert len(chamadas) == 1
     assert got == {"r_0": 1, "t_1": "PULAR", "cb_2": [0]}
 
 
 def test_agente_campos_sem_llm_nao_chama():
     assert pagelens.agente_campos(_CAMPOS, "cargo x") == {}
-    assert pagelens.agente_campos([], "cargo x",
-                                   chamar=lambda p, m: "{}") == {}
+    assert pagelens.agente_campos([], "cargo x", chamar=lambda p, m: "{}") == {}
 
 
 def test_agente_campos_llm_falha_retorna_vazio():
     def boom(p, m):
         raise RuntimeError("provedor fora do ar")
+
     assert pagelens.agente_campos(_CAMPOS, "cargo x", chamar=boom) == {}
 
 
 # ── Rótulo de campo (layout mudou → LLM infere a pergunta) ──────────────────
+
 
 def test_rotulo_irresolvido_casos():
     assert pagelens.rotulo_irresolvido("") is True
@@ -437,10 +516,13 @@ def test_rotulo_irresolvido_casos():
 
 
 def test_resumo_campos_json_com_k_e_opcoes():
-    campos = {"passo": "Etapa 2: Dados",
-              "campos": [{"k": "q_1", "t": "text", "ph": "", "opt": []},
-                         {"k": "q_2", "t": "select", "ph": "",
-                          "opt": ["a", "b"]}]}
+    campos = {
+        "passo": "Etapa 2: Dados",
+        "campos": [
+            {"k": "q_1", "t": "text", "ph": "", "opt": []},
+            {"k": "q_2", "t": "select", "ph": "", "opt": ["a", "b"]},
+        ],
+    }
     d = _DriverFake(campos=campos)
     s = pagelens.resumo_campos(d)
     assert '"q_1"' in s and '"q_2"' in s and '"Etapa 2' in s
@@ -451,25 +533,24 @@ def test_resumo_campos_json_com_k_e_opcoes():
 
 
 def test_agente_rotulos_resposta_valida():
-    desc = json.dumps({"passo": "", "campos": [{"k": "q_9", "t": "text",
-                                                  "ph": "", "opt": []}]})
-    got = pagelens.agente_rotulos(desc, "vaga de dev jr",
-                                  chamar=lambda p, m=500: json.dumps(
-                                      {"respostas": {"q_9": "Qual seu CPF?"}}))
+    desc = json.dumps({"passo": "", "campos": [{"k": "q_9", "t": "text", "ph": "", "opt": []}]})
+    got = pagelens.agente_rotulos(
+        desc,
+        "vaga de dev jr",
+        chamar=lambda p, m=500: json.dumps({"respostas": {"q_9": "Qual seu CPF?"}}),
+    )
     assert got == {"q_9": "Qual seu CPF?"}
 
 
 def test_agente_rotulos_garbage_e_sem_llm_vira_vazio():
-    desc = json.dumps({"passo": "", "campos": [{"k": "q_9", "t": "text",
-                                                  "ph": "", "opt": []}]})
-    assert pagelens.agente_rotulos(desc, "v",
-                                   chamar=lambda p, m=500: "não é json") == {}
+    desc = json.dumps({"passo": "", "campos": [{"k": "q_9", "t": "text", "ph": "", "opt": []}]})
+    assert pagelens.agente_rotulos(desc, "v", chamar=lambda p, m=500: "não é json") == {}
     assert pagelens.agente_rotulos(desc, "v") == {}
-    assert pagelens.agente_rotulos("", "v",
-                                   chamar=lambda p, m=500: "{}") == {}
+    assert pagelens.agente_rotulos("", "v", chamar=lambda p, m=500: "{}") == {}
 
 
 # ── Deteção de envio semântica (tela de sucesso nova) ───────────────────────
+
 
 def test_montar_prompt_enviada_avisa_que_revisao_nao_e_envio():
     p = pagelens.montar_prompt_enviada(json.dumps(_SNAPSHOT))
@@ -486,8 +567,10 @@ def test_parse_enviada_varias_respostas():
 
 # ── Supervisor de bloqueio (Playwright) ──────────────────────────────────────
 
+
 class _HandleFake:
     """ElementHandle fake — `click()` do botão de fechamento."""
+
     def __init__(self):
         self.clicou = False
 
@@ -515,6 +598,7 @@ class _LocatorFake:
 
 class _FrameFake:
     """Frame child (cookie notice) — `evaluate` por script."""
+
     def __init__(self, por_script: dict):
         self.por_script = por_script
 
@@ -524,10 +608,17 @@ class _FrameFake:
 
 class _PageFake:
     """Page fake do Playwright: locator/evaluate/keyboard/frames duck-typed."""
-    def __init__(self, mapa: dict | None = None, digest: dict | None = None,
-                 bloqueio: str | None = None, close_el: object | None = None,
-                 campos: dict | None = None, esc_fecha: bool = False,
-                 frames: list | None = None):
+
+    def __init__(
+        self,
+        mapa: dict | None = None,
+        digest: dict | None = None,
+        bloqueio: str | None = None,
+        close_el: object | None = None,
+        campos: dict | None = None,
+        esc_fecha: bool = False,
+        frames: list | None = None,
+    ):
         self.mapa = mapa or {}
         self.digest = digest
         self.bloqueio = bloqueio
@@ -581,8 +672,7 @@ def test_pw_captcha_por_keyword_sem_llm():
 
 def test_pw_texto_rapido_fecha_sem_llm():
     h = _HandleFake()
-    p = _PageFake(bloqueio="modal :: Aviso: candidaturas encerram em breve",
-                   close_el=h)
+    p = _PageFake(bloqueio="modal :: Aviso: candidaturas encerram em breve", close_el=h)
     chamadas: list[str] = []
     r = pagelens.tratar_bloqueio_pw(p, chamar=lambda a, b: chamadas.append(a) or "{}")
     assert r["tipo"] == "fechou"
@@ -592,10 +682,10 @@ def test_pw_texto_rapido_fecha_sem_llm():
 
 def test_pw_llm_multiplos_candidatos():
     h = _HandleFake()
-    p = _PageFake(mapa={"#certo": h}, digest=_SNAPSHOT,
-                   bloqueio="modal :: aviso de privacidade")
-    resp = json.dumps({"humano": False, "seletores": ["#errado", "#certo"],
-                       "texto": "modal de aviso"})
+    p = _PageFake(mapa={"#certo": h}, digest=_SNAPSHOT, bloqueio="modal :: aviso de privacidade")
+    resp = json.dumps(
+        {"humano": False, "seletores": ["#errado", "#certo"], "texto": "modal de aviso"}
+    )
     r = pagelens.tratar_bloqueio_pw(p, chamar=lambda a, b: resp)
     assert r["tipo"] == "fechou"
     assert r["el"] is not None  # locator do '#certo' (o wrapper do fake)
@@ -620,8 +710,9 @@ def test_pw_indeciso_quando_esc_nao_fecha():
 
 def test_pw_iframe_cookie_notice():
     h = _HandleFake()
-    frame = _FrameFake({pagelens.BLOCKER_JS: "cookie :: use e aceite cookies",
-                        pagelens._CLOSE_BTN_JS: h})
+    frame = _FrameFake(
+        {pagelens.BLOCKER_JS: "cookie :: use e aceite cookies", pagelens._CLOSE_BTN_JS: h}
+    )
     p = _PageFake(bloqueio="modal :: cookie notice", frames=[frame])
     r = pagelens.tratar_bloqueio_pw(p, chamar=None)
     assert r["tipo"] == "fechou"
@@ -638,8 +729,7 @@ def test_pw_llm_sem_resposta_nao_ignora_overlay():
 
 
 def test_resumo_campos_pw_via_evaluate():
-    campos = {"passo": "p", "campos": [{"k": "q_1", "t": "text", "ph": "",
-                                          "opt": []}]}
+    campos = {"passo": "p", "campos": [{"k": "q_1", "t": "text", "ph": "", "opt": []}]}
     p = _PageFake(campos=campos)
     s = pagelens.resumo_campos_pw(p)
     assert '"q_1"' in s
@@ -650,6 +740,7 @@ def test_resumo_campos_pw_via_evaluate():
 # O `common.leitor` é fake em sys.modules: nenhum crawl4ai/Chrome entra.
 # A regra testada: com o leitor ligado, a seção estrutural é ANEXADA ao
 # digest clássico; em falha, o digest sai intacto (nunca pior).
+
 
 def _instalar_leitor_fake(resumo_retorno: str):
     fake_leitor = types.ModuleType("common.leitor")
@@ -681,14 +772,16 @@ def test_leitor_desligado_mantem_fluxo_classico():
 
 
 def test_leitor_ligado_anexa_secao_estrutural():
-    estado = _instalar_leitor_fake(resumo_retorno="## seções\n- formulário (12 campos)\n[links]\nhttps://vaga")
+    estado = _instalar_leitor_fake(
+        resumo_retorno="## seções\n- formulário (12 campos)\n[links]\nhttps://vaga"
+    )
     try:
         d = _DriverFake(mapa={}, digest=_SNAPSHOT)
         d.current_url = "https://portal/etapa2"
         s = pagelens.resumo_pagina(d)
-        assert "next-btn" in s             # DOM vivo continua a verdade
+        assert "next-btn" in s  # DOM vivo continua a verdade
         assert "[estrutura da página" in s  # seção do c4a anexada
-        assert "https://vaga" in s         # estrutura (seções + links) presente
+        assert "https://vaga" in s  # estrutura (seções + links) presente
     finally:
         _restaurar_leitor_fake(estado)
 

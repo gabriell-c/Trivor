@@ -65,22 +65,13 @@ from gupy_ia import *  # noqa: F403 — camada de IA (roteador Groq/Gemini/Mistr
 # A sessão vive no perfil persistente (apply/sessions/gupy/<engine>/) —
 # o antigo gupy_session.json (migração de cookies entre browsers) foi
 # descartado junto com ele. As specs de seletores estáveis também ficam lá.
-SPEC_DIR      = SESSIONS_DIR / "gupy" / "specs"
+SPEC_DIR = SESSIONS_DIR / "gupy" / "specs"
 RELATORIO_DIR = "relatorio"
 # Fonte única do histórico — escrita atômica + .bak em common.relatorio.
 RELATORIO_GUPY = Relatorio(arquivo=Path(RELATORIO_DIR) / "candidaturas.json", site="Gupy")
-URL_LOGIN     = "https://login.gupy.io/candidates/signin"
-URL_PORTAL    = "https://portal.gupy.io"
-URL_BUSCA     = "https://portal.gupy.io/job-search/term={termo}"
-
-USER_AGENTS = [
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36",
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:123.0) Gecko/20100101 Firefox/123.0",
-]
-
-
+URL_LOGIN = "https://login.gupy.io/candidates/signin"
+URL_PORTAL = "https://portal.gupy.io"
+URL_BUSCA = "https://portal.gupy.io/job-search/term={termo}"
 
 
 def log(msg: str):
@@ -91,6 +82,7 @@ def log(msg: str):
 # ══════════════════════════════════════════════════════════════════════════════
 #  SEGURANÇA ANTI-BAN
 # ══════════════════════════════════════════════════════════════════════════════
+
 
 def esperar(page: Page, segundos: float, variacao: float = 0.4):
     total = segundos + random.uniform(-variacao * 0.5, variacao)
@@ -118,7 +110,7 @@ def mover_mouse_aleatorio(page: Page):
 
 
 def delay_entre_vagas(config: dict):
-    base  = config["automacao"].get("delay_entre_vagas", 8)
+    base = config["automacao"].get("delay_entre_vagas", 8)
     total = base + random.uniform(2, 7)
     log(f"  ⏳ Aguardando {total:.1f}s antes da próxima vaga...")
     time.sleep(total)
@@ -132,6 +124,7 @@ def horario_ok() -> bool:
 # ══════════════════════════════════════════════════════════════════════════════
 #  SESSÃO
 # ══════════════════════════════════════════════════════════════════════════════
+
 
 def fazer_login_manual(page, config: dict) -> None:
     """Login manual no browser persistente da layer nova (camoufox/patchright).
@@ -159,7 +152,9 @@ def fazer_login_manual(page, config: dict) -> None:
             page.locator("#button-signin").click()
             log("  ✓ Credenciais enviadas. Se aparecer desafio, complete manualmente no browser.")
         except Exception as e:
-            log(f"  ⚠️  Não deu pra pré-preencher ({type(e).__name__}): digite as credenciais no browser.")
+            log(
+                f"  ⚠️  Não deu pra pré-preencher ({type(e).__name__}): digite as credenciais no browser."
+            )
     else:
         log("  👆 Digite as credenciais manualmente no browser.")
 
@@ -189,6 +184,7 @@ def verificar_sessao_valida(page: Page) -> bool:
 #  BUSCA DE VAGAS
 # ══════════════════════════════════════════════════════════════════════════════
 
+
 def filtrar_vaga(titulo: str, config: dict) -> bool:
     negativas = config["busca"].get("palavras_excluir", [])
     # fronteira de palavra: "java" não cai em "Javascript"
@@ -196,9 +192,9 @@ def filtrar_vaga(titulo: str, config: dict) -> bool:
 
 
 def buscar_vagas_gupy(page: Page, config: dict) -> tuple[list, Page]:
-    vagas        = []
+    vagas = []
     links_vistos = set()
-    termos       = config["busca"]["palavras_chave"]
+    termos = config["busca"]["palavras_chave"]
 
     # Em dry-run dá pra testar o fluxo num único termo (busca completa dura
     # ~40min): TRIVOR_DRY_RUN_TERMO="analista de sistemas". Só em dry-run,
@@ -222,8 +218,8 @@ def buscar_vagas_gupy(page: Page, config: dict) -> tuple[list, Page]:
             esperar(page, 3)
             scroll_humano(page)
 
-            pagina    = 1
-            max_pags  = 5
+            pagina = 1
+            max_pags = 5
 
             while pagina <= max_pags:
                 if aba_morta(page):
@@ -238,7 +234,9 @@ def buscar_vagas_gupy(page: Page, config: dict) -> tuple[list, Page]:
                 if not cards:
                     # Portal renomeou a classe → relocaliza o 1º card pelo
                     # seletor adaptativo (css → xpath estável salvo → texto)
-                    first = find_adaptive(page, 'a[href*="gupy.io/job/"]', None, SPEC_DIR / "cards.json")
+                    first = find_adaptive(
+                        page, 'a[href*="gupy.io/job/"]', None, SPEC_DIR / "cards.json"
+                    )
                     cards = [first] if first else []
                 log(f"  📄 Página {pagina}: {len(cards)} vagas encontradas")
 
@@ -248,31 +246,39 @@ def buscar_vagas_gupy(page: Page, config: dict) -> tuple[list, Page]:
                         if not href or href in links_vistos:
                             continue
 
-                        h3     = card.query_selector("h3")
-                        titulo = h3.inner_text().strip() if h3 else (card.get_attribute("aria-label") or "")
+                        h3 = card.query_selector("h3")
+                        titulo = (
+                            h3.inner_text().strip()
+                            if h3
+                            else (card.get_attribute("aria-label") or "")
+                        )
 
                         if not titulo or not filtrar_vaga(titulo, config):
                             continue
 
                         local_el = card.query_selector("[data-testid='job-location']")
-                        local    = local_el.inner_text().strip() if local_el else "Não informado"
+                        local = local_el.inner_text().strip() if local_el else "Não informado"
 
-                        data_el  = card.query_selector("[data-testid='listing-card-footer'] p")
+                        data_el = card.query_selector("[data-testid='listing-card-footer'] p")
                         data_pub = data_el.inner_text().strip() if data_el else ""
 
                         links_vistos.add(href)
-                        vagas.append({
-                            "titulo":          titulo,
-                            "link":            href,
-                            "local":           local,
-                            "data_publicacao": data_pub,
-                            "termo_busca":     termo,
-                        })
+                        vagas.append(
+                            {
+                                "titulo": titulo,
+                                "link": href,
+                                "local": local,
+                                "data_publicacao": data_pub,
+                                "termo_busca": termo,
+                            }
+                        )
 
                     except Exception as e:
                         log(f"  ⚠️  Erro ao ler card: {e}")
 
-                btn_prox = page.query_selector("button[aria-label='Próxima página']:not([disabled])")
+                btn_prox = page.query_selector(
+                    "button[aria-label='Próxima página']:not([disabled])"
+                )
                 if not btn_prox:
                     break
 
@@ -293,6 +299,7 @@ def buscar_vagas_gupy(page: Page, config: dict) -> tuple[list, Page]:
 #  ETAPAS DE CANDIDATURA
 # ══════════════════════════════════════════════════════════════════════════════
 
+
 def clicar_botao(page: Page, seletores: list, timeout: float = 5) -> bool:
     for seletor in seletores:
         try:
@@ -308,17 +315,22 @@ def clicar_botao(page: Page, seletores: list, timeout: float = 5) -> bool:
 
 
 def etapa_continuar(page: Page) -> bool:
-    return clicar_botao(page, [
-        "button:has-text('Continuar')",
-        "button[aria-label='Continuar']",
-    ])
+    return clicar_botao(
+        page,
+        [
+            "button:has-text('Continuar')",
+            "button[aria-label='Continuar']",
+        ],
+    )
 
 
 def etapa_dados_adicionais(page: Page) -> bool:
     try:
         radio_ind = page.query_selector("input[name='radioGroupIsIndicatedNo']")
         if radio_ind:
-            label = page.query_selector("label[arialabel='no'][data-testid='radioGroupIsIndicatedNo']")
+            label = page.query_selector(
+                "label[aria-label='no'][data-testid='radioGroupIsIndicatedNo']"
+            )
             if label:
                 label.click()
             else:
@@ -327,31 +339,40 @@ def etapa_dados_adicionais(page: Page) -> bool:
 
         radio_func = page.query_selector("input[name='radioGroupIsCompanyEmployeeNo']")
         if radio_func:
-            label = page.query_selector("label[arialabel='no']:not([data-testid='radioGroupIsIndicatedNo'])")
+            label = page.query_selector(
+                "label[aria-label='no']:not([data-testid='radioGroupIsIndicatedNo'])"
+            )
             if label:
                 label.click()
             else:
                 radio_func.click(force=True)
             esperar(page, 0.4)
 
-        return clicar_botao(page, [
-            "button[name='saveAndContinueButton']",
-            "button:has-text('Salvar e continuar')",
-        ])
+        return clicar_botao(
+            page,
+            [
+                "button[name='saveAndContinueButton']",
+                "button:has-text('Salvar e continuar')",
+            ],
+        )
     except Exception as e:
         log(f"  ⚠️  Erro nos dados adicionais: {e}")
         return False
 
 
 def etapa_aviso_perguntas(page: Page) -> bool:
-    return clicar_botao(page, [
-        "button[aria-label='Responder agora']",
-        "button:has-text('Responder agora')",
-    ])
+    return clicar_botao(
+        page,
+        [
+            "button[aria-label='Responder agora']",
+            "button:has-text('Responder agora')",
+        ],
+    )
 
 
-def etapa_perguntas_empresa(page: Page, titulo: str, descricao: str,
-                             respostas_salvas: dict) -> bool:
+def etapa_perguntas_empresa(
+    page: Page, titulo: str, descricao: str, respostas_salvas: dict
+) -> bool:
     """
     Responde perguntas da empresa e registra em respostas_salvas.
     Suporta: radio buttons, inputs de texto, textareas.
@@ -369,18 +390,18 @@ def etapa_perguntas_empresa(page: Page, titulo: str, descricao: str,
                 log(f"    ❓ Radio: {pergunta[:70]}")
 
                 opcoes_labels = fs.query_selector_all("label.radio-button")
-                opcoes_texto  = []
+                opcoes_texto = []
                 for lbl in opcoes_labels:
                     inp_el = lbl.query_selector("input[type='radio']")
-                    spans  = lbl.query_selector_all("span")
-                    texto  = spans[-1].inner_text().strip() if spans else ""
+                    spans = lbl.query_selector_all("span")
+                    texto = spans[-1].inner_text().strip() if spans else ""
                     if inp_el:
                         opcoes_texto.append((inp_el, texto))
 
                 if not opcoes_texto:
                     continue
 
-                escolhida       = None
+                escolhida = None
                 texto_escolhido = ""
 
                 def _nao(ops):
@@ -394,23 +415,63 @@ def etapa_perguntas_empresa(page: Page, titulo: str, descricao: str,
                     return ops[0]  # fallback: primeira opção
 
                 # ── Sempre "Não" — vínculo com empresa ───────────────────────
-                if any(p in pergunta_lower for p in [
-                    "já trabalhou", "trabalhou no", "trabalhou na", "ex-colaborador",
-                    "vínculo", "vinculo", "faz parte do grupo", "grupo positivo",
-                    "grupo empresarial", "pertence ao grupo",
-                ]) or any(p in pergunta_lower for p in [
-                    "prestou serviço", "presta serviço", "prestou serviços",
-                    "forma direta ou indireta", "terceirizado",
-                ]) or any(p in pergunta_lower for p in [
-                    "cargo público", "função pública", "emprego público",
-                    "administração pública", "servidor público", "poder executivo",
-                    "poder legislativo", "poder judiciário", "mandato",
-                    "órgão público", "ente público",
-                ]) or any(p in pergunta_lower for p in [
-                    "parente", "familiar", "cônjuge", "companheiro",
-                    "relação de amizade", "amigo", "relacionamento",
-                    "pessoa politicamente exposta",
-                ]) or any(p in pergunta_lower for p in ["indicad", "recomendad", "referência"]):
+                if (
+                    any(
+                        p in pergunta_lower
+                        for p in [
+                            "já trabalhou",
+                            "trabalhou no",
+                            "trabalhou na",
+                            "ex-colaborador",
+                            "vínculo",
+                            "vinculo",
+                            "faz parte do grupo",
+                            "grupo positivo",
+                            "grupo empresarial",
+                            "pertence ao grupo",
+                        ]
+                    )
+                    or any(
+                        p in pergunta_lower
+                        for p in [
+                            "prestou serviço",
+                            "presta serviço",
+                            "prestou serviços",
+                            "forma direta ou indireta",
+                            "terceirizado",
+                        ]
+                    )
+                    or any(
+                        p in pergunta_lower
+                        for p in [
+                            "cargo público",
+                            "função pública",
+                            "emprego público",
+                            "administração pública",
+                            "servidor público",
+                            "poder executivo",
+                            "poder legislativo",
+                            "poder judiciário",
+                            "mandato",
+                            "órgão público",
+                            "ente público",
+                        ]
+                    )
+                    or any(
+                        p in pergunta_lower
+                        for p in [
+                            "parente",
+                            "familiar",
+                            "cônjuge",
+                            "companheiro",
+                            "relação de amizade",
+                            "amigo",
+                            "relacionamento",
+                            "pessoa politicamente exposta",
+                        ]
+                    )
+                    or any(p in pergunta_lower for p in ["indicad", "recomendad", "referência"])
+                ):
                     escolhida, texto_escolhido = _nao(opcoes_texto)
 
                 # ── PCD — lê do config ────────────────────────────────────────
@@ -450,7 +511,11 @@ def etapa_perguntas_empresa(page: Page, titulo: str, descricao: str,
 
                 # ── Orientação sexual ─────────────────────────────────────────
                 elif any(p in pergunta_lower for p in ["orientação sexual", "orientacao"]):
-                    orient = config.get("diversidade", {}).get("orientacao_sexual", "Heterossexual").lower()
+                    orient = (
+                        config.get("diversidade", {})
+                        .get("orientacao_sexual", "Heterossexual")
+                        .lower()
+                    )
                     for op, t in opcoes_texto:
                         if orient[:5] in t.lower():
                             escolhida, texto_escolhido = op, t
@@ -459,19 +524,34 @@ def etapa_perguntas_empresa(page: Page, titulo: str, descricao: str,
                         escolhida, texto_escolhido = opcoes_texto[0]
 
                 # ── Colaborador / funcionário — ANTES de disponibilidade ─────
-                elif any(p in pergunta_lower for p in [
-                    "você é colaborador", "é colaborador", "colaborador do sistema",
-                    "colaborador da empresa", "empregado da empresa",
-                    "funcionário da empresa", "faz parte do quadro",
-                    "trabalha na empresa", "trabalha no sistema",
-                ]):
+                elif any(
+                    p in pergunta_lower
+                    for p in [
+                        "você é colaborador",
+                        "é colaborador",
+                        "colaborador do sistema",
+                        "colaborador da empresa",
+                        "empregado da empresa",
+                        "funcionário da empresa",
+                        "faz parte do quadro",
+                        "trabalha na empresa",
+                        "trabalha no sistema",
+                    ]
+                ):
                     escolhida, texto_escolhido = _nao(opcoes_texto)
 
                 # ── Disponibilidade / aceite de condições ─────────────────────
-                elif any(p in pergunta_lower for p in [
-                    "disponibilidade", "disponível", "aceita", "concorda",
-                    "ciente", "declara",
-                ]):
+                elif any(
+                    p in pergunta_lower
+                    for p in [
+                        "disponibilidade",
+                        "disponível",
+                        "aceita",
+                        "concorda",
+                        "ciente",
+                        "declara",
+                    ]
+                ):
                     for op, t in opcoes_texto:
                         if "sim" in t.lower():
                             escolhida, texto_escolhido = op, t
@@ -481,10 +561,17 @@ def etapa_perguntas_empresa(page: Page, titulo: str, descricao: str,
 
                 # ── Cidade: tenta casar com Ribeirão Preto, senão escolhe a que ──
                 # ── tiver "outra" / "sim" (disponibilidade de residência)  ────────
-                elif any(p in pergunta_lower for p in [
-                    "cidade", "município", "municipio", "reside", "mora",
-                    "qual cidade",
-                ]):
+                elif any(
+                    p in pergunta_lower
+                    for p in [
+                        "cidade",
+                        "município",
+                        "municipio",
+                        "reside",
+                        "mora",
+                        "qual cidade",
+                    ]
+                ):
                     cidade_candidato = DADOS_PESSOAIS.get("cidade", "ribeirão preto").lower()
                     # Tenta casar com a cidade do candidato
                     for op, t in opcoes_texto:
@@ -502,15 +589,31 @@ def etapa_perguntas_empresa(page: Page, titulo: str, descricao: str,
                         escolhida, texto_escolhido = opcoes_texto[0]
 
                 # ── Turno: prefere integral/indiferente, senão manhã ──────────────
-                elif any(p in pergunta_lower for p in [
-                    "turno", "horário", "horario", "período", "periodo",
-                    "carga horária", "carga horaria",
-                ]):
+                elif any(
+                    p in pergunta_lower
+                    for p in [
+                        "turno",
+                        "horário",
+                        "horario",
+                        "período",
+                        "periodo",
+                        "carga horária",
+                        "carga horaria",
+                    ]
+                ):
                     for op, t in opcoes_texto:
-                        if any(x in t.lower() for x in [
-                            "integral", "indiferente", "flexível", "flexivel",
-                            "qualquer", "ambos", "todos",
-                        ]):
+                        if any(
+                            x in t.lower()
+                            for x in [
+                                "integral",
+                                "indiferente",
+                                "flexível",
+                                "flexivel",
+                                "qualquer",
+                                "ambos",
+                                "todos",
+                            ]
+                        ):
                             escolhida, texto_escolhido = op, t
                             break
                     if not escolhida:
@@ -521,17 +624,36 @@ def etapa_perguntas_empresa(page: Page, titulo: str, descricao: str,
                     if not escolhida:
                         escolhida, texto_escolhido = opcoes_texto[0]
 
-                # ── Faixa salarial: escolhe a mais próxima de R$3.000 ─────────────
-                elif any(p in pergunta_lower for p in [
-                    "expectativa salarial", "faixa salarial", "pretensão salarial",
-                    "remuneração", "salário esperado",
-                ]):
-                    import re as _re
-                    alvo = 3000
+                # ── Faixa salarial: escolhe a mais próxima da pretensão CLT ─────
+                elif any(
+                    p in pergunta_lower
+                    for p in [
+                        "expectativa salarial",
+                        "faixa salarial",
+                        "pretensão salarial",
+                        "remuneração",
+                        "salário esperado",
+                    ]
+                ):
+                    # Meta vem do config (candidato.pretensao_clt); sem valor
+                    # válido, mantém o padrão original de R$ 3.000 (comportamento
+                    # de antes).
+                    try:
+                        # "3000", "3.500" ou "3500,00" → int; inválido → padrão 3000
+                        alvo = int(
+                            str(config["candidato"].get("pretensao_clt", "3000"))
+                            .replace(".", "")
+                            .replace(",", "")
+                        )
+                    except (ValueError, TypeError, KeyError):
+                        alvo = 3000
                     melhor_op, melhor_texto, menor_diff = None, "", float("inf")
                     for op, t in opcoes_texto:
                         # Extrai todos os números do texto da opção
-                        nums = [int(n.replace(".", "")) for n in _re.findall(r"[0-9.]+", t.replace(",", "."))]
+                        nums = [
+                            int(n.replace(".", ""))
+                            for n in re.findall(r"[0-9.]+", t.replace(",", "."))
+                        ]
                         if nums:
                             # Usa o número mais próximo de 3000
                             diff = min(abs(n - alvo) for n in nums)
@@ -544,11 +666,18 @@ def etapa_perguntas_empresa(page: Page, titulo: str, descricao: str,
                         escolhida, texto_escolhido = opcoes_texto[0]
 
                 # ── Modelo de trabalho: prefere remoto/híbrido ────────────────────
-                elif any(p in pergunta_lower for p in [
-                    "modelo de trabalho", "modalidade", "formato de trabalho",
-                    "trabalho remoto", "home office", "presencial ou remoto",
-                    "como você prefere trabalhar",
-                ]):
+                elif any(
+                    p in pergunta_lower
+                    for p in [
+                        "modelo de trabalho",
+                        "modalidade",
+                        "formato de trabalho",
+                        "trabalho remoto",
+                        "home office",
+                        "presencial ou remoto",
+                        "como você prefere trabalhar",
+                    ]
+                ):
                     # Prefere remoto/híbrido — nunca seleciona opção que menciona
                     # uma cidade específica diferente de Ribeirão Preto
                     cidade_cand = DADOS_PESSOAIS.get("cidade", "ribeirão preto").lower()
@@ -586,9 +715,13 @@ Se for pergunta sobre trabalho anterior na empresa, responda com a opção de "N
 Se for sobre disponibilidade presencial, prefira "Sim".
 
 Opção escolhida:"""
-                    resp_llm = _chamar_llm(prompt_radio, config_llm,
-                                           contexto="radio_default", temperatura=0.0,
-                                           max_tokens=50)
+                    resp_llm = _chamar_llm(
+                        prompt_radio,
+                        config_llm,
+                        contexto="radio_default",
+                        temperatura=0.0,
+                        max_tokens=50,
+                    )
                     if resp_llm:
                         resp_limpo = resp_llm.strip().lower()
                         for op, t in opcoes_texto:
@@ -613,7 +746,7 @@ Opção escolhida:"""
                 if inp.get_attribute("type") == "radio":
                     continue
 
-                inp_id   = inp.get_attribute("id") or ""
+                inp_id = inp.get_attribute("id") or ""
                 label_el = page.query_selector(f"label[for='{inp_id}']")
                 pergunta = label_el.inner_text().strip() if label_el else ""
                 pergunta_lower = pergunta.lower()
@@ -621,17 +754,24 @@ Opção escolhida:"""
                 # ── Dados pessoais sensíveis — sempre do .env ─────────────
                 if any(p in pergunta_lower for p in ["cpf", "cadastro de pessoa física"]):
                     resposta = DADOS_PESSOAIS["cpf"]
-                elif any(p in pergunta_lower for p in ["\brg\b", "registro geral",
-                                                        "carteira de identidade"]):
+                elif any(
+                    p in pergunta_lower
+                    for p in ["\brg\b", "registro geral", "carteira de identidade"]
+                ):
                     resposta = DADOS_PESSOAIS["rg"]
-                elif any(p in pergunta_lower for p in ["nome do pai", "nome pai",
-                                                        "filiação paterna"]):
+                elif any(
+                    p in pergunta_lower for p in ["nome do pai", "nome pai", "filiação paterna"]
+                ):
                     resposta = DADOS_PESSOAIS["nome_pai"]
-                elif any(p in pergunta_lower for p in ["nome da mãe", "nome mae",
-                                                        "nome da mae", "filiação materna"]):
+                elif any(
+                    p in pergunta_lower
+                    for p in ["nome da mãe", "nome mae", "nome da mae", "filiação materna"]
+                ):
                     resposta = DADOS_PESSOAIS["nome_mae"]
-                elif any(p in pergunta_lower for p in ["logradouro", "endereço", "rua",
-                                                        "avenida", "alameda"]):
+                elif any(
+                    p in pergunta_lower
+                    for p in ["logradouro", "endereço", "rua", "avenida", "alameda"]
+                ):
                     resposta = DADOS_PESSOAIS["logradouro"]
                 elif any(p in pergunta_lower for p in ["número", "numero", "nº"]):
                     resposta = DADOS_PESSOAIS["numero"]
@@ -649,34 +789,61 @@ Opção escolhida:"""
                 # ── Perguntas condicionais ("se sim, qual?") ─────────────────
                 # Se a pergunta é um desdobramento de algo que respondemos "Não",
                 # deixa em branco ou responde "Não se aplica"
-                elif any(p in pergunta_lower for p in [
-                    "se sim, qual", "se sim qual", "se houver", "qual empresa",
-                    "qual cargo público", "qual função", "qual órgão",
-                    "nome do parente", "grau de parentesco",
-                ]):
+                elif any(
+                    p in pergunta_lower
+                    for p in [
+                        "se sim, qual",
+                        "se sim qual",
+                        "se houver",
+                        "qual empresa",
+                        "qual cargo público",
+                        "qual função",
+                        "qual órgão",
+                        "nome do parente",
+                        "grau de parentesco",
+                    ]
+                ):
                     resposta = ""  # Campo em branco — não se aplica
 
                 # ── Sempre "Não" em formato texto ────────────────────────────
-                elif any(p in pergunta_lower for p in [
-                    "vínculo", "vinculo", "cargo público", "função pública",
-                    "prestou serviço", "presta serviço",
-                    "indicad", "matrícula", "colaborador", "funcionário",
-                ]):
+                elif any(
+                    p in pergunta_lower
+                    for p in [
+                        "vínculo",
+                        "vinculo",
+                        "cargo público",
+                        "função pública",
+                        "prestou serviço",
+                        "presta serviço",
+                        "indicad",
+                        "matrícula",
+                        "colaborador",
+                        "funcionário",
+                    ]
+                ):
                     resposta = "Não"
 
                 # ── Dados de diversidade ──────────────────────────────────────
                 elif any(p in pergunta_lower for p in ["deficiência", "deficiente", "pcd"]):
-                    resposta = "Não possuo deficiência" if not config.get("diversidade", {}).get("pcd") else "Sim"
+                    resposta = (
+                        "Não possuo deficiência"
+                        if not config.get("diversidade", {}).get("pcd")
+                        else "Sim"
+                    )
                 elif any(p in pergunta_lower for p in ["raça", "cor", "étnico", "etnia"]):
                     resposta = config.get("diversidade", {}).get("raca_cor", "Pardo")
                 elif any(p in pergunta_lower for p in ["gênero", "genero"]):
                     resposta = config.get("diversidade", {}).get("genero", "Homem cisgênero")
                 elif any(p in pergunta_lower for p in ["orientação sexual", "orientacao sexual"]):
-                    resposta = config.get("diversidade", {}).get("orientacao_sexual", "Heterossexual")
+                    resposta = config.get("diversidade", {}).get(
+                        "orientacao_sexual", "Heterossexual"
+                    )
 
                 # ── Pretensão salarial ────────────────────────────────────────
-                elif any(p in pergunta_lower for p in ["remuner", "último", "atual",
-                                                        "expectativa", "pretens", "salarial"]):
+                elif any(
+                    p in pergunta_lower
+                    for p in ["remuner", "último", "atual", "expectativa", "pretens", "salarial"]
+                ):
                     resposta = f"R$ {config['candidato'].get('pretensao_clt', '3000')}"
 
                 # ── LLM para o resto ──────────────────────────────────────────
@@ -698,7 +865,7 @@ Opção escolhida:"""
         # ── Textareas ──────────────────────────────────────────────────────────
         for textarea in page.query_selector_all("textarea[name^='additional-question-textarea']"):
             try:
-                ta_id    = textarea.get_attribute("id") or ""
+                ta_id = textarea.get_attribute("id") or ""
                 label_el = page.query_selector(f"label[for='{ta_id}']")
                 pergunta = label_el.inner_text().strip() if label_el else "Pergunta da empresa"
                 pergunta = re.sub(r"^\d+\.\s*", "", pergunta)
@@ -706,11 +873,20 @@ Opção escolhida:"""
                 pergunta_lower_ta = pergunta.lower()
 
                 # Perguntas condicionais — deixa em branco
-                if any(p in pergunta_lower_ta for p in [
-                    "se sim, qual", "se sim qual", "se houver", "qual empresa",
-                    "qual cargo", "qual função", "qual órgão",
-                    "nome do parente", "grau de parentesco",
-                ]):
+                if any(
+                    p in pergunta_lower_ta
+                    for p in [
+                        "se sim, qual",
+                        "se sim qual",
+                        "se houver",
+                        "qual empresa",
+                        "qual cargo",
+                        "qual função",
+                        "qual órgão",
+                        "nome do parente",
+                        "grau de parentesco",
+                    ]
+                ):
                     resposta = ""
                 # Dados pessoais do .env
                 elif any(p in pergunta_lower_ta for p in ["cpf", "cadastro de pessoa"]):
@@ -719,13 +895,22 @@ Opção escolhida:"""
                     resposta = DADOS_PESSOAIS["rg"]
                 elif any(p in pergunta_lower_ta for p in ["nome do pai", "nome pai"]):
                     resposta = DADOS_PESSOAIS["nome_pai"]
-                elif any(p in pergunta_lower_ta for p in ["nome da mãe", "nome da mae", "nome mae"]):
+                elif any(
+                    p in pergunta_lower_ta for p in ["nome da mãe", "nome da mae", "nome mae"]
+                ):
                     resposta = DADOS_PESSOAIS["nome_mae"]
                 # Sempre Não
-                elif any(p in pergunta_lower_ta for p in [
-                    "vínculo", "vinculo", "cargo público", "função pública",
-                    "prestou serviço", "presta serviço",
-                ]):
+                elif any(
+                    p in pergunta_lower_ta
+                    for p in [
+                        "vínculo",
+                        "vinculo",
+                        "cargo público",
+                        "função pública",
+                        "prestou serviço",
+                        "presta serviço",
+                    ]
+                ):
                     resposta = "Não"
                 else:
                     resposta = responder_pergunta_aberta(pergunta, descricao)
@@ -741,10 +926,13 @@ Opção escolhida:"""
 
         # ── Salvar e continuar ─────────────────────────────────────────────────
         esperar(page, 1.0)
-        clicou = clicar_botao(page, [
-            "button:has-text('Salvar e continuar')",
-            "button[name='saveAndContinueButton']",
-        ])
+        clicou = clicar_botao(
+            page,
+            [
+                "button:has-text('Salvar e continuar')",
+                "button[name='saveAndContinueButton']",
+            ],
+        )
         if clicou:
             log("  ✓ Salvar e continuar clicado")
         else:
@@ -756,33 +944,7 @@ Opção escolhida:"""
         return False
 
 
-def remover_backdrop(page: Page):
-    page.evaluate("""
-        const old = document.getElementById('__fix_backdrop__');
-        if (old) old.remove();
-        document.querySelectorAll('[data-state="open"][aria-hidden="true"]').forEach(el => {
-            if (!el.querySelector('[role="dialog"]') && el.children.length === 0) {
-                el.style.setProperty('pointer-events', 'none', 'important');
-                el.style.setProperty('display', 'none', 'important');
-            }
-        });
-        document.querySelectorAll('.sc-YysOf, [role="dialog"]').forEach(el => {
-            el.style.setProperty('pointer-events', 'auto', 'important');
-        });
-        const btn = document.getElementById('dialog-save-personalization-step');
-        if (btn) {
-            btn.style.setProperty('pointer-events', 'auto', 'important');
-            let el = btn.parentElement;
-            while (el && el !== document.body) {
-                el.style.setProperty('pointer-events', 'auto', 'important');
-                el = el.parentElement;
-            }
-        }
-    """)
-
-
-def etapa_apresentacao(page: Page, titulo: str, descricao: str,
-                        respostas_salvas: dict) -> bool:
+def etapa_apresentacao(page: Page, titulo: str, descricao: str, respostas_salvas: dict) -> bool:
     """Modal 'Apresente-se!' — preenche apresentação + seleciona habilidades."""
     try:
         btn_personalizar = page.query_selector("#dialog-save-personalization-step")
@@ -791,8 +953,9 @@ def etapa_apresentacao(page: Page, titulo: str, descricao: str,
 
         esperar(page, 1)
         with contextlib.suppress(Exception):
-            page.wait_for_selector("#dialog-save-personalization-step",
-                                   state="visible", timeout=5000)
+            page.wait_for_selector(
+                "#dialog-save-personalization-step", state="visible", timeout=5000
+            )
 
         log("  ✨ Modal 'Apresente-se!' detectado, personalizando...")
 
@@ -817,26 +980,26 @@ def etapa_apresentacao(page: Page, titulo: str, descricao: str,
             }"""
             try:
                 r = pg.evaluate(f"({js})('{btn_id}')")
-                if r == 'react_click_ok':
+                if r == "react_click_ok":
                     return r
             except Exception:
                 pass
             for frame in pg.frames:
                 try:
                     r = frame.evaluate(f"({js})('{btn_id}')")
-                    if r == 'react_click_ok':
+                    if r == "react_click_ok":
                         return r
                 except Exception:
                     pass
-            return 'not_found_in_any_frame'
+            return "not_found_in_any_frame"
 
-        clicou = react_click(page, 'dialog-save-personalization-step')
+        clicou = react_click(page, "dialog-save-personalization-step")
         log(f"  🔬 React fiber click: {clicou}")
         esperar(page, 2)
 
         if not page.query_selector("#personalization-step-text-area"):
             log("  ⚠️  Não abriu personalização, finalizando sem ela...")
-            react_click(page, 'dialog-give-up-personalization-step')
+            react_click(page, "dialog-give-up-personalization-step")
             esperar(page, 2)
             return True
 
@@ -865,7 +1028,8 @@ def etapa_apresentacao(page: Page, titulo: str, descricao: str,
 
             if habilidades_disponiveis:
                 selecionadas = selecionar_habilidades_relevantes(
-                    titulo, descricao, habilidades_disponiveis)
+                    titulo, descricao, habilidades_disponiveis
+                )
                 log(f"  🏷️  Habilidades selecionadas: {', '.join(selecionadas)}")
                 respostas_salvas["Habilidades selecionadas"] = ", ".join(selecionadas)
 
@@ -886,10 +1050,13 @@ def etapa_apresentacao(page: Page, titulo: str, descricao: str,
                         pass
 
         esperar(page, 0.5)
-        return clicar_botao(page, [
-            "button:has-text('Finalizar candidatura')",
-            "button.sc-fYKINB",
-        ])
+        return clicar_botao(
+            page,
+            [
+                "button:has-text('Finalizar candidatura')",
+                "button.sc-fYKINB",
+            ],
+        )
 
     except Exception as e:
         log(f"  ⚠️  Erro na apresentação: {e}")
@@ -912,21 +1079,23 @@ def verificar_candidatura_finalizada(page: Page) -> bool:
 #  FLUXO COMPLETO DE CANDIDATURA
 # ══════════════════════════════════════════════════════════════════════════════
 
+
 def candidatar_vaga_gupy(page: Page, vaga: dict, config: dict) -> dict:
     resultado = {
-        "vaga":      vaga["titulo"],
-        "link":      vaga["link"],
-        "local":     vaga.get("local", ""),
-        "site":      "Gupy",
-        "status":    "erro",
-        "data":      datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%d/%m/%Y"),
-        "horario":   datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%H:%M:%S"),
+        "vaga": vaga["titulo"],
+        "link": vaga["link"],
+        "local": vaga.get("local", ""),
+        "site": "Gupy",
+        "status": "erro",
+        "data": datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%d/%m/%Y"),
+        "horario": datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%H:%M:%S"),
         "curriculo": "perfil Gupy",
-        "respostas": {},   # perguntas respondidas + apresentação + habilidades
-        "carta":     "",   # Gupy não usa carta separada
+        "respostas": {},  # perguntas respondidas + apresentação + habilidades
+        "carta": "",  # Gupy não usa carta separada
     }
 
     respostas_salvas: dict = {}
+    nova_aba: Page | None = None  # definida no try — finally precisa do None
 
     try:
         log(f"\n🚀 Abrindo vaga: {vaga['titulo']}")
@@ -961,11 +1130,14 @@ def candidatar_vaga_gupy(page: Page, vaga: dict, config: dict) -> dict:
             pass
 
         # Clica em Candidatar-se
-        clicou = clicar_botao(nova_aba, [
-            "a[data-testid='fixed-applyButton']",
-            "a[data-testid='job-cta-link']",
-            "a:has-text('Candidatar-se')",
-        ])
+        clicou = clicar_botao(
+            nova_aba,
+            [
+                "a[data-testid='fixed-applyButton']",
+                "a[data-testid='job-cta-link']",
+                "a:has-text('Candidatar-se')",
+            ],
+        )
         if not clicou:
             log("  ❌ Botão 'Candidatar-se' não encontrado")
             resultado["status"] = "botao_nao_encontrado"
@@ -976,14 +1148,16 @@ def candidatar_vaga_gupy(page: Page, vaga: dict, config: dict) -> dict:
         scroll_humano(nova_aba)
 
         if dryrun.ativo():
-            log("  [dry-run] cheguei nas etapas da candidatura — parando antes de preencher (nada enviado)")
+            log(
+                "  [dry-run] cheguei nas etapas da candidatura — parando antes de preencher (nada enviado)"
+            )
             resultado["status"] = dryrun.STATUS
             nova_aba.close()
             return resultado
 
         # ── Loop de etapas ──────────────────────────────────────────────────
         max_etapas = 15
-        etapa_num  = 0
+        etapa_num = 0
         finalizado = False
         bloqueios_seguidos = 0
 
@@ -1045,8 +1219,12 @@ def candidatar_vaga_gupy(page: Page, vaga: dict, config: dict) -> dict:
             bloqueio = pagelens.tratar_bloqueio_pw(
                 nova_aba,
                 chamar=lambda prompt, max_tokens=300: _chamar_llm(
-                    prompt, config, contexto=vaga.get("titulo", ""),
-                    temperatura=0.05, max_tokens=max_tokens),
+                    prompt,
+                    config,
+                    contexto=vaga.get("titulo", ""),
+                    temperatura=0.05,
+                    max_tokens=max_tokens,
+                ),
                 log=log,
             )
             if bloqueio["tipo"] == "fechou":
@@ -1068,8 +1246,10 @@ def candidatar_vaga_gupy(page: Page, vaga: dict, config: dict) -> dict:
             if bloqueio["detalhe"]:
                 # "indeciso" ou overlay que o LLM mandou ignorar
                 bloqueios_seguidos += 1
-                log(f"  [bloqueio] tela bloqueada ({bloqueios_seguidos} seguidas): "
-                    f"{bloqueio['detalhe'][:80]}")
+                log(
+                    f"  [bloqueio] tela bloqueada ({bloqueios_seguidos} seguidas): "
+                    f"{bloqueio['detalhe'][:80]}"
+                )
                 if bloqueios_seguidos >= 3:
                     log("  [bloqueio] modal sem resolução — parando a vaga")
                     resultado["status"] = "modal_nao_resolvido"
@@ -1079,9 +1259,9 @@ def candidatar_vaga_gupy(page: Page, vaga: dict, config: dict) -> dict:
 
             # ── Perguntas da empresa (só quando modal NÃO está aberto) ────────
             tem_perguntas = (
-                nova_aba.query_selector("fieldset[name^='additional-question-input']") or
-                nova_aba.query_selector("textarea[name^='additional-question-textarea']") or
-                nova_aba.query_selector("input[id^='additional-question-input']")
+                nova_aba.query_selector("fieldset[name^='additional-question-input']")
+                or nova_aba.query_selector("textarea[name^='additional-question-textarea']")
+                or nova_aba.query_selector("input[id^='additional-question-input']")
             )
             # Garante que não é o modal eliminatório sobreposto
             tem_modal_eliminatorio = nova_aba.query_selector("#eliminatory-questions-modal-header")
@@ -1098,8 +1278,9 @@ def candidatar_vaga_gupy(page: Page, vaga: dict, config: dict) -> dict:
                 continue
 
             # Dados adicionais
-            if (nova_aba.query_selector("input[name='radioGroupIsIndicatedYes']") or
-                    nova_aba.query_selector("input[name='radioGroupIsIndicatedNo']")):
+            if nova_aba.query_selector(
+                "input[name='radioGroupIsIndicatedYes']"
+            ) or nova_aba.query_selector("input[name='radioGroupIsIndicatedNo']"):
                 log("  → Dados adicionais, respondendo Não...")
                 etapa_dados_adicionais(nova_aba)
                 continue
@@ -1134,7 +1315,8 @@ def candidatar_vaga_gupy(page: Page, vaga: dict, config: dict) -> dict:
                             pass
                     if habilidades_disponiveis:
                         selecionadas = selecionar_habilidades_relevantes(
-                            vaga["titulo"], descricao, habilidades_disponiveis)
+                            vaga["titulo"], descricao, habilidades_disponiveis
+                        )
                         respostas_salvas["Habilidades selecionadas"] = ", ".join(selecionadas)
                         count = 0
                         for btn in botoes_hab:
@@ -1153,10 +1335,13 @@ def candidatar_vaga_gupy(page: Page, vaga: dict, config: dict) -> dict:
                             except Exception:
                                 pass
 
-                clicar_botao(nova_aba, [
-                    "button:has-text('Finalizar candidatura')",
-                    "button.sc-fYKINB",
-                ])
+                clicar_botao(
+                    nova_aba,
+                    [
+                        "button:has-text('Finalizar candidatura')",
+                        "button.sc-fYKINB",
+                    ],
+                )
                 continue
 
             # Modal "Finalizar" opcional
@@ -1176,20 +1361,26 @@ def candidatar_vaga_gupy(page: Page, vaga: dict, config: dict) -> dict:
 
             # Sem ação reconhecida
             log(f"  ⚠️  Etapa não reconhecida: {url_atual}")
-            avancou = clicar_botao(nova_aba, [
-                "button:has-text('Continuar')",
-                "button:has-text('Próximo')",
-                "button:has-text('Avançar')",
-                "button:has-text('Salvar e continuar')",
-                "button:has-text('Finalizar candidatura')",
-            ])
+            avancou = clicar_botao(
+                nova_aba,
+                [
+                    "button:has-text('Continuar')",
+                    "button:has-text('Próximo')",
+                    "button:has-text('Avançar')",
+                    "button:has-text('Salvar e continuar')",
+                    "button:has-text('Finalizar candidatura')",
+                ],
+            )
             if not avancou:
                 log("  ⚠️  Nenhum botão encontrado, encerrando etapas")
                 break
 
         resultado["respostas"] = respostas_salvas
 
-        if not finalizado and resultado["status"] not in ("modal_nao_resolvido", "captcha_nao_resolvido"):
+        if not finalizado and resultado["status"] not in (
+            "modal_nao_resolvido",
+            "captcha_nao_resolvido",
+        ):
             if verificar_candidatura_finalizada(nova_aba):
                 resultado["status"] = "enviado"
             else:
@@ -1197,13 +1388,15 @@ def candidatar_vaga_gupy(page: Page, vaga: dict, config: dict) -> dict:
 
     except Exception as e:
         import traceback
+
         log(f"  ❌ Erro: {e}")
         log(traceback.format_exc())
         resultado["status"] = f"erro: {str(e)[:100]}"
         resultado["respostas"] = respostas_salvas
     finally:
-        with contextlib.suppress(Exception):
-            nova_aba.close()
+        if nova_aba is not None:
+            with contextlib.suppress(Exception):
+                nova_aba.close()
 
     return resultado
 
@@ -1211,6 +1404,7 @@ def candidatar_vaga_gupy(page: Page, vaga: dict, config: dict) -> dict:
 # ══════════════════════════════════════════════════════════════════════════════
 #  RELATÓRIO
 # ══════════════════════════════════════════════════════════════════════════════
+
 
 def links_ja_candidatados_gupy() -> set:
     """Blacklist global de links já ENVIADOS — fonte única (common.relatorio),
@@ -1244,8 +1438,8 @@ def _formatar_respostas_txt(respostas: dict) -> str:
 def salvar_log(candidatura: dict):
     """Salva candidatura individual imediatamente após cada vaga."""
     os.makedirs(RELATORIO_DIR, exist_ok=True)
-    hoje         = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%Y-%m-%d")
-    data_hoje    = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%d/%m/%Y")
+    hoje = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%Y-%m-%d")
+    data_hoje = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%d/%m/%Y")
 
     # ── JSON (contrato {candidaturas, ja_candidatado} — escrita atômica + .bak)
     # O gupy não pode mais sobrescrever o arquivo com lista plana: apagar o
@@ -1254,18 +1448,21 @@ def salvar_log(candidatura: dict):
     existentes = RELATORIO_GUPY.carregar()["candidaturas"]
 
     # ── TXT diário com append ─────────────────────────────────────────────────
-    resumo   = f"{RELATORIO_DIR}/gupy_{hoje}.txt"
-    enviadas_hoje = [c for c in existentes
-                     if c.get("data") == data_hoje and c.get("site") == "Gupy"]
+    resumo = f"{RELATORIO_DIR}/gupy_{hoje}.txt"
+    enviadas_hoje = [
+        c for c in existentes if c.get("data") == data_hoje and c.get("site") == "Gupy"
+    ]
     enviadas = [c for c in enviadas_hoje if c["status"] == "enviado"]
 
     with open(resumo, "a", encoding="utf-8") as f:
         if f.tell() == 0:
-            f.write(f"📊 GUPY — {hoje}\n{'='*50}\n\n")
+            f.write(f"📊 GUPY — {hoje}\n{'=' * 50}\n\n")
 
-        f.write(f"[{candidatura['status'].upper()}] {candidatura['vaga']} | {candidatura.get('local','')}\n")
+        f.write(
+            f"[{candidatura['status'].upper()}] {candidatura['vaga']} | {candidatura.get('local', '')}\n"
+        )
         f.write(f"  🔗 {candidatura['link']}\n")
-        f.write(f"  🕐 {candidatura.get('data','')} {candidatura.get('horario','')}\n\n")
+        f.write(f"  🕐 {candidatura.get('data', '')} {candidatura.get('horario', '')}\n\n")
 
         respostas = candidatura.get("respostas", {})
         if respostas:
@@ -1274,7 +1471,7 @@ def salvar_log(candidatura: dict):
         else:
             f.write("  📋 Perguntas respondidas: (nenhuma)\n")
 
-        f.write("\n" + "-"*50 + "\n\n")
+        f.write("\n" + "-" * 50 + "\n\n")
 
     log(f"  📄 Relatório salvo: {resumo} | ✅ {len(enviadas)} enviadas hoje")
 
@@ -1282,6 +1479,7 @@ def salvar_log(candidatura: dict):
 # ══════════════════════════════════════════════════════════════════════════════
 #  MAIN
 # ══════════════════════════════════════════════════════════════════════════════
+
 
 def main():
     print("""
@@ -1292,7 +1490,9 @@ def main():
 
     hora_atual = datetime.now(ZoneInfo("America/Sao_Paulo")).hour
     if not horario_ok():
-        log(f"⏰ Fora do horário comercial (7h-22h) — hora atual: {hora_atual}h. Continuando mesmo assim...")
+        log(
+            f"⏰ Fora do horário comercial (7h-22h) — hora atual: {hora_atual}h. Continuando mesmo assim..."
+        )
 
     config = carregar_config()
 
@@ -1301,6 +1501,7 @@ def main():
     if not loginonly.ativo():
         # IA: somente provedores cadastrados na UI (config.yaml → ia, aba IA)
         from common import llm as _llm
+
         if not _llm.providers_ativos(config):
             print("❌ Sem IA configurada: cadastre um provedor na aba IA do Trivor")
             return
@@ -1322,7 +1523,9 @@ def main():
     # Leitor estrutural (crawl4ai lê a página viva via CDP) — só quando a
     # engine é Chromium; camoufox (Firefox) segue o fluxo clássico.
     pagelens.habilitar_leitor(b.cdp_url)
-    log(f"🔎 Leitor estrutural: {'CDP ' + b.cdp_url if b.cdp_url else 'desligado (engine Firefox)'}")
+    log(
+        f"🔎 Leitor estrutural: {'CDP ' + b.cdp_url if b.cdp_url else 'desligado (engine Firefox)'}"
+    )
 
     if not verificar_sessao_valida(page):
         log("🔑 Sem sessão válida. Login manual necessário...")
@@ -1350,18 +1553,18 @@ def main():
     vagas_novas = [v for v in vagas if v["link"] not in ja_candidatados]
 
     # Remove duplicatas
-    vistos      = set()
+    vistos = set()
     vagas_unicas = []
     for v in vagas_novas:
         if v["link"] not in vistos:
             vistos.add(v["link"])
             vagas_unicas.append(v)
 
-    max_dia      = config["automacao"].get("max_candidaturas_por_dia", 10)
+    max_dia = config["automacao"].get("max_candidaturas_por_dia", 10)
     # A cota diária já conta as vagas enviadas hoje — sem isso, um bot que
     # rodou mais cedo liberava a cota cheia de novo no mesmo dia.
     enviadas_hoje = RELATORIO_GUPY.hoje(RELATORIO_GUPY.carregar())
-    restantes     = max(0, max_dia - enviadas_hoje)
+    restantes = max(0, max_dia - enviadas_hoje)
     if enviadas_hoje:
         print(f"⏳ Gupy já enviou {enviadas_hoje} hoje — cota de {max_dia} deixa {restantes}")
     vagas_unicas = vagas_unicas[:restantes]
@@ -1370,13 +1573,18 @@ def main():
     print("=" * 50)
 
     if not vagas_unicas:
-        print("Nenhuma vaga nova encontrada.")
+        if restantes == 0:
+            # Cota diária esgotada — NÃO é o mesmo que "vagas zeradas":
+            # a busca pode ter N vagas novas, mas a cota não deixa candidatar.
+            print(f"⛔ Cota diária atingida ({enviadas_hoje}/{max_dia}) — nada a processar hoje.")
+        else:
+            print("Nenhuma vaga nova encontrada.")
         b.close()
         return
 
-    candidaturas   = []
-    sessao_ok      = True
-    RELOGIN_CADA   = 50  # verifica sessão a cada N vagas
+    candidaturas = []
+    sessao_ok = True
+    RELOGIN_CADA = 50  # verifica sessão a cada N vagas
 
     try:
         for i, vaga in enumerate(vagas_unicas, 1):
@@ -1401,7 +1609,9 @@ def main():
                 if resultado.get("status") == dryrun.STATUS:
                     log("[dry-run] cheguei na aba de preenchimento — parando sem salvar nada")
                     break
-                log(f"[dry-run] {resultado.get('status')} — sem chegar no formulário; tentando a próxima vaga")
+                log(
+                    f"[dry-run] {resultado.get('status')} — sem chegar no formulário; tentando a próxima vaga"
+                )
                 continue
             candidaturas.append(resultado)
             salvar_log(resultado)

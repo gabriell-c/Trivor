@@ -8,6 +8,7 @@ com exit 1 quando falhou; o backend lê o estado e atualiza o cartão.
 Mesmo padrão dos outros modos de campo (`dryrun.py`, `TRIVOR_ENGINE`):
 sem a variável no ambiente, o bot roda o fluxo completo.
 """
+
 import os
 
 

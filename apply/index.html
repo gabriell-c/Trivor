@@ -719,6 +719,7 @@
     <script>
       // ==================== CONFIGURAÇÕES E VARIÁVEIS GLOBAIS ====================
       let allData = []; // Array de candidaturas processadas
+      let lastDataHash = ""; // hash (JSON) do último payload — refresh só re-renderiza se mudou
       let filtered = []; // Array filtrado atual
       let sortCol = "data";
       let sortDir = -1; // -1 = descendente, 1 = ascendente
@@ -726,19 +727,28 @@
       const PAGE_SIZE = 15;
       let charts = {};
 
-      // Mapeamento de status para normalização
+      // Mapeamento de status para normalização (alinhado aos 4 buckets do
+      // backend apply_service._status_bucket: sucesso={enviado},
+      // parcial={preenchido_sem_confirmacao}, skip={ja_candidatado},
+      // falha=resto). Exclusões caem em "excluido"; em-progresso/falha de
+      // botão/modal caem em "pendente".
       const statusMap = {
         enviado: "enviado",
         ja_candidatado: "enviado",
         erro: "erro",
         incompleto: "pendente",
         sem_botao: "pendente",
+        botao_nao_encontrado: "pendente",
+        botao_nao_clicavel: "pendente",
         travado: "pendente",
         descricao_ingles: "pendente",
         formulario_ingles: "pendente",
         captcha_nao_resolvido: "pendente",
+        modal_nao_resolvido: "pendente",
         url_inesperada: "pendente",
+        preenchido_sem_confirmacao: "pendente",
         tecnologia_excluida: "excluido",
+        nivel_excluido: "excluido",
         sessao_expirada: "pendente",
         externo_rhgestor: "pendente",
         preenchido: "pendente",
@@ -837,6 +847,9 @@
         let rawCandidaturas = Array.isArray(jsonData)
           ? jsonData
           : jsonData.candidaturas || [];
+
+        // Hash do payload para o refresh comparativo (só re-renderiza se mudou)
+        lastDataHash = JSON.stringify(rawCandidaturas);
 
         // Processa cada candidatura
         allData = rawCandidaturas.map((item) => {
@@ -1307,7 +1320,11 @@
           const data = await response.json();
           const candidaturas = data.candidaturas || [];
 
-          if (candidaturas.length !== allData.length) {
+          // Re-renderiza só se o CONTEÚDO mudou (hash), não só se a contagem
+          // mudou — uma atualização de status em registro existente também
+          // precisa atualizar o dashboard.
+          const hashAtual = JSON.stringify(candidaturas);
+          if (hashAtual !== lastDataHash) {
             processData(data);
             document.getElementById("lastUpdate").innerHTML =
               new Date().toLocaleTimeString("pt-BR") +

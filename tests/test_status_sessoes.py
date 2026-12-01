@@ -4,6 +4,7 @@ Módulo carregado por path (ele é independente de propósito — não puxa a
 camada de browser). Fixtures em tmp_path: perfis de sessão em vários
 estados, .env com/sem credenciais.
 """
+
 import importlib.util
 import sys
 from pathlib import Path
@@ -15,7 +16,8 @@ APPLY_PATH = Path(__file__).parent.parent / "apply"
 
 def _carregar():
     spec = importlib.util.spec_from_file_location(
-        "status_sessoes", APPLY_PATH / "common" / "status_sessoes.py")
+        "status_sessoes", APPLY_PATH / "common" / "status_sessoes.py"
+    )
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     sys.modules["status_sessoes"] = mod
@@ -74,10 +76,13 @@ def test_solides_json(ss, tmp_path):
     assert "storage_state" in e1["detalhe"]
 
 
-@pytest.mark.parametrize("bot,chaves", [
-    ("infojobs", ["INFOJOBS_EMAIL", "INFOJOBS_SENHA"]),
-    ("nerdin", ["NERDIN_EMAIL", "NERDIN_SENHA"]),
-])
+@pytest.mark.parametrize(
+    "bot,chaves",
+    [
+        ("infojobs", ["INFOJOBS_EMAIL", "INFOJOBS_SENHA"]),
+        ("nerdin", ["NERDIN_EMAIL", "NERDIN_SENHA"]),
+    ],
+)
 def test_credenciais_env(ss, tmp_path, bot, chaves):
     e = _estado_de(ss, tmp_path, bot)
     assert e["tem_sessao"] is False
@@ -96,6 +101,7 @@ def test_env_parcial_nao_basta(ss, tmp_path):
 
 
 # ═══ deslogar (apaga só a sessão local; .env nunca é tocado) ═══
+
 
 def test_estados_marca_deslogavel_por_bot(ss, tmp_path):
     for bot in ss.BOTS:

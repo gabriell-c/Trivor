@@ -14,6 +14,7 @@ Onde cada bot guarda "logado":
 - infojobs/nerdin: sem persistência — credenciais no .env (só checa-se
                    a EXISTÊNCIA da chave, nunca o valor)
 """
+
 from __future__ import annotations
 
 import re
@@ -24,8 +25,11 @@ from pathlib import Path
 BOTS = ("gupy", "indeed", "infojobs", "nerdin", "solides")
 
 NOMES = {
-    "gupy": "GUPY", "indeed": "Indeed", "infojobs": "InfoJobs",
-    "nerdin": "Nerdin", "solides": "Sólides",
+    "gupy": "GUPY",
+    "indeed": "Indeed",
+    "infojobs": "InfoJobs",
+    "nerdin": "Nerdin",
+    "solides": "Sólides",
 }
 
 # Bots com sessão LOCAL que o deslogar pode apagar (o .env nunca é tocado):
@@ -50,7 +54,11 @@ def _chave_no_env(apply_dir: Path, chave: str) -> bool:
 
 def _mtime_iso(caminho: Path) -> str | None:
     try:
-        return datetime.fromtimestamp(caminho.stat().st_mtime).astimezone().isoformat(timespec="seconds")
+        return (
+            datetime.fromtimestamp(caminho.stat().st_mtime)
+            .astimezone()
+            .isoformat(timespec="seconds")
+        )
     except OSError:
         return None
 
@@ -80,27 +88,34 @@ def estados(apply_dir: Path) -> list[dict]:
         if bot == "gupy":
             tem, detalhe, ts = _estado_gupy(apply_dir)
         elif bot == "indeed":
-            tem, detalhe, ts = _estado_arquivo(apply_dir, "indeed_session.pkl",
-                                                "pickles de sessão (Google + Indeed)")
+            tem, detalhe, ts = _estado_arquivo(
+                apply_dir, "indeed_session.pkl", "pickles de sessão (Google + Indeed)"
+            )
             if tem and not (apply_dir / "google_session.pkl").exists():
                 tem, detalhe, ts = False, "sessão parcial (só Indeed, sem Google)", None
         elif bot == "solides":
-            tem, detalhe, ts = _estado_arquivo(apply_dir, "solides_session.json",
-                                                "sessão Sólides (storage_state)")
+            tem, detalhe, ts = _estado_arquivo(
+                apply_dir, "solides_session.json", "sessão Sólides (storage_state)"
+            )
         else:  # infojobs / nerdin
             chaves = _ENV_CREDENCIAIS[bot]
             tem = all(_chave_no_env(apply_dir, c) for c in chaves)
-            detalhe = (f"credenciais no .env ({' / '.join(chaves)})" if tem
-                       else f"credenciais ausentes: {', '.join(chaves)}")
+            detalhe = (
+                f"credenciais no .env ({' / '.join(chaves)})"
+                if tem
+                else f"credenciais ausentes: {', '.join(chaves)}"
+            )
             ts = None
-        out.append({
-            "bot": bot,
-            "nome": NOMES[bot],
-            "tem_sessao": tem,
-            "deslogavel": bot in COM_SESSAO_LOCAL,
-            "detalhe": detalhe,
-            "ultima_atualizacao": ts,
-        })
+        out.append(
+            {
+                "bot": bot,
+                "nome": NOMES[bot],
+                "tem_sessao": tem,
+                "deslogavel": bot in COM_SESSAO_LOCAL,
+                "detalhe": detalhe,
+                "ultima_atualizacao": ts,
+            }
+        )
     return out
 
 
@@ -120,7 +135,8 @@ def deslogar(apply_dir: Path, bot: str) -> list[str]:
         raise ValueError(f"Bot desconhecido '{bot}'.")
     if bot not in COM_SESSAO_LOCAL:
         raise ValueError(
-            f"{NOMES[bot]} não tem sessão local (credenciais no .env) — nada para deslogar.")
+            f"{NOMES[bot]} não tem sessão local (credenciais no .env) — nada para deslogar."
+        )
 
     removidos: list[str] = []
     if bot == "gupy":

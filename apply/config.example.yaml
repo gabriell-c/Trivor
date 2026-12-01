@@ -32,6 +32,13 @@ candidato:
   sobre: "Sua trajetória em 1-2 frases — para perguntas abertas como 'fale sobre você'."
   inicio: "Imediata"
   horas_semana: "40"
+  # ── Opcionais (só preencham se o bot pedir; sem valor cai no fallback do bot) ──
+  # Estado civil que o bot Solides seleciona no formulário
+  # (sem esta chave o bot usa "solteiro").
+  # estado_civil: "Casado(a)"
+  # Perfil público de Instagram que o bot Solides preenche
+  # (sem esta chave o bot usa a URL padrão de fábrica).
+  # instagram: "https://www.instagram.com/voce"
 
 endereco:
   pais: "Brasil"
@@ -95,14 +102,6 @@ resumes:
 tecnologias:
   dbt: "Acadêmico"
 
-# Roteador LLM local dos bots (Groq → Gemini → Mistral → local)
-groq:
-  model: "llama-3.3-70b-versatile"
-  temperatura: 0.4
-
-huggingface:
-  model: "meta-llama/Llama-3.3-70B-Instruct"
-
 nerdin:
   url_busca: "https://nerdin.com.br/vagas.php"
   url_login:  "https://nerdin.com.br/login_candidato_menu.php"
@@ -125,10 +124,8 @@ gupy:
   url_login:    "https://login.gupy.io/candidates/signin"
   url_portal:   "https://portal.gupy.io"
   url_busca:    "https://portal.gupy.io/job-search/term={termo}"
-  session_file: "gupy_session.json"
 
 solides:
   url_login:    "https://auth.vagas.solides.com.br/sign-in"
   url_portal:   "https://vagas.solides.com.br"
   url_busca:    "https://vagas.solides.com.br/vagas/todos/{termo}?page={pagina}"
-  session_file: "solides_session.json"

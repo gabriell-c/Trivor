@@ -12,6 +12,7 @@ Módulo autossuficiente: re-lê config.yaml/.env no import (mesmo processo →
 mesmos valores). O bot re-importa tudo via star import — os nomes no escopo
 de indeed.py seguem iguais para os call sites (mesmo padrão de indeed_regras).
 """
+
 from __future__ import annotations
 
 import re
@@ -30,10 +31,10 @@ load_dotenv()
 with open("config.yaml", encoding="utf-8") as _f:
     CONFIG: dict = yaml.safe_load(_f)
 
-TZ           = ZoneInfo("America/Sao_Paulo")
-CANDIDATO    = CONFIG["candidato"]
-DIVERSIDADE  = CONFIG["diversidade"]
-LOCALIZACAO  = CONFIG["localizacao"]
+TZ = ZoneInfo("America/Sao_Paulo")
+CANDIDATO = CONFIG["candidato"]
+DIVERSIDADE = CONFIG["diversidade"]
+LOCALIZACAO = CONFIG["localizacao"]
 
 # Engine de regras determinísticas (módulo extraído anterior)
 from indeed_regras import (
@@ -46,20 +47,38 @@ from indeed_regras import (
 # Logging (cópias exatas do bot — o bot re-importa via star)
 # ---------------------------------------------------------------------------
 
+
 def _now_str() -> str:
     return datetime.now(TZ).strftime("%H:%M:%S")
+
 
 def log(msg: str, level: str = "INFO") -> None:
     print(f"[{_now_str()}] [{level}] {msg}")
 
-def log_ok(msg: str)   -> None: log(msg, "✅")
-def log_err(msg: str)  -> None: log(msg, "❌")
-def log_skip(msg: str) -> None: log(msg, "⏭️ ")
-def log_info(msg: str) -> None: log(msg, "ℹ️ ")
-def log_warn(msg: str) -> None: log(msg, "⚠️ ")
+
+def log_ok(msg: str) -> None:
+    log(msg, "✅")
+
+
+def log_err(msg: str) -> None:
+    log(msg, "❌")
+
+
+def log_skip(msg: str) -> None:
+    log(msg, "⏭️ ")
+
+
+def log_info(msg: str) -> None:
+    log(msg, "ℹ️ ")
+
+
+def log_warn(msg: str) -> None:
+    log(msg, "⚠️ ")
+
 
 class _FormularioEmIngles(Exception):
     """Aborta a candidatura quando o formulário está predominantemente em inglês."""
+
 
 __all__ = [
     "PERFIL_RESUMIDO",
@@ -86,6 +105,7 @@ __all__ = [
 # ═══════════════════════════════════════════════════════════════
 #  DETECÇÃO DE DESCRIÇÃO EM INGLÊS VIA IA  (v2.7)
 # ═══════════════════════════════════════════════════════════════
+
 
 def _descricao_em_ingles(descricao: str) -> bool:
     """
@@ -114,11 +134,15 @@ def _descricao_em_ingles(descricao: str) -> bool:
     )
 
     try:
-        resposta = chamar_llm(
-            prompt,
-            max_tokens=5,
-            temperature=0.0,
-        ).strip().upper()
+        resposta = (
+            chamar_llm(
+                prompt,
+                max_tokens=5,
+                temperature=0.0,
+            )
+            .strip()
+            .upper()
+        )
 
         log_info(f"  [IA idioma descrição] resposta bruta: {resposta[:20]!r}")
         return resposta.startswith("S") or resposta.startswith("Y")
@@ -131,6 +155,7 @@ def _descricao_em_ingles(descricao: str) -> bool:
 # ═══════════════════════════════════════════════════════════════
 #  DETECÇÃO DE FORMULÁRIO EM INGLÊS VIA IA  (v2.8)
 # ═══════════════════════════════════════════════════════════════
+
 
 def _formulario_em_ingles(labels: list[str]) -> bool:
     """
@@ -148,18 +173,35 @@ def _formulario_em_ingles(labels: list[str]) -> bool:
 
     # ── Heurística 1: frases de pergunta em inglês ──
     _FRASES_EN = [
-        r"\bdo you\b", r"\bare you\b", r"\bhave you\b", r"\bcan you\b",
-        r"\bwill you\b", r"\bwould you\b", r"\bhow many\b", r"\bhow long\b",
-        r"\bwhat is\b", r"\bwhat are\b", r"\bwhich of\b", r"\bwhere do\b",
+        r"\bdo you\b",
+        r"\bare you\b",
+        r"\bhave you\b",
+        r"\bcan you\b",
+        r"\bwill you\b",
+        r"\bwould you\b",
+        r"\bhow many\b",
+        r"\bhow long\b",
+        r"\bwhat is\b",
+        r"\bwhat are\b",
+        r"\bwhich of\b",
+        r"\bwhere do\b",
         r"\bplease (select|choose|describe|provide|indicate)\b",
-        r"\byears of experience\b", r"\bauthorized to work\b",
-        r"\bcurrent (company|employer|salary)\b", r"\bsalary expectation\b",
-        r"\bexpected salary\b", r"\bconfirm (the|your)\b",
-        r"\bby clicking\b", r"\bpersonal data\b", r"\bprivacy notice\b",
-        r"\bdata subject\b", r"\byour application\b", r"\bapplicable law\b",
+        r"\byears of experience\b",
+        r"\bauthorized to work\b",
+        r"\bcurrent (company|employer|salary)\b",
+        r"\bsalary expectation\b",
+        r"\bexpected salary\b",
+        r"\bconfirm (the|your)\b",
+        r"\bby clicking\b",
+        r"\bpersonal data\b",
+        r"\bprivacy notice\b",
+        r"\bdata subject\b",
+        r"\byour application\b",
+        r"\bapplicable law\b",
     ]
     contagem_frases = sum(
-        1 for rot in labels_validos
+        1
+        for rot in labels_validos
         if any(re.search(p, _PREFIXO.sub("", rot).lower()) for p in _FRASES_EN)
     )
     pct_frases = contagem_frases / len(labels_validos)
@@ -167,10 +209,26 @@ def _formulario_em_ingles(labels: list[str]) -> bool:
     # ── Heurística 2: palavras funcionais inglesas no texto completo ──
     # Palavras que aparecem MUITO em inglês mas raramente em português
     _PALAVRAS_EN = [
-        r"\bthe\b", r"\byour\b", r"\band\b", r"\bof\b", r"\bby\b",
-        r"\bfor\b", r"\bwith\b", r"\bthis\b", r"\bthat\b", r"\byou\b",
-        r"\bour\b", r"\bwe\b", r"\bto\b", r"\bin\b", r"\bis\b",
-        r"\bare\b", r"\bhas\b", r"\bhave\b", r"\bnot\b", r"\ball\b",
+        r"\bthe\b",
+        r"\byour\b",
+        r"\band\b",
+        r"\bof\b",
+        r"\bby\b",
+        r"\bfor\b",
+        r"\bwith\b",
+        r"\bthis\b",
+        r"\bthat\b",
+        r"\byou\b",
+        r"\bour\b",
+        r"\bwe\b",
+        r"\bto\b",
+        r"\bin\b",
+        r"\bis\b",
+        r"\bare\b",
+        r"\bhas\b",
+        r"\bhave\b",
+        r"\bnot\b",
+        r"\ball\b",
     ]
     texto_total = " ".join(_PREFIXO.sub("", rot).lower() for rot in labels_validos)
     palavras_total = len(texto_total.split())
@@ -205,11 +263,15 @@ def _formulario_em_ingles(labels: list[str]) -> bool:
     )
 
     try:
-        resposta = chamar_llm(
-            prompt,
-            max_tokens=5,
-            temperature=0.0,
-        ).strip().upper()
+        resposta = (
+            chamar_llm(
+                prompt,
+                max_tokens=5,
+                temperature=0.0,
+            )
+            .strip()
+            .upper()
+        )
         log_info(f"  [idioma formulário] IA respondeu: {resposta[:10]!r}")
         return resposta.startswith("S") or resposta.startswith("Y")
 
@@ -222,29 +284,32 @@ def _formulario_em_ingles(labels: list[str]) -> bool:
 #  PERFIL DO CANDIDATO — RICO E EXPLÍCITO
 # ═══════════════════════════════════════════════════════════════
 
+
 def _build_perfil_resumido() -> str:
     """Contexto do LLM no Indeed: perfil completo (common/perfil.py — tudo
     que o usuário mantém na aba Perfil do Trivor, com a lista de exclusões)
     + regras específicas do site. Bloco estático antigo foi cortado:
     formação, experiência e tecnologias agora vêm do config.yaml."""
-    c    = CANDIDATO
-    div  = DIVERSIDADE
-    loc  = LOCALIZACAO
+    c = CANDIDATO
+    div = DIVERSIDADE
+    loc = LOCALIZACAO
     hoje = datetime.now(TZ).strftime("%d/%m/%Y")
 
-    fmt_remoto     = "SIM" if loc.get("aceita_remoto", False)     else "NÃO"
-    fmt_hibrido    = "SIM" if loc.get("aceita_hibrido", False)    else "NÃO"
+    fmt_remoto = "SIM" if loc.get("aceita_remoto", False) else "NÃO"
+    fmt_hibrido = "SIM" if loc.get("aceita_hibrido", False) else "NÃO"
     fmt_presencial = "SIM" if loc.get("aceita_presencial", False) else "NÃO"
-    fmt_mudanca    = "SIM" if loc.get("aceita_mudanca", False)    else "NÃO"
+    fmt_mudanca = "SIM" if loc.get("aceita_mudanca", False) else "NÃO"
 
-    regra_pcd = ('"Qual sua deficiência?" → responda conforme a seção Diversidade do perfil (é PCD)'
-                 if div.get("pcd")
-                 else '"Qual sua deficiência?" → responder PULAR (não é PCD; não necessita de acessibilidade)')
+    regra_pcd = (
+        '"Qual sua deficiência?" → responda conforme a seção Diversidade do perfil (é PCD)'
+        if div.get("pcd")
+        else '"Qual sua deficiência?" → responder PULAR (não é PCD; não necessita de acessibilidade)'
+    )
 
     bloco_indeed = f"""
 ════ INDEED — REGRAS ESPECÍFICAS DO SITE (somam-se ao contexto acima) ════
 SITUAÇÃO:
-  - Empresa aberta (CNPJ): {'SIM' if c.get('possui_pj') else 'NÃO'}
+  - Empresa aberta (CNPJ): {"SIM" if c.get("possui_pj") else "NÃO"}
   - Não foi indicado por ninguém; não tem familiares ou conhecidos trabalhando em nenhuma empresa; não é ex-funcionário
   - Início: imediato (hoje é {hoje})
 
@@ -253,7 +318,7 @@ REGRAS CRÍTICAS DESTE FORMULÁRIO:
   • {regra_pcd}
   • "Nome do indicador/familiar" → PULAR (candidatura espontânea)
   • "Caso a resposta anterior seja Sim..." / subperguntas / campo opcional que não se aplica → PULAR
-  • Expectativa pedindo APENAS dígitos (sem "R$" nem "mês") → {c['pretensao_clt']}
+  • Expectativa pedindo APENAS dígitos (sem "R$" nem "mês") → {c["pretensao_clt"]}
   • Formato de trabalho: remoto → {fmt_remoto} | híbrido → {fmt_hibrido} | presencial → {fmt_presencial} | mudança → {fmt_mudanca}
   • Idiomas: use SOMENTE a seção IDIOMAS do perfil; idioma não listado → "Nenhum"
 """
@@ -403,6 +468,7 @@ def _get_system_form() -> str:
 #  PROCESSAMENTO DE FORMULÁRIO
 # ═══════════════════════════════════════════════════════════════
 
+
 def ia_processar_formulario(campos: list[dict], contexto_vaga: str) -> dict[str, Any]:
     """
     Camada 1 — Regras: dados mecânicos fixos
@@ -423,8 +489,8 @@ def ia_processar_formulario(campos: list[dict], contexto_vaga: str) -> dict[str,
         )
     log_info("  ✅ Formulário em português — prosseguindo")
 
-    resultado:      dict[str, Any] = {}
-    campos_para_ia: list[dict]     = []
+    resultado: dict[str, Any] = {}
+    campos_para_ia: list[dict] = []
 
     for i, campo in enumerate(campos):
         log_info(f"  [CAMPO {i}] tipo={campo['tipo']} | label='{campo['pergunta'][:80]}'")
@@ -442,7 +508,9 @@ def ia_processar_formulario(campos: list[dict], contexto_vaga: str) -> dict[str,
             campos_para_ia.append(campo)
             log_info(f"    [→IA]  '{campo['pergunta'][:55]}'  (sem regra, vai pra IA)")
 
-    log_info(f"  Regras: {len(resultado)}/{len(campos)} resolvidos | IA: {len(campos_para_ia)} restantes")
+    log_info(
+        f"  Regras: {len(resultado)}/{len(campos)} resolvidos | IA: {len(campos_para_ia)} restantes"
+    )
 
     if not campos_para_ia:
         return resultado
@@ -452,11 +520,12 @@ def ia_processar_formulario(campos: list[dict], contexto_vaga: str) -> dict[str,
     #  tabela de regras não conhece). Falhou → fallback per-field clássico,
     #  que nunca fica pior que hoje.
     agente = pagelens.agente_campos(
-        campos_para_ia, contexto_vaga,
+        campos_para_ia,
+        contexto_vaga,
         regras=_get_system_form(),
         chamar=lambda prompt, max_tokens=900: chamar_llm(
-            prompt,
-            max_tokens=max_tokens, temperature=0.1),
+            prompt, max_tokens=max_tokens, temperature=0.1
+        ),
     )
     if agente:
         for campo in campos_para_ia:
@@ -467,20 +536,26 @@ def ia_processar_formulario(campos: list[dict], contexto_vaga: str) -> dict[str,
             if campo["tipo"] in ("radio", "select"):
                 resultado[cid] = val
                 ops = campo.get("opcoes") or []
-                log_ok(f"    [AGENTE] '{campo['pergunta'][:50]}' → {val}: "
-                       f"'{ops[val][:40] if val < len(ops) else ''}'")
+                log_ok(
+                    f"    [AGENTE] '{campo['pergunta'][:50]}' → {val}: "
+                    f"'{ops[val][:40] if val < len(ops) else ''}'"
+                )
             elif campo["tipo"] == "checkbox":
                 resultado[cid] = val
                 log_ok(f"    [AGENTE] '{campo['pergunta'][:50]}' → índices {val}")
             else:
                 v = "" if isinstance(val, str) and val.strip().upper() == "PULAR" else val
                 resultado[cid] = v
-                log_ok(f"    [AGENTE] '{campo['pergunta'][:50]}' → {repr(v)[:50] if v else '[PULADO]'}")
+                log_ok(
+                    f"    [AGENTE] '{campo['pergunta'][:50]}' → {repr(v)[:50] if v else '[PULADO]'}"
+                )
 
         restantes = [c for c in campos_para_ia if c["id"] not in resultado]
         if restantes:
-            log_info(f"  [AGENTE] {len(campos_para_ia) - len(restantes)} campo(s) em 1 chamada; "
-                     f"{len(restantes)} sem resposta → fallback campo a campo")
+            log_info(
+                f"  [AGENTE] {len(campos_para_ia) - len(restantes)} campo(s) em 1 chamada; "
+                f"{len(restantes)} sem resposta → fallback campo a campo"
+            )
             campos_para_ia = restantes
         else:
             log_ok(f"  🤖 [AGENTE] {len(campos_para_ia)} campo(s) resolvido(s) em 1 chamada de LLM")
@@ -500,7 +575,9 @@ def ia_processar_formulario(campos: list[dict], contexto_vaga: str) -> dict[str,
                 log_ok(f"    [IA] '{campo['pergunta'][:55]}' → {repr(val)[:50]}")
                 continue
 
-            log_warn(f"    [IA] sem resposta — tentando modo forçado para '{campo['pergunta'][:55]}'")
+            log_warn(
+                f"    [IA] sem resposta — tentando modo forçado para '{campo['pergunta'][:55]}'"
+            )
             val2 = _ia_resolver_campo(campo, contexto_vaga, modo_forcado=True)
 
             if val2 is not None and not (isinstance(val2, str) and val2.upper() == "PULAR"):
@@ -510,9 +587,13 @@ def ia_processar_formulario(campos: list[dict], contexto_vaga: str) -> dict[str,
 
             if campo["tipo"] in ("radio", "select") and campo.get("opcoes"):
                 resultado[campo["id"]] = 0
-                log_warn(f"    [FALLBACK] '{campo['pergunta'][:55]}' → índice 0 '{campo['opcoes'][0][:40]}'")
+                log_warn(
+                    f"    [FALLBACK] '{campo['pergunta'][:55]}' → índice 0 '{campo['opcoes'][0][:40]}'"
+                )
             else:
-                log_warn(f"    [IA] '{campo['pergunta'][:55]}' → sem resposta após todas as tentativas")
+                log_warn(
+                    f"    [IA] '{campo['pergunta'][:55]}' → sem resposta após todas as tentativas"
+                )
 
         except _PerguntaFiliacaoDetectada:
             raise
@@ -532,12 +613,32 @@ def _esta_em_ingles(texto: str) -> bool:
     if not texto:
         return False
     palavras_en = [
-        "do you", "are you", "have you", "can you", "will you",
-        "how many", "how long", "what is", "which of", "please",
-        "select", "choose", "indicate", "describe", "explain",
-        "years of", "experience with", "willing to", "authorized to",
-        "currently", "currently working", "salary expectation",
-        "cover letter", "upload", "attach", "provide",
+        "do you",
+        "are you",
+        "have you",
+        "can you",
+        "will you",
+        "how many",
+        "how long",
+        "what is",
+        "which of",
+        "please",
+        "select",
+        "choose",
+        "indicate",
+        "describe",
+        "explain",
+        "years of",
+        "experience with",
+        "willing to",
+        "authorized to",
+        "currently",
+        "currently working",
+        "salary expectation",
+        "cover letter",
+        "upload",
+        "attach",
+        "provide",
     ]
     texto_lower = texto.lower()
     return any(p in texto_lower for p in palavras_en)
@@ -545,26 +646,29 @@ def _esta_em_ingles(texto: str) -> bool:
 
 def _ia_resolver_campo(campo: dict, contexto_vaga: str, modo_forcado: bool = False) -> Any:
     pergunta = campo["pergunta"]
-    tipo     = campo["tipo"]
-    opcoes   = campo.get("opcoes", [])
+    tipo = campo["tipo"]
+    opcoes = campo.get("opcoes", [])
 
     if not pergunta or pergunta.strip() in ("", "q_"):
         return None
 
     texto_completo = pergunta + " " + " ".join(opcoes)
     aviso_ingles = (
-        "\nATENÇÃO: A pergunta acima está em inglês. "
-        "Entenda-a e responda normalmente.\n"
-    ) if _esta_em_ingles(texto_completo) else ""
+        ("\nATENÇÃO: A pergunta acima está em inglês. Entenda-a e responda normalmente.\n")
+        if _esta_em_ingles(texto_completo)
+        else ""
+    )
 
     if tipo in ("radio", "select"):
         opts_str = "\n".join(f"  [{j}] {o}" for j, o in enumerate(opcoes))
 
         # Aviso contextual baseado no tipo de pergunta
         aviso_nivel = ""
-        aviso_area  = ""
+        aviso_area = ""
         _p_lower = pergunta.lower()
-        if any(t in _p_lower for t in ["nível", "nivel", "senioridade", "experiência", "seniority"]):
+        if any(
+            t in _p_lower for t in ["nível", "nivel", "senioridade", "experiência", "seniority"]
+        ):
             aviso_nivel = (
                 "\n⚠️  ATENÇÃO NÍVEL: O candidato é JÚNIOR/PLENO — NÃO é estagiário.\n"
                 "NUNCA escolha opções como 'Estágio', 'Estagiário', 'Trainee' ou 'Intern'.\n"
@@ -580,7 +684,7 @@ def _ia_resolver_campo(campo: dict, contexto_vaga: str, modo_forcado: bool = Fal
         if not modo_forcado:
             prompt = (
                 f"VAGA: {contexto_vaga[:150]}\n\n"
-                f"PERGUNTA DO FORMULÁRIO:\n\"{pergunta}\"\n"
+                f'PERGUNTA DO FORMULÁRIO:\n"{pergunta}"\n'
                 f"{aviso_ingles}{aviso_nivel}{aviso_area}\n"
                 f"OPÇÕES DISPONÍVEIS:\n{opts_str}\n\n"
                 f"Analise a pergunta, considere o perfil e escolha a opção correta.\n"
@@ -590,7 +694,7 @@ def _ia_resolver_campo(campo: dict, contexto_vaga: str, modo_forcado: bool = Fal
         else:
             prompt = (
                 f"VAGA: {contexto_vaga[:150]}\n\n"
-                f"PERGUNTA DO FORMULÁRIO:\n\"{pergunta}\"\n"
+                f'PERGUNTA DO FORMULÁRIO:\n"{pergunta}"\n'
                 f"{aviso_ingles}{aviso_nivel}{aviso_area}\n"
                 f"OPÇÕES DISPONÍVEIS:\n{opts_str}\n\n"
                 f"Esta é uma pergunta de conhecimento técnico ou quiz da vaga.\n"
@@ -606,7 +710,7 @@ def _ia_resolver_campo(campo: dict, contexto_vaga: str, modo_forcado: bool = Fal
         if not modo_forcado:
             prompt = (
                 f"VAGA: {contexto_vaga[:150]}\n\n"
-                f"PERGUNTA DE MÚLTIPLA ESCOLHA (checkbox):\n\"{pergunta}\"\n"
+                f'PERGUNTA DE MÚLTIPLA ESCOLHA (checkbox):\n"{pergunta}"\n'
                 f"{aviso_ingles}\n"
                 f"OPÇÕES DISPONÍVEIS:\n{opts_str}\n\n"
                 f"Selecione TODAS as opções corretas/verdadeiras para esta pergunta.\n"
@@ -619,7 +723,7 @@ def _ia_resolver_campo(campo: dict, contexto_vaga: str, modo_forcado: bool = Fal
         else:
             prompt = (
                 f"VAGA: {contexto_vaga[:150]}\n\n"
-                f"PERGUNTA DE MÚLTIPLA ESCOLHA (checkbox):\n\"{pergunta}\"\n"
+                f'PERGUNTA DE MÚLTIPLA ESCOLHA (checkbox):\n"{pergunta}"\n'
                 f"{aviso_ingles}\n"
                 f"OPÇÕES DISPONÍVEIS:\n{opts_str}\n\n"
                 f"Use seu conhecimento técnico para identificar as opções corretas.\n"
@@ -631,7 +735,7 @@ def _ia_resolver_campo(campo: dict, contexto_vaga: str, modo_forcado: bool = Fal
         if not modo_forcado:
             prompt = (
                 f"VAGA: {contexto_vaga[:150]}\n\n"
-                f"PERGUNTA DO FORMULÁRIO:\n\"{pergunta}\"\n"
+                f'PERGUNTA DO FORMULÁRIO:\n"{pergunta}"\n'
                 f"{aviso_ingles}\n"
                 f"Este é um campo de TEXTO LIVRE — responda com palavras descritivas, NÃO com um número sozinho.\n"
                 f"Responda de forma direta e concisa com base no perfil.\n"
@@ -642,7 +746,7 @@ def _ia_resolver_campo(campo: dict, contexto_vaga: str, modo_forcado: bool = Fal
         else:
             prompt = (
                 f"VAGA: {contexto_vaga[:150]}\n\n"
-                f"PERGUNTA DO FORMULÁRIO:\n\"{pergunta}\"\n"
+                f'PERGUNTA DO FORMULÁRIO:\n"{pergunta}"\n'
                 f"{aviso_ingles}\n"
                 f"ATENÇÃO: Este é um campo de TEXTO LIVRE. Responda com palavras, NÃO com números.\n"
                 f"Responda com base no perfil do candidato.\n"
@@ -654,7 +758,7 @@ def _ia_resolver_campo(campo: dict, contexto_vaga: str, modo_forcado: bool = Fal
     raw = chamar_llm(
         messages=[
             {"role": "system", "content": _get_system_form()},
-            {"role": "user",   "content": prompt},
+            {"role": "user", "content": prompt},
         ],
         max_tokens=500,
         temperature=0.0 if not modo_forcado else 0.2,
@@ -668,8 +772,17 @@ def _ia_resolver_campo(campo: dict, contexto_vaga: str, modo_forcado: bool = Fal
         if re.match(r"^FINAL\s*:", linha, re.IGNORECASE):
             resposta_str = re.sub(r"^FINAL\s*:\s*", "", linha, flags=re.IGNORECASE).strip()
             resposta_str = resposta_str.strip("\"' <>")
-            placeholders = {"numero", "número", "numero da opcao", "número da opção",
-                            "resposta", "texto", "valor", "<número>", "<resposta>"}
+            placeholders = {
+                "numero",
+                "número",
+                "numero da opcao",
+                "número da opção",
+                "resposta",
+                "texto",
+                "valor",
+                "<número>",
+                "<resposta>",
+            }
             if resposta_str.lower() in placeholders:
                 resposta_str = ""
             break
@@ -696,7 +809,8 @@ def _ia_resolver_campo(campo: dict, contexto_vaga: str, modo_forcado: bool = Fal
         # Nenhum índice válido — tenta match por texto
         resp_lower = resposta_str.lower()
         matches = [
-            j for j, opt in enumerate(opcoes)
+            j
+            for j, opt in enumerate(opcoes)
             if (opt["texto"].lower() if isinstance(opt, dict) else opt.lower()) in resp_lower
         ]
         return matches if matches else None
@@ -707,7 +821,9 @@ def _ia_resolver_campo(campo: dict, contexto_vaga: str, modo_forcado: bool = Fal
             return "PULAR"
         # Valida: campo texto NÃO deve retornar apenas um número (seria índice de select)
         if re.match(r"^\d+$", resposta_str.strip()) and not modo_forcado:
-            log_warn(f"      [IA] Campo TEXTO retornou número puro '{resposta_str}' — suspeito, rejeitando")
+            log_warn(
+                f"      [IA] Campo TEXTO retornou número puro '{resposta_str}' — suspeito, rejeitando"
+            )
             return None
         return resposta_str
 
@@ -722,7 +838,7 @@ def _ia_resolver_campo(campo: dict, contexto_vaga: str, modo_forcado: bool = Fal
         idx = int(m.group(1))
         if 0 <= idx < len(opcoes):
             return idx
-        log_warn(f"      [IA] idx={idx} fora do range 0-{len(opcoes)-1}")
+        log_warn(f"      [IA] idx={idx} fora do range 0-{len(opcoes) - 1}")
 
     r_lower = resposta_str.lower().strip()
     for j, opt in enumerate(opcoes):
@@ -737,10 +853,14 @@ def _ia_resolver_campo(campo: dict, contexto_vaga: str, modo_forcado: bool = Fal
 
 
 def ia_gerar_carta(titulo: str, empresa: str, descricao: str) -> str:
-    lang = "em inglês" if any(
-        w in descricao.lower()
-        for w in ["required", "experience", "skills", "must", "responsibilities"]
-    ) else "em português"
+    lang = (
+        "em inglês"
+        if any(
+            w in descricao.lower()
+            for w in ["required", "experience", "skills", "must", "responsibilities"]
+        )
+        else "em português"
+    )
 
     prompt = (
         f"Escreva uma carta de apresentação {lang} para a candidatura abaixo.\n\n"
@@ -779,8 +899,18 @@ def ia_gerar_carta(titulo: str, empresa: str, descricao: str) -> str:
         log_err(f"  Carta falhou: {exc} — usando fallback")
         techs = [
             t.capitalize()
-            for t in ["python", "django", "react", "php", "javascript", "typescript", "docker", "node"]
-            if t in descricao.lower() and t in " ".join(CONFIG.get("tecnologias", {}).keys()).lower()
+            for t in [
+                "python",
+                "django",
+                "react",
+                "php",
+                "javascript",
+                "typescript",
+                "docker",
+                "node",
+            ]
+            if t in descricao.lower()
+            and t in " ".join(CONFIG.get("tecnologias", {}).keys()).lower()
         ][:4] or ["Python", "Django", "React"]
         return (
             f"Atuo como desenvolvedor full stack com foco em {', '.join(techs[:2])} no backend "
@@ -803,15 +933,26 @@ def ia_gerar_carta(titulo: str, empresa: str, descricao: str) -> str:
 # ═══════════════════════════════════════════════════════════════
 
 
-def chamar_llm(prompt: str, max_tokens: int = 400, temperature: float = 0.1) -> str:
+def chamar_llm(
+    prompt: str | None = None,
+    max_tokens: int = 400,
+    temperature: float = 0.1,
+    *,
+    messages: list[dict] | None = None,
+) -> str:
     """LLM do Indeed: somente provedores cadastrados na UI (config.yaml → ia).
 
-    O roteador (common.llm.chamar_ia) tenta o provedor ativo e os demais em
-    ordem de cadastro; sem cadastro, ou todos falharem, levanta LLMError."""
+    Aceita `prompt` (texto simples, comportamento original) ou `messages`
+    (lista de dicts {role, content}) — quando `messages` é dado, ele
+    prevalece e é encaminhado completo ao roteador (system separado no
+    endpoint anthropic). O roteador (common.llm.chamar_ia) tenta o
+    provedor ativo e os demais em ordem de cadastro; sem cadastro, ou
+    todos falharem, levanta LLMError."""
     return _llm_lib.chamar_ia(
-        CONFIG, prompt,
+        CONFIG,
+        prompt,
+        messages=messages,
         temperatura=temperature,
         max_tokens=max_tokens,
         log_info=lambda m: log_info(m),
     )
-

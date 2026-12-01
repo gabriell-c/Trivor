@@ -83,43 +83,43 @@ load_dotenv()
 with open("config.yaml", encoding="utf-8") as _f:
     CONFIG: dict = yaml.safe_load(_f) or {}
 
-TZ                = ZoneInfo("America/Sao_Paulo")
+TZ = ZoneInfo("America/Sao_Paulo")
 if not CONFIG.get("candidato"):
     # Sem a seção 'candidato' o bot não sabe em nome de quem aplica —
     # falha limpa com motivo legível no log, não traceback de import.
     raise SystemExit("config.yaml sem a seção 'candidato' — edite a aba Perfil do Trivor")
-CANDIDATO         = CONFIG["candidato"]
+CANDIDATO = CONFIG["candidato"]
 # .get() com default em todas as seções: config sem um campo não derruba o
 # bot no import com traceback — a falha (se vier) aparece no fluxo, com
 # mensagem legível no log.
-DIVERSIDADE       = CONFIG.get("diversidade") or {}
-LOCALIZACAO       = CONFIG.get("localizacao") or {}
-_AUTOMACAO        = CONFIG.get("automacao") or {}
-MAX_POR_DIA       = int(_AUTOMACAO.get("max_candidaturas_por_dia", 10))
-DELAY_VAGAS       = float(_AUTOMACAO.get("delay_entre_vagas", 1.5))
-_resumes_cfg      = CONFIG.get("resumes") or {}
-_fullstack        = _resumes_cfg.get("fullstack")
+DIVERSIDADE = CONFIG.get("diversidade") or {}
+LOCALIZACAO = CONFIG.get("localizacao") or {}
+_AUTOMACAO = CONFIG.get("automacao") or {}
+MAX_POR_DIA = int(_AUTOMACAO.get("max_candidaturas_por_dia", 10))
+DELAY_VAGAS = float(_AUTOMACAO.get("delay_entre_vagas", 1.5))
+_resumes_cfg = CONFIG.get("resumes") or {}
+_fullstack = _resumes_cfg.get("fullstack")
 if not _fullstack:
     raise SystemExit("config.yaml sem 'resumes.fullstack' — o bot precisa do PDF do currículo")
-CURRICULO_PDF     = str(Path(_fullstack).resolve())
-_BUSCA            = CONFIG.get("busca") or {}
-PALAVRAS_CHAVE    = list(_BUSCA.get("palavras_chave") or [])
-PALAVRAS_EXCLUIR  = [p.lower() for p in _BUSCA.get("palavras_excluir", [])]
-SESSION_FILE      = Path("indeed_session.pkl")
-RELATORIO_DIR     = Path("relatorio")
+CURRICULO_PDF = str(Path(_fullstack).resolve())
+_BUSCA = CONFIG.get("busca") or {}
+PALAVRAS_CHAVE = list(_BUSCA.get("palavras_chave") or [])
+PALAVRAS_EXCLUIR = [p.lower() for p in _BUSCA.get("palavras_excluir", [])]
+SESSION_FILE = Path("indeed_session.pkl")
+RELATORIO_DIR = Path("relatorio")
 RELATORIO_DIR.mkdir(exist_ok=True)
-RELATORIO_FILE    = RELATORIO_DIR / "candidaturas.json"
+RELATORIO_FILE = RELATORIO_DIR / "candidaturas.json"
 
 
 # Dados sensíveis — lidos exclusivamente do .env, nunca do config.yaml
 _DOC_CPF = os.getenv("CANDIDATO_CPF", "")
-_DOC_RG  = os.getenv("CANDIDATO_RG",  "")
+_DOC_RG = os.getenv("CANDIDATO_RG", "")
 _DOC_CNH = os.getenv("CANDIDATO_CNH", "")
 
-_END_LOGRADOURO  = os.getenv("ENDERECO_LOGRADOURO",  "")
-_END_NUMERO      = os.getenv("ENDERECO_NUMERO",      "")
-_END_BAIRRO      = os.getenv("ENDERECO_BAIRRO",      "")
-_END_CEP         = os.getenv("ENDERECO_CEP",         "")
+_END_LOGRADOURO = os.getenv("ENDERECO_LOGRADOURO", "")
+_END_NUMERO = os.getenv("ENDERECO_NUMERO", "")
+_END_BAIRRO = os.getenv("ENDERECO_BAIRRO", "")
+_END_CEP = os.getenv("ENDERECO_CEP", "")
 _END_COMPLEMENTO = os.getenv("ENDERECO_COMPLEMENTO", "")
 
 
@@ -127,22 +127,39 @@ _END_COMPLEMENTO = os.getenv("ENDERECO_COMPLEMENTO", "")
 #  LOGGING
 # ═══════════════════════════════════════════════════════════════
 
+
 def _now_str() -> str:
     return datetime.now(TZ).strftime("%H:%M:%S")
+
 
 def log(msg: str, level: str = "INFO") -> None:
     print(f"[{_now_str()}] [{level}] {msg}")
 
-def log_ok(msg: str)   -> None: log(msg, "✅")
-def log_err(msg: str)  -> None: log(msg, "❌")
-def log_skip(msg: str) -> None: log(msg, "⏭️ ")
-def log_info(msg: str) -> None: log(msg, "ℹ️ ")
-def log_warn(msg: str) -> None: log(msg, "⚠️ ")
+
+def log_ok(msg: str) -> None:
+    log(msg, "✅")
+
+
+def log_err(msg: str) -> None:
+    log(msg, "❌")
+
+
+def log_skip(msg: str) -> None:
+    log(msg, "⏭️ ")
+
+
+def log_info(msg: str) -> None:
+    log(msg, "ℹ️ ")
+
+
+def log_warn(msg: str) -> None:
+    log(msg, "⚠️ ")
 
 
 # ═══════════════════════════════════════════════════════════════
 #  UTILS
 # ═══════════════════════════════════════════════════════════════
+
 
 def esperar(seconds: float, jitter: float = 0.3) -> None:
     time.sleep(max(0.2, seconds + random.uniform(-jitter * 0.5, jitter)))
@@ -150,6 +167,7 @@ def esperar(seconds: float, jitter: float = 0.3) -> None:
 
 def horario_ok() -> bool:
     return 3 <= datetime.now(TZ).hour <= 22
+
 
 # ═══════════════════════════════════════════════════════════════
 #  IA — LLM + PROMPTS + DETECÇÃO DE INGLÊS (em indeed_ia.py)
@@ -177,9 +195,11 @@ candidaturas_hoje = _rel.hoje
 #  DRIVER E SESSÃO
 # ═══════════════════════════════════════════════════════════════
 
+
 def _encontrar_brave() -> str | None:
     """Encontra o executável do Brave no sistema."""
     import platform
+
     sistema = platform.system()
     candidatos = []
 
@@ -220,8 +240,11 @@ def _novo_driver() -> Driver:
     driver.maximize_window()
     cdp_url = _cdp_url_do_driver(driver)
     pagelens.habilitar_leitor(cdp_url)
-    log_info(f"  🔎 Leitor estrutural: CDP {cdp_url}" if cdp_url
-             else "  🔎 Leitor estrutural: desligado (driver sem CDP)")
+    log_info(
+        f"  🔎 Leitor estrutural: CDP {cdp_url}"
+        if cdp_url
+        else "  🔎 Leitor estrutural: desligado (driver sem CDP)"
+    )
     return driver
 
 
@@ -297,10 +320,17 @@ def _carregar_sessao_completa(driver: Driver) -> bool:
 def _esta_bloqueado(driver: Driver) -> bool:
     with suppress(Exception):
         src = driver.page_source.lower()
-        return any(x in src for x in [
-            "ray id", "cf-browser-verification", "challenge-form",
-            "verificação de segurança", "just a moment", "enable javascript and cookies",
-        ])
+        return any(
+            x in src
+            for x in [
+                "ray id",
+                "cf-browser-verification",
+                "challenge-form",
+                "verificação de segurança",
+                "just a moment",
+                "enable javascript and cookies",
+            ]
+        )
     return False
 
 
@@ -313,10 +343,19 @@ def _esta_logado_indeed(driver: Driver) -> bool:
             "signin" not in url
             and "login" not in url
             and not _esta_bloqueado(driver)
-            and any(x in src for x in [
-                "minha conta", "my account", "perfil", "sair", "sign out",
-                "upload-resume", "dashboard", "candidaturas",
-            ])
+            and any(
+                x in src
+                for x in [
+                    "minha conta",
+                    "my account",
+                    "perfil",
+                    "sair",
+                    "sign out",
+                    "upload-resume",
+                    "dashboard",
+                    "candidaturas",
+                ]
+            )
         )
     return False
 
@@ -385,7 +424,9 @@ def fazer_login() -> Driver:
 
     driver.uc_open_with_reconnect("https://accounts.google.com/", reconnect_time=3)
     esperar(2)
-    if not _aguardar_login("   Pressione ENTER após logar no Google... ", lambda: _google_logado(driver)):
+    if not _aguardar_login(
+        "   Pressione ENTER após logar no Google... ", lambda: _google_logado(driver)
+    ):
         log_err("   Login no Google não detectado — reabra a janela, faça o login e rode de novo")
         with suppress(Exception):
             driver.quit()
@@ -412,7 +453,9 @@ def fazer_login() -> Driver:
         driver.uc_gui_click_captcha()
     esperar(2)
 
-    if not _aguardar_login("   Pressione ENTER após logar no Indeed... ", lambda: _esta_logado_indeed(driver)):
+    if not _aguardar_login(
+        "   Pressione ENTER após logar no Indeed... ", lambda: _esta_logado_indeed(driver)
+    ):
         log_err("   Login no Indeed não detectado — finalize o login na janela e rode de novo")
         with suppress(Exception):
             driver.quit()
@@ -428,6 +471,7 @@ def fazer_login() -> Driver:
 # ═══════════════════════════════════════════════════════════════
 #  HELPERS SELENIUM
 # ═══════════════════════════════════════════════════════════════
+
 
 def _js(driver: Driver, script: str, *args: Any) -> Any:
     with suppress(WebDriverException):
@@ -462,8 +506,12 @@ def _click(driver: Driver, el: Any) -> bool:
         _js(driver, "arguments[0].scrollIntoView({block:'center',behavior:'smooth'});", el)
         esperar(0.2)
     for attempt in [el.click, lambda: _js(driver, "arguments[0].click();", el)]:
-        with suppress(ElementClickInterceptedException, ElementNotInteractableException,
-                      StaleElementReferenceException, WebDriverException):
+        with suppress(
+            ElementClickInterceptedException,
+            ElementNotInteractableException,
+            StaleElementReferenceException,
+            WebDriverException,
+        ):
             attempt()
             return True
     return False
@@ -479,7 +527,9 @@ def _fill(driver: Driver, el: Any, text: str) -> bool:
             esperar(0.1)
 
     with suppress(Exception):
-        _js(driver, """
+        _js(
+            driver,
+            """
             var el = arguments[0];
             var proto = el.tagName === 'TEXTAREA'
                 ? window.HTMLTextAreaElement.prototype
@@ -489,7 +539,9 @@ def _fill(driver: Driver, el: Any, text: str) -> bool:
             else { el.value = ''; }
             el.dispatchEvent(new Event('input',  {bubbles:true}));
             el.dispatchEvent(new Event('change', {bubbles:true}));
-        """, el)
+        """,
+            el,
+        )
         esperar(0.1)
 
     with suppress(Exception):
@@ -503,7 +555,9 @@ def _fill(driver: Driver, el: Any, text: str) -> bool:
         return True
 
     with suppress(Exception):
-        _js(driver, """
+        _js(
+            driver,
+            """
             var el = arguments[0], val = arguments[1];
             var proto = el.tagName === 'TEXTAREA'
                 ? window.HTMLTextAreaElement.prototype
@@ -515,7 +569,10 @@ def _fill(driver: Driver, el: Any, text: str) -> bool:
             el.dispatchEvent(new Event('input',  {bubbles:true}));
             el.dispatchEvent(new Event('change', {bubbles:true}));
             el.dispatchEvent(new Event('blur',   {bubbles:true}));
-        """, el, text)
+        """,
+            el,
+            text,
+        )
         esperar(0.2)
         val = (el.get_attribute("value") or "").strip()
         if val == text.strip():
@@ -553,7 +610,7 @@ def _src(driver: Driver) -> str:
 
 
 def _scroll_suave(driver: Driver) -> None:
-    _js(driver, f"window.scrollBy({{top:{random.randint(200,500)},behavior:'smooth'}})")
+    _js(driver, f"window.scrollBy({{top:{random.randint(200, 500)},behavior:'smooth'}})")
     esperar(0.5)
 
 
@@ -561,9 +618,12 @@ def _scroll_suave(driver: Driver) -> None:
 #  LABEL DE CAMPO
 # ═══════════════════════════════════════════════════════════════
 
+
 def _campo_visivel(driver: Driver, el: Any) -> bool:
     try:
-        visivel = _js(driver, """
+        visivel = _js(
+            driver,
+            """
             (function(el) {
                 if (!el) return false;
                 var node = el;
@@ -575,7 +635,9 @@ def _campo_visivel(driver: Driver, el: Any) -> bool:
                 }
                 return true;
             })(arguments[0])
-        """, el)
+        """,
+            el,
+        )
         if visivel is None:
             return True
         return bool(visivel)
@@ -704,6 +766,7 @@ _LABEL_RADIO_OPTION_SCRIPT = r"""
 })(arguments[0])
 """
 
+
 def obter_label(driver: Driver, el: Any) -> str:
     result = _js(driver, _LABEL_SCRIPT, el)
     return (result or "").strip()
@@ -774,6 +837,7 @@ _CAPTCHA_RESOLVED_SCRIPT = """
 })()
 """
 
+
 def tem_captcha(driver: Driver) -> bool:
     with suppress(Exception):
         resultado = _js(driver, _CAPTCHA_IFRAME_SCRIPT)
@@ -824,14 +888,14 @@ def aguardar_resolucao_captcha(driver: Driver, timeout: int = 240) -> bool:
                 esperar(1.5)
                 return True
             if _captcha_foi_resolvido(driver):
-                log_ok(f"  ✅ Captcha resolvido em {elapsed+1}s")
+                log_ok(f"  ✅ Captcha resolvido em {elapsed + 1}s")
                 esperar(1.5)
                 return True
             if verificar_enviada(driver):
                 log_ok("  ✅ Candidatura enviada automaticamente após captcha!")
                 return True
         if elapsed % 20 == 19:
-            log_warn(f"  ⏳ Aguardando resolução... ({elapsed+1}/{timeout}s)")
+            log_warn(f"  ⏳ Aguardando resolução... ({elapsed + 1}/{timeout}s)")
 
     log_err(f"  ❌ Timeout: captcha não resolvido em {timeout}s — abortando vaga")
     return False
@@ -842,6 +906,7 @@ def aguardar_resolucao_captcha(driver: Driver, timeout: int = 240) -> bool:
 # ═══════════════════════════════════════════════════════════════
 
 _TEXTOS_DESCARTAR = ["descartar", "discard", "leave", "sair sem salvar", "exit without saving"]
+
 
 def fechar_popup_saida(driver: Driver) -> bool:
     for btn in _all(driver, "button"):
@@ -881,15 +946,21 @@ _INDEED_APPLY_SELECTORS = [
     ".ia-IndeedApplyButton",
 ]
 
+
 def detectar_tipo_candidatura(driver: Driver) -> str:
     for sel in _INDEED_APPLY_SELECTORS:
         if _find(driver, sel, timeout=2):
             return "indeed_apply"
     src = _src(driver)
-    if any(x in src for x in [
-        "Candidate-se facilmente", "indeedApply",
-        "ia-IndeedApplyButton", "data-indeed-apply-widget",
-    ]):
+    if any(
+        x in src
+        for x in [
+            "Candidate-se facilmente",
+            "indeedApply",
+            "ia-IndeedApplyButton",
+            "data-indeed-apply-widget",
+        ]
+    ):
         return "indeed_apply"
     if "site da empresa" in src.lower():
         return "site_empresa"
@@ -899,6 +970,7 @@ def detectar_tipo_candidatura(driver: Driver) -> str:
 # ═══════════════════════════════════════════════════════════════
 #  BUSCA DE VAGAS
 # ═══════════════════════════════════════════════════════════════
+
 
 def extrair_vagas(driver: Driver, url: str) -> list[dict]:
     vagas: list[dict] = []
@@ -983,19 +1055,26 @@ def extrair_vagas(driver: Driver, url: str) -> list[dict]:
                         break
 
                 html_card = card.get_attribute("innerHTML") or ""
-                interna = any(x in html_card for x in [
-                    "Candidate-se facilmente", "indeedApply", "iaIcon",
-                ])
+                interna = any(
+                    x in html_card
+                    for x in [
+                        "Candidate-se facilmente",
+                        "indeedApply",
+                        "iaIcon",
+                    ]
+                )
 
-                vagas.append({
-                    "titulo": titulo,
-                    "empresa": empresa,
-                    "local": local,
-                    "url": f"https://br.indeed.com/viewjob?jk={jk}",
-                    "job_key": jk,
-                    "candidatura_interna": interna,
-                    "data_coleta": datetime.now().isoformat(),
-                })
+                vagas.append(
+                    {
+                        "titulo": titulo,
+                        "empresa": empresa,
+                        "local": local,
+                        "url": f"https://br.indeed.com/viewjob?jk={jk}",
+                        "job_key": jk,
+                        "candidatura_interna": interna,
+                        "data_coleta": datetime.now().isoformat(),
+                    }
+                )
 
             except (StaleElementReferenceException, WebDriverException):
                 continue
@@ -1012,10 +1091,26 @@ def filtrar_vaga(titulo: str) -> bool:
         return False
     t = titulo.lower()
     termos_aceitos = [
-        "desenvolvedor", "developer", "programador", "python", "react",
-        "django", "php", "javascript", "frontend", "backend", "fullstack",
-        "full stack", "web", "software", "sistemas", "júnior", "junior",
-        "dev", "estagiário", "estágio",
+        "desenvolvedor",
+        "developer",
+        "programador",
+        "python",
+        "react",
+        "django",
+        "php",
+        "javascript",
+        "frontend",
+        "backend",
+        "fullstack",
+        "full stack",
+        "web",
+        "software",
+        "sistemas",
+        "júnior",
+        "junior",
+        "dev",
+        "estagiário",
+        "estágio",
     ]
     if any(x in t for x in termos_aceitos):
         return True
@@ -1027,6 +1122,7 @@ def filtrar_vaga(titulo: str) -> bool:
 #  PREENCHIMENTO DE FORMULÁRIO
 # ═══════════════════════════════════════════════════════════════
 
+
 def _clicar_radio_react(driver: Driver, el: Any) -> bool:
     _js(driver, "arguments[0].scrollIntoView({block:'center'});", el)
     esperar(0.2)
@@ -1036,18 +1132,22 @@ def _clicar_radio_react(driver: Driver, el: Any) -> bool:
     with suppress(Exception):
         rid = el.get_attribute("id") or ""
         if rid:
-            label = _js(driver, f'return document.querySelector(\'label[for="{rid}"]\');')
+            label = _js(driver, f"return document.querySelector('label[for=\"{rid}\"]');")
             if label:
                 _js(driver, "arguments[0].click();", label)
                 esperar(0.3)
                 if el.is_selected():
                     return True
     with suppress(Exception):
-        _js(driver, """
+        _js(
+            driver,
+            """
             var el = arguments[0];
             var ev = new MouseEvent('click', {bubbles:true, cancelable:true, view:window});
             el.dispatchEvent(ev);
-        """, el)
+        """,
+            el,
+        )
         esperar(0.3)
         if el.is_selected():
             return True
@@ -1064,23 +1164,37 @@ def _clicar_radio_react(driver: Driver, el: Any) -> bool:
 
 
 _TERMOS_NASCIMENTO = [
-    "nascimento", "data de nascimento", "data nasc", "nasc.",
-    "birth", "date of birth", "birthday", "born", "birth date",
-    "aniversário", "aniversario",
+    "nascimento",
+    "data de nascimento",
+    "data nasc",
+    "nasc.",
+    "birth",
+    "date of birth",
+    "birthday",
+    "born",
+    "birth date",
+    "aniversário",
+    "aniversario",
 ]
 
 _TERMOS_DATA_INICIO = [
-    "quando pode começar", "data de início", "início", "inicio",
-    "start date", "when can you start", "disponibilidade para início",
-    "disponibilidade de início", "data início",
+    "quando pode começar",
+    "data de início",
+    "início",
+    "inicio",
+    "start date",
+    "when can you start",
+    "disponibilidade para início",
+    "disponibilidade de início",
+    "data início",
 ]
 
 
 def _is_date_field(el: Any, label_hint: str = "") -> bool:
     with suppress(Exception):
         tipo = (el.get_attribute("type") or "").lower()
-        ph   = (el.get_attribute("placeholder") or "").upper()
-        eid  = (el.get_attribute("id") or "").lower()
+        ph = (el.get_attribute("placeholder") or "").upper()
+        eid = (el.get_attribute("id") or "").lower()
         return (
             tipo == "date"
             or "DD/MM" in ph
@@ -1122,7 +1236,9 @@ def _formatar_data_para_input(driver: Driver, el: Any, valor_ddmmaaaa: str) -> b
 
         # Estratégia 1: setter nativo React-friendly
         with suppress(Exception):
-            _js(driver, """
+            _js(
+                driver,
+                """
                 var el=arguments[0], v=arguments[1];
                 el.scrollIntoView({block:'center'}); el.focus();
                 var s=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;
@@ -1130,7 +1246,10 @@ def _formatar_data_para_input(driver: Driver, el: Any, valor_ddmmaaaa: str) -> b
                 ['input','change','blur'].forEach(function(t){
                     el.dispatchEvent(new Event(t,{bubbles:true}));
                 });
-            """, el, valor_iso)
+            """,
+                el,
+                valor_iso,
+            )
             esperar(0.4)
             if (el.get_attribute("value") or "").strip():
                 return True
@@ -1170,7 +1289,9 @@ def _formatar_data_para_input(driver: Driver, el: Any, valor_ddmmaaaa: str) -> b
         # Campo de texto comum com máscara de data
         # Estratégia 1: setter
         with suppress(Exception):
-            _js(driver, """
+            _js(
+                driver,
+                """
                 var el=arguments[0], v=arguments[1];
                 el.scrollIntoView({block:'center'}); el.focus();
                 var s=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;
@@ -1178,7 +1299,10 @@ def _formatar_data_para_input(driver: Driver, el: Any, valor_ddmmaaaa: str) -> b
                 ['input','change','blur'].forEach(function(t){
                     el.dispatchEvent(new Event(t,{bubbles:true}));
                 });
-            """, el, valor_ddmmaaaa)
+            """,
+                el,
+                valor_ddmmaaaa,
+            )
             esperar(0.4)
             if (el.get_attribute("value") or "").strip():
                 return True
@@ -1228,6 +1352,15 @@ def _preencher_data(driver: Driver, el: Any, label: str) -> bool:
     return ok
 
 
+# As labels/opções que o portal React do Indeed expõe às vezes trazem um ID
+# interno obfusado com cara de ":r0abc1p2:" (lixo de fiber/portal) colado no
+# texto. Quando isso aparece no "texto" legível, o texto é tratado como
+# ilegível e a extração de label muda de estratégia (ou a opção é pulada).
+# Premissa (assumida): o padrão `:r<alphanum>[p]?:` só aparece nesse lixo e
+# NUNCA numa label legível por humano — por isso serve de detector seguro.
+_REACT_OBFUSCADO = re.compile(r":r[0-9a-z]+[p]?:")
+
+
 def preencher_campos(
     driver: Driver,
     titulo: str,
@@ -1241,18 +1374,19 @@ def preencher_campos(
     """
     ctx = f"Cargo: {titulo} | Empresa: {empresa} | {descricao[:200]}"
 
-    campos_ia:     list[dict]       = []
-    elementos:     dict[str, tuple] = {}
-    nomes_vistos:  set[str]         = set()
-    campos_vistos: set[str]         = set()
+    campos_ia: list[dict] = []
+    elementos: dict[str, tuple] = {}
+    nomes_vistos: set[str] = set()
+    campos_vistos: set[str] = set()
 
     _habilitado = False
     for _t in range(30):
         esperar(0.5)
         try:
-            els = driver.find_elements(By.CSS_SELECTOR,
+            els = driver.find_elements(
+                By.CSS_SELECTOR,
                 ".ia-Questions-item input:not([disabled]), "
-                ".ia-Questions-item textarea:not([disabled])"
+                ".ia-Questions-item textarea:not([disabled])",
             )
             if els:
                 _habilitado = True
@@ -1268,7 +1402,9 @@ def preencher_campos(
     if not containers:
         containers = _all(driver, "[data-testid^='input-q_']")
     if not containers:
-        containers = [driver.find_element(By.TAG_NAME, "main")] if _find(driver, "main", timeout=2) else []
+        containers = (
+            [driver.find_element(By.TAG_NAME, "main")] if _find(driver, "main", timeout=2) else []
+        )
 
     log_info(f"  {len(containers)} container(s) de pergunta encontrados")
 
@@ -1293,15 +1429,25 @@ def preencher_campos(
                     wrapper = container.find_element(By.CSS_SELECTOR, '[data-testid^="input-q_"]')
                     testid = wrapper.get_attribute("data-testid") or ""
                     if testid:
-                        lbl_span = container.find_element(By.CSS_SELECTOR, f'[data-testid="{testid}-label"]')
-                        t = " ".join((lbl_span.get_attribute("textContent") or "").split()).rstrip("*").strip()
+                        lbl_span = container.find_element(
+                            By.CSS_SELECTOR, f'[data-testid="{testid}-label"]'
+                        )
+                        t = (
+                            " ".join((lbl_span.get_attribute("textContent") or "").split())
+                            .rstrip("*")
+                            .strip()
+                        )
                         if t and len(t) > 2:
                             lbl_container = t
 
             if not lbl_container:
                 with suppress(Exception):
                     legend = container.find_element(By.TAG_NAME, "legend")
-                    t = " ".join((legend.get_attribute("textContent") or "").split()).rstrip("*").strip()
+                    t = (
+                        " ".join((legend.get_attribute("textContent") or "").split())
+                        .rstrip("*")
+                        .strip()
+                    )
                     if t and len(t) > 2:
                         lbl_container = t
 
@@ -1316,7 +1462,9 @@ def preencher_campos(
             # Se o container tem label de data (nascimento, início, etc.) mas
             # nenhum input será capturado pelos seletores normais,
             # tenta encontrar e preencher qualquer input diretamente agora.
-            if lbl_container and (_label_eh_nascimento(lbl_container) or _label_eh_data_inicio(lbl_container)):
+            if lbl_container and (
+                _label_eh_nascimento(lbl_container) or _label_eh_data_inicio(lbl_container)
+            ):
                 todos_inputs_container = container.find_elements(By.CSS_SELECTOR, "input")
                 for inp in todos_inputs_container:
                     with suppress(Exception):
@@ -1326,15 +1474,18 @@ def preencher_campos(
                             continue
                         if not _campo_visivel(driver, inp):
                             continue
-                        log_info(f"    [DATA-FALLBACK] label='{lbl_container[:50]}' type={inp_type}")
+                        log_info(
+                            f"    [DATA-FALLBACK] label='{lbl_container[:50]}' type={inp_type}"
+                        )
                         _preencher_data(driver, inp, lbl_container)
                         if inp_name:
                             campos_vistos.add(inp_name)
                         break  # apenas o primeiro input útil do container
 
-            for el in container.find_elements(By.CSS_SELECTOR,
+            for el in container.find_elements(
+                By.CSS_SELECTOR,
                 "input[type='text'],input[type='email'],input[type='tel'],"
-                "input[type='number'],input[type='url'],input[type='date']"
+                "input[type='number'],input[type='url'],input[type='date']",
             ):
                 with suppress(Exception):
                     name = el.get_attribute("name") or ""
@@ -1373,9 +1524,7 @@ def preencher_campos(
                     lbl = lbl_container or obter_label(driver, el) or name
 
                     if _contem_pergunta_filiacao(lbl):
-                        raise _PerguntaFiliacaoDetectada(
-                            f"Textarea com filiação: '{lbl[:80]}'"
-                        )
+                        raise _PerguntaFiliacaoDetectada(f"Textarea com filiação: '{lbl[:80]}'")
 
                     if name:
                         campos_vistos.add(name)
@@ -1393,7 +1542,11 @@ def preencher_campos(
                         continue
                     nomes_vistos.add(name)
 
-                    lbl_grupo = lbl_container or (_js(driver, _LABEL_RADIO_GROUP_SCRIPT, name) or "").strip() or name
+                    lbl_grupo = (
+                        lbl_container
+                        or (_js(driver, _LABEL_RADIO_GROUP_SCRIPT, name) or "").strip()
+                        or name
+                    )
 
                     if _contem_pergunta_filiacao(lbl_grupo):
                         raise _PerguntaFiliacaoDetectada(
@@ -1415,33 +1568,39 @@ def preencher_campos(
 
                             # Se o script retornou o próprio ID (React garbage) ou vazio,
                             # tenta estratégias alternativas
-                            if not txt or txt == rid or re.search(r":r[0-9a-z]+[p]?:", txt):
+                            if not txt or txt == rid or _REACT_OBFUSCADO.search(txt):
                                 # Estratégia 2: aria-label no próprio input
                                 txt = (r.get_attribute("aria-label") or "").strip()
 
-                            if not txt or re.search(r":r[0-9a-z]+[p]?:", txt):
+                            if not txt or _REACT_OBFUSCADO.search(txt):
                                 # Estratégia 3: label[for=rid] via Selenium direto
                                 with suppress(Exception):
                                     lbl_el = container.find_element(
                                         By.CSS_SELECTOR, f"label[for='{rid}']"
                                     )
                                     # Clona sem inputs para pegar só o texto
-                                    t = _js(driver, """
+                                    t = _js(
+                                        driver,
+                                        """
                                         var l = arguments[0].cloneNode(true);
                                         l.querySelectorAll('input,svg,span[class*="icon"]').forEach(function(e){e.remove();});
                                         return (l.innerText || l.textContent || '').replace(/\\s+/g,' ').trim();
-                                    """, lbl_el)
-                                    if t and not re.search(r":r[0-9a-z]+[p]?:", t):
+                                    """,
+                                        lbl_el,
+                                    )
+                                    if t and not _REACT_OBFUSCADO.search(t):
                                         txt = t.strip()
 
-                            if not txt or re.search(r":r[0-9a-z]+[p]?:", txt):
+                            if not txt or _REACT_OBFUSCADO.search(txt):
                                 # Estratégia 4: usar o value do input como label (limpo)
                                 # Ex: value="Masculino" → texto "Masculino"
                                 txt = val.strip()
 
-                            if not txt or re.search(r":r[0-9a-z]+[p]?:", txt):
+                            if not txt or _REACT_OBFUSCADO.search(txt):
                                 # Último recurso: pula essa opção
-                                log_warn(f"      [RADIO OPT] ID={rid} — label ilegível, pulando opção")
+                                log_warn(
+                                    f"      [RADIO OPT] ID={rid} — label ilegível, pulando opção"
+                                )
                                 continue
 
                             opcoes.append({"el": r, "texto": txt, "value": val})
@@ -1450,12 +1609,14 @@ def preencher_campos(
                         continue
 
                     cid = f"r_{len(campos_ia)}"
-                    campos_ia.append({
-                        "id": cid,
-                        "tipo": "radio",
-                        "pergunta": lbl_grupo,
-                        "opcoes": [o["texto"] for o in opcoes],
-                    })
+                    campos_ia.append(
+                        {
+                            "id": cid,
+                            "tipo": "radio",
+                            "pergunta": lbl_grupo,
+                            "opcoes": [o["texto"] for o in opcoes],
+                        }
+                    )
                     elementos[cid] = ("radio", opcoes, name)
 
             for sel_el in container.find_elements(By.CSS_SELECTOR, "select"):
@@ -1471,30 +1632,34 @@ def preencher_campos(
                     lbl = lbl_container or obter_label(driver, sel_el) or name
 
                     if _contem_pergunta_filiacao(lbl):
-                        raise _PerguntaFiliacaoDetectada(
-                            f"Select com filiação: '{lbl[:80]}'"
-                        )
+                        raise _PerguntaFiliacaoDetectada(f"Select com filiação: '{lbl[:80]}'")
 
                     opts = sel_el.find_elements(By.TAG_NAME, "option")
                     validas = [
                         {"value": o.get_attribute("value"), "texto": _txt(o)}
                         for o in opts
                         if (o.get_attribute("value") or "")
-                        and _txt(o).lower() not in [
-                            "selecione uma opção", "select an option",
-                            "selecione", "select", "",
+                        and _txt(o).lower()
+                        not in [
+                            "selecione uma opção",
+                            "select an option",
+                            "selecione",
+                            "select",
+                            "",
                         ]
                     ]
                     if not validas:
                         continue
                     log_info(f"    [SELECT] '{lbl[:70]}'")
                     cid = f"s_{len(campos_ia)}"
-                    campos_ia.append({
-                        "id": cid,
-                        "tipo": "select",
-                        "pergunta": lbl,
-                        "opcoes": [o["texto"] for o in validas],
-                    })
+                    campos_ia.append(
+                        {
+                            "id": cid,
+                            "tipo": "select",
+                            "pergunta": lbl,
+                            "opcoes": [o["texto"] for o in validas],
+                        }
+                    )
                     elementos[cid] = ("select", sel_el, validas)
 
             for cb in container.find_elements(By.CSS_SELECTOR, "input[type='checkbox']"):
@@ -1534,28 +1699,32 @@ def preencher_campos(
                             txt_cb = (_js(driver, _LABEL_RADIO_OPTION_SCRIPT, cid_el) or "").strip()
 
                             # Estratégia 2: aria-label
-                            if not txt_cb or re.search(r":r[0-9a-z]+[p]?:", txt_cb):
+                            if not txt_cb or _REACT_OBFUSCADO.search(txt_cb):
                                 txt_cb = (c_el.get_attribute("aria-label") or "").strip()
 
                             # Estratégia 3: label[for=id] via Selenium
-                            if not txt_cb or re.search(r":r[0-9a-z]+[p]?:", txt_cb):
+                            if not txt_cb or _REACT_OBFUSCADO.search(txt_cb):
                                 with suppress(Exception):
                                     lbl_el = container.find_element(
                                         By.CSS_SELECTOR, f"label[for='{cid_el}']"
                                     )
-                                    t = _js(driver, """
+                                    t = _js(
+                                        driver,
+                                        """
                                         var l = arguments[0].cloneNode(true);
                                         l.querySelectorAll('input,svg,span[class*="icon"]').forEach(function(e){e.remove();});
                                         return (l.innerText || l.textContent || '').replace(/\\s+/g,' ').trim();
-                                    """, lbl_el)
-                                    if t and not re.search(r":r[0-9a-z]+[p]?:", t):
+                                    """,
+                                        lbl_el,
+                                    )
+                                    if t and not _REACT_OBFUSCADO.search(t):
                                         txt_cb = t.strip()
 
                             # Estratégia 4: value como fallback
-                            if not txt_cb or re.search(r":r[0-9a-z]+[p]?:", txt_cb):
+                            if not txt_cb or _REACT_OBFUSCADO.search(txt_cb):
                                 txt_cb = val_cb.strip()
 
-                            if not txt_cb or re.search(r":r[0-9a-z]+[p]?:", txt_cb):
+                            if not txt_cb or _REACT_OBFUSCADO.search(txt_cb):
                                 continue
 
                             opcoes_cb.append({"el": c_el, "texto": txt_cb, "value": val_cb})
@@ -1564,12 +1733,14 @@ def preencher_campos(
                         continue
 
                     cid = f"cb_{len(campos_ia)}"
-                    campos_ia.append({
-                        "id":      cid,
-                        "tipo":    "checkbox",
-                        "pergunta": lbl_grupo,
-                        "opcoes":  [o["texto"] for o in opcoes_cb],
-                    })
+                    campos_ia.append(
+                        {
+                            "id": cid,
+                            "tipo": "checkbox",
+                            "pergunta": lbl_grupo,
+                            "opcoes": [o["texto"] for o in opcoes_cb],
+                        }
+                    )
                     elementos[cid] = ("checkbox", opcoes_cb, name)
 
         except (_PerguntaFiliacaoDetectada, _FormularioEmIngles):
@@ -1592,14 +1763,17 @@ def preencher_campos(
     if sem_rotulo:
         desc = pagelens.resumo_campos(driver)
         gotas = pagelens.agente_rotulos(
-            desc, ctx,
+            desc,
+            ctx,
             chamar=lambda prompt, max_tokens=500: chamar_llm(
                 prompt,
-                max_tokens=max_tokens, temperature=0.1,
+                max_tokens=max_tokens,
+                temperature=0.1,
             ),
             log=log_info,
         )
         if gotas:
+
             def chave_do_campo(cid: str) -> str:
                 item = elementos[cid]
                 if item[0] == "select":  # select não guarda name na tupla
@@ -1614,8 +1788,10 @@ def preencher_campos(
                 if rotulo:
                     campo["pergunta"] = rotulo
                     resolvidos += 1
-            log_info(f"  [rotulos] {resolvidos}/{len(sem_rotulo)} campo(s) sem rótulo → "
-                     f"pergunta inferida pelo LLM")
+            log_info(
+                f"  [rotulos] {resolvidos}/{len(sem_rotulo)} campo(s) sem rótulo → "
+                f"pergunta inferida pelo LLM"
+            )
 
     # ia_processar_formulario já faz a checagem de idioma internamente
     respostas = ia_processar_formulario(campos_ia, ctx)
@@ -1625,7 +1801,7 @@ def preencher_campos(
         return
 
     for campo in campos_ia:
-        cid  = campo["id"]
+        cid = campo["id"]
         resp = respostas.get(cid)
 
         if resp is None:
@@ -1638,10 +1814,9 @@ def preencher_campos(
 
         tipo_el = info[0]
 
-        with suppress(StaleElementReferenceException, WebDriverException, Exception):
-
+        with suppress(StaleElementReferenceException, WebDriverException, TimeoutException):
             if tipo_el in ("texto", "textarea"):
-                el  = info[1]
+                el = info[1]
                 val = str(resp).strip()
 
                 if not val or val.upper() == "PULAR":
@@ -1662,19 +1837,23 @@ def preencher_campos(
                     if 0 <= idx < len(opcoes):
                         opt_el = opcoes[idx]["el"]
                         _clicar_radio_react(driver, opt_el)
-                        log_ok(f"    🔘 '{campo['pergunta'][:50]}' → {idx}: '{opcoes[idx]['texto'][:40]}'")
+                        log_ok(
+                            f"    🔘 '{campo['pergunta'][:50]}' → {idx}: '{opcoes[idx]['texto'][:40]}'"
+                        )
                 except (ValueError, TypeError) as exc:
                     log_warn(f"    Radio erro: {exc} | resp={resp!r}")
 
             elif tipo_el == "select":
-                sel_el  = info[1]
+                sel_el = info[1]
                 validas = info[2]
                 try:
                     idx = int(resp)
                     if 0 <= idx < len(validas):
                         _js(driver, "arguments[0].scrollIntoView({block:'center'});", sel_el)
                         Select(sel_el).select_by_value(validas[idx]["value"])
-                        log_ok(f"    📋 '{campo['pergunta'][:50]}' → {idx}: '{validas[idx]['texto'][:40]}'")
+                        log_ok(
+                            f"    📋 '{campo['pergunta'][:50]}' → {idx}: '{validas[idx]['texto'][:40]}'"
+                        )
                         esperar(0.25)
                 except (ValueError, TypeError) as exc:
                     log_warn(f"    Select erro: {exc} | resp={resp!r}")
@@ -1703,9 +1882,12 @@ def preencher_campos(
                     if not indices_a_marcar:
                         resp_lower = resp.lower()
                         for j, opt in enumerate(opcoes_cb):
-                            if opt["texto"].lower() in resp_lower or resp_lower in opt["texto"].lower():
+                            if (
+                                opt["texto"].lower() in resp_lower
+                                or resp_lower in opt["texto"].lower()
+                            ):
                                 indices_a_marcar.append(j)
-                elif isinstance(resp, (int, float)):
+                elif isinstance(resp, int | float):
                     idx = int(resp)
                     if 0 <= idx < len(opcoes_cb):
                         indices_a_marcar.append(idx)
@@ -1718,13 +1900,16 @@ def preencher_campos(
                     with suppress(Exception):
                         if 0 <= idx < len(opcoes_cb):
                             _click(driver, opcoes_cb[idx]["el"])
-                            log_ok(f"    ☑ '{campo['pergunta'][:50]}' → [{idx}] '{opcoes_cb[idx]['texto'][:40]}'")
+                            log_ok(
+                                f"    ☑ '{campo['pergunta'][:50]}' → [{idx}] '{opcoes_cb[idx]['texto'][:40]}'"
+                            )
                             esperar(0.2)
 
 
 # ═══════════════════════════════════════════════════════════════
 #  NAVEGAÇÃO POR ETAPAS
 # ═══════════════════════════════════════════════════════════════
+
 
 def _clicar_botao_texto(driver: Driver, *textos: str, excluir: list[str] | None = None) -> bool:
     excluir = excluir or []
@@ -1742,15 +1927,44 @@ def _clicar_botao_texto(driver: Driver, *textos: str, excluir: list[str] | None 
     return False
 
 
-_CONTINUAR_TEXTOS  = ["continuar", "continue", "próximo", "next",
-                      "salvar e continuar", "save and continue", "avançar", "advance",
-                      "verificar candidatura", "verificar sua candidatura",
-                      "review your application", "review application"]
-_CONTINUAR_EXCLUIR = ["fechar", "close", "exit", "sair", "salvar e fechar",
-                      "save and close", "voltar", "back", "cancelar", "cancel",
-                      "ver descrição", "ver menos", "ver mais", "descrição completa",
-                      "show more", "show less", "see more", "see less",
-                      "denunciar", "report", "compartilhar", "share"]
+_CONTINUAR_TEXTOS = [
+    "continuar",
+    "continue",
+    "próximo",
+    "next",
+    "salvar e continuar",
+    "save and continue",
+    "avançar",
+    "advance",
+    "verificar candidatura",
+    "verificar sua candidatura",
+    "review your application",
+    "review application",
+]
+_CONTINUAR_EXCLUIR = [
+    "fechar",
+    "close",
+    "exit",
+    "sair",
+    "salvar e fechar",
+    "save and close",
+    "voltar",
+    "back",
+    "cancelar",
+    "cancel",
+    "ver descrição",
+    "ver menos",
+    "ver mais",
+    "descrição completa",
+    "show more",
+    "show less",
+    "see more",
+    "see less",
+    "denunciar",
+    "report",
+    "compartilhar",
+    "share",
+]
 
 
 def clicar_continuar(driver: Driver) -> bool:
@@ -1788,12 +2002,31 @@ def clicar_continuar(driver: Driver) -> bool:
 
     # Estratégia 3: último botão visível e habilitado da página
     with suppress(Exception):
-        _EXCLUIR_JS = ["fechar", "close", "voltar", "back", "cancelar", "cancel",
-                       "ver descrição", "ver menos", "ver mais", "descrição completa",
-                       "show more", "show less", "see more", "see less",
-                       "denunciar", "report", "compartilhar", "share", "sair", "exit"]
+        _EXCLUIR_JS = [
+            "fechar",
+            "close",
+            "voltar",
+            "back",
+            "cancelar",
+            "cancel",
+            "ver descrição",
+            "ver menos",
+            "ver mais",
+            "descrição completa",
+            "show more",
+            "show less",
+            "see more",
+            "see less",
+            "denunciar",
+            "report",
+            "compartilhar",
+            "share",
+            "sair",
+            "exit",
+        ]
         botoes = [
-            b for b in _all(driver, "button")
+            b
+            for b in _all(driver, "button")
             if b.is_displayed()
             and b.is_enabled()
             and not any(e in (_txt(b) or "").lower() for e in _EXCLUIR_JS)
@@ -1802,10 +2035,20 @@ def clicar_continuar(driver: Driver) -> bool:
         if botoes:
             ultimo = botoes[-1]
             txt_ultimo = (_txt(ultimo) or "").lower()
-            palavras_acao = ["continuar", "continue", "próximo", "next",
-                             "avançar", "enviar", "submit", "salvar", "save",
-                             "verificar candidatura", "verificar sua candidatura",
-                             "review"]
+            palavras_acao = [
+                "continuar",
+                "continue",
+                "próximo",
+                "next",
+                "avançar",
+                "enviar",
+                "submit",
+                "salvar",
+                "save",
+                "verificar candidatura",
+                "verificar sua candidatura",
+                "review",
+            ]
             if any(p in txt_ultimo for p in palavras_acao):
                 if _click(driver, ultimo):
                     log_info(f"  [continuar] clicou último botão: '{txt_ultimo[:40]}'")
@@ -1813,7 +2056,9 @@ def clicar_continuar(driver: Driver) -> bool:
                     return True
 
     # Estratégia 4: JS — clica no primeiro button[type=submit] ou último button válido
-    clicou = _js(driver, """
+    clicou = _js(
+        driver,
+        """
         var EXCLUIR = ['fechar','close','voltar','back','cancelar','cancel',
                        'ver descrição','ver menos','ver mais','descrição completa',
                        'show more','show less','see more','see less',
@@ -1850,7 +2095,8 @@ def clicar_continuar(driver: Driver) -> bool:
             return 'last:' + last.txt;
         }
         return null;
-    """)
+    """,
+    )
 
     if clicou:
         log_info(f"  [continuar] clicou via JS: '{clicou}'")
@@ -1863,12 +2109,15 @@ def clicar_continuar(driver: Driver) -> bool:
     el = pagelens.achar(
         driver,
         seletores=[],  # estratégias 1–4 já testaram os conhecidos
-        objetivo=("o botão que AVANÇA para o próximo passo do formulário de "
-                  "candidatura (ex.: 'Continuar', 'Next', 'Apply', 'Review application'). "
-                  "NUNCA 'Voltar', 'Back', 'Fechar', 'Cancel', 'Salvar e fechar' ou 'Ver mais'."),
+        objetivo=(
+            "o botão que AVANÇA para o próximo passo do formulário de "
+            "candidatura (ex.: 'Continuar', 'Next', 'Apply', 'Review application'). "
+            "NUNCA 'Voltar', 'Back', 'Fechar', 'Cancel', 'Salvar e fechar' ou 'Ver mais'."
+        ),
         regras=perfil.perfil_compacta(CONFIG, limite=220),
         chamar=lambda prompt, max_tokens=260: chamar_llm(
-            prompt, max_tokens=max_tokens, temperature=0.05),
+            prompt, max_tokens=max_tokens, temperature=0.05
+        ),
         log=log_info,
     )
     if el is not None and _click(driver, el):
@@ -1927,7 +2176,9 @@ def etapa_carta(driver: Driver, carta: str) -> None:
             esperar(0.8)
             break
     else:
-        _clicar_botao_texto(driver, "escrever uma carta", "write a cover letter", "carta de apresentação")
+        _clicar_botao_texto(
+            driver, "escrever uma carta", "write a cover letter", "carta de apresentação"
+        )
         esperar(0.8)
 
     ta = _find(driver, "textarea[data-testid='cover-letter-radio-card-text-area']", timeout=4)
@@ -1978,7 +2229,9 @@ def _inserir_carta_na_revisao(driver: Driver, carta: str) -> bool:
     with suppress(Exception):
         driver.switch_to.default_content()
 
-    clicou = _js(driver, """
+    clicou = _js(
+        driver,
+        """
         var secao = document.querySelector("[data-testid='supportingDocumentsSection']");
         if (secao) {
             var conteudo = (secao.getAttribute("data-contents") || "").toLowerCase();
@@ -1989,7 +2242,8 @@ def _inserir_carta_na_revisao(driver: Driver, carta: str) -> bool:
             if (btn) { btn.click(); return "clicou_dom_principal"; }
         }
         return null;
-    """)
+    """,
+    )
 
     if clicou == "clicou_dom_principal":
         log_ok("    Clicou 'Adicionar' no DOM principal — aguardando...")
@@ -2007,7 +2261,9 @@ def _inserir_carta_na_revisao(driver: Driver, carta: str) -> bool:
 
     log_info("    DOM principal sem seção — tentando via contentDocument do iframe srcdoc...")
 
-    clicou2 = _js(driver, """
+    clicou2 = _js(
+        driver,
+        """
         var iframes = document.querySelectorAll('iframe[data-testid="application-preview"]');
         for (var i = 0; i < iframes.length; i++) {
             try {
@@ -2024,7 +2280,8 @@ def _inserir_carta_na_revisao(driver: Driver, carta: str) -> bool:
             } catch(e) { continue; }
         }
         return null;
-    """)
+    """,
+    )
 
     if clicou2 == "clicou_srcdoc":
         log_ok("    Clicou 'Adicionar' via contentDocument do srcdoc — aguardando...")
@@ -2073,7 +2330,10 @@ def _inserir_carta_na_revisao(driver: Driver, carta: str) -> bool:
                         log_ok("    Clicou 'Adicionar' via switch_to.frame — aguardando...")
                         esperar(2.5)
                         url_now = _url(driver)
-                        if any(x in url_now for x in ["additional-documents", "cover-letter", "resume-module"]):
+                        if any(
+                            x in url_now
+                            for x in ["additional-documents", "cover-letter", "resume-module"]
+                        ):
                             log_ok("    Navegou para additional-documents")
                             etapa_carta(driver, carta)
                             esperar(2.0)
@@ -2101,9 +2361,14 @@ def _encontrar_btn_submit(driver: Driver) -> Any | None:
                 if btn.is_displayed() and btn.is_enabled():
                     return btn
 
-    _ENVIAR  = ["enviar sua candidatura", "enviar candidatura",
-                "submit application", "submit your application",
-                "enviar", "submit"]
+    _ENVIAR = [
+        "enviar sua candidatura",
+        "enviar candidatura",
+        "submit application",
+        "submit your application",
+        "enviar",
+        "submit",
+    ]
     _EXCLUIR = ["fechar", "close", "sair", "salvar e fechar", "save and close", "voltar", "back"]
 
     for btn in _all(driver, "button"):
@@ -2118,8 +2383,10 @@ def _encontrar_btn_submit(driver: Driver) -> Any | None:
 
     with suppress(Exception):
         btns_visiveis = [
-            b for b in _all(driver, "button")
-            if b.is_displayed() and b.is_enabled()
+            b
+            for b in _all(driver, "button")
+            if b.is_displayed()
+            and b.is_enabled()
             and _txt(b).strip()
             and not any(e in _txt(b).lower() for e in _EXCLUIR)
         ]
@@ -2135,12 +2402,12 @@ def _clicar_submit_com_retry(driver: Driver, tentativas: int = 3) -> bool:
     for t in range(tentativas):
         btn = _encontrar_btn_submit(driver)
         if not btn:
-            log_warn(f"  Submit: botão não encontrado (tentativa {t+1})")
+            log_warn(f"  Submit: botão não encontrado (tentativa {t + 1})")
             esperar(1.5)
             continue
 
         txt_btn = _txt(btn)
-        log_info(f"  Submit: tentando clicar '{txt_btn}' (tentativa {t+1})")
+        log_info(f"  Submit: tentando clicar '{txt_btn}' (tentativa {t + 1})")
 
         _js(driver, "arguments[0].scrollIntoView({block:'center', behavior:'smooth'});", btn)
         esperar(0.5)
@@ -2172,7 +2439,7 @@ def _clicar_submit_com_retry(driver: Driver, tentativas: int = 3) -> bool:
             log_info(f"  Submit: URL mudou → {url_depois[:60]}")
             return True
 
-        log_warn(f"  Submit: clicou mas página não mudou (tentativa {t+1})")
+        log_warn(f"  Submit: clicou mas página não mudou (tentativa {t + 1})")
         esperar(2)
 
     # ── Resgate semântico: o site trocou o layout e o botão de submit sumou
@@ -2181,12 +2448,16 @@ def _clicar_submit_com_retry(driver: Driver, tentativas: int = 3) -> bool:
     #    tentativas clássicas falharem (zero custo no happy path).
     log_warn("  Submit: resgate semântico do botão (LLM lê a página)")
     btn_ia = pagelens.achar(
-        driver, [],
-        objetivo=("botão que ENVIA/CONFIRMA a candidatura ('Enviar', 'Submit', "
-                  "'Confirmar', 'Apply', 'Finalizar') — NUNCA 'Voltar', 'Back', "
-                  "'Cancelar' ou 'Salvar e fechar'"),
+        driver,
+        [],
+        objetivo=(
+            "botão que ENVIA/CONFIRMA a candidatura ('Enviar', 'Submit', "
+            "'Confirmar', 'Apply', 'Finalizar') — NUNCA 'Voltar', 'Back', "
+            "'Cancelar' ou 'Salvar e fechar'"
+        ),
         chamar=lambda prompt, max_tokens=260: chamar_llm(
-            prompt, max_tokens=max_tokens,
+            prompt,
+            max_tokens=max_tokens,
         ),
         log=log_info,
     )
@@ -2252,13 +2523,16 @@ def _aguardar_submit_habilitado(driver: Driver, timeout: int = 15) -> bool:
     for _ in range(timeout):
         time.sleep(1)
         with suppress(Exception):
-            habilitado = _js(driver, """
+            habilitado = _js(
+                driver,
+                """
                 var btn = document.querySelector('[data-testid="submit-application-button"]')
                        || document.querySelector('button[name="submit-application"]')
                        || document.querySelector('button[type="submit"]');
                 if (!btn) return null;
                 return !btn.disabled && btn.offsetParent !== null;
-            """)
+            """,
+            )
             if habilitado:
                 return True
     return False
@@ -2283,11 +2557,14 @@ def etapa_revisao(driver: Driver, carta: str = "") -> bool:
         esperar(2)
 
     # Verifica se o botão está desabilitado (captcha pendente)
-    btn_desabilitado = _js(driver, """
+    btn_desabilitado = _js(
+        driver,
+        """
         var btn = document.querySelector('[data-testid="submit-application-button"]')
                || document.querySelector('button[name="submit-application"]');
         return btn ? btn.disabled : false;
-    """)
+    """,
+    )
 
     if btn_desabilitado:
         log_warn("  🔒 Botão submit desabilitado — tentando resolver captcha...")
@@ -2345,16 +2622,23 @@ def verificar_enviada(driver: Driver) -> bool:
     with suppress(Exception):
         src = driver.page_source.lower()
         sinais = [
-            "inscrição foi enviada", "candidatura foi enviada",
-            "application submitted", "sua candidatura foi enviada",
-            "successfully applied", "application was submitted",
-            "you've applied", "você se candidatou",
-            "candidatura enviada", "your application has been",
+            "inscrição foi enviada",
+            "candidatura foi enviada",
+            "application submitted",
+            "sua candidatura foi enviada",
+            "successfully applied",
+            "application was submitted",
+            "you've applied",
+            "você se candidatou",
+            "candidatura enviada",
+            "your application has been",
         ]
         if any(x in src for x in sinais):
             return True
     with suppress(Exception):
-        confirmacao = _js(driver, """
+        confirmacao = _js(
+            driver,
+            """
             var selectors = [
                 '[data-testid*="post-apply"]', '[data-testid*="success"]',
                 '[data-testid*="applied"]', '[class*="post-apply"]',
@@ -2365,7 +2649,8 @@ def verificar_enviada(driver: Driver) -> bool:
                 if (el && el.offsetParent !== null) return selectors[i];
             }
             return null;
-        """)
+        """,
+        )
         if confirmacao:
             return True
     return False
@@ -2376,12 +2661,12 @@ def verificar_enviada(driver: Driver) -> bool:
 # ═══════════════════════════════════════════════════════════════
 
 _URL_ETAPA: dict[str, str] = {
-    "resume":               "curriculo",
-    "question":             "perguntas",
-    "review":               "revisao",
-    "submit":               "revisao",
+    "resume": "curriculo",
+    "question": "perguntas",
+    "review": "revisao",
+    "submit": "revisao",
     "additional-documents": "revisao",
-    "cover-letter":         "revisao",
+    "cover-letter": "revisao",
 }
 
 
@@ -2420,12 +2705,16 @@ def _resgate_avancar(driver: Driver) -> str:
         except Exception as exc:
             log_warn(f"  [resgate] LLM falhou no julgamento de envio: {exc}")
     el = pagelens.achar(
-        driver, [],
-        objetivo=("elemento que AVANÇA/CONCLUI a candidatura neste passo "
-                  "(botão 'Continuar', 'Next', 'Enviar', 'Confirmar', 'Finalizar' "
-                  "ou o campo pendente que impede o avanço — NUNCA 'Voltar'/'Cancelar'"),
+        driver,
+        [],
+        objetivo=(
+            "elemento que AVANÇA/CONCLUI a candidatura neste passo "
+            "(botão 'Continuar', 'Next', 'Enviar', 'Confirmar', 'Finalizar' "
+            "ou o campo pendente que impede o avanço — NUNCA 'Voltar'/'Cancelar'"
+        ),
         chamar=lambda prompt, max_tokens=260: chamar_llm(
-            prompt, max_tokens=max_tokens,
+            prompt,
+            max_tokens=max_tokens,
         ),
         log=log_info,
     )
@@ -2443,18 +2732,18 @@ def _resgate_avancar(driver: Driver) -> str:
 def candidatar_vaga(driver: Driver, vaga: dict) -> dict:
     now = datetime.now(TZ)
     resultado: dict = {
-        "vaga":      vaga["titulo"],
-        "empresa":   vaga.get("empresa", ""),
-        "link":      vaga["url"],
-        "local":     vaga.get("local", ""),
-        "site":      "Indeed",
-        "status":    "erro",
-        "data":      now.strftime("%d/%m/%Y"),
-        "horario":   now.strftime("%H:%M:%S"),
+        "vaga": vaga["titulo"],
+        "empresa": vaga.get("empresa", ""),
+        "link": vaga["url"],
+        "local": vaga.get("local", ""),
+        "site": "Indeed",
+        "status": "erro",
+        "data": now.strftime("%d/%m/%Y"),
+        "horario": now.strftime("%H:%M:%S"),
         "curriculo": CONFIG["resumes"]["fullstack"],
     }
 
-    log(f"\n🎯 {vaga['titulo']} — {vaga.get('empresa','')}")
+    log(f"\n🎯 {vaga['titulo']} — {vaga.get('empresa', '')}")
 
     try:
         driver.uc_open_with_reconnect(vaga["url"], reconnect_time=4)
@@ -2513,7 +2802,9 @@ def candidatar_vaga(driver: Driver, vaga: dict) -> dict:
         if not clicou:
             clicou = _clicar_botao_texto(
                 driver,
-                "candidate-se facilmente", "apply now", "candidatar-se",
+                "candidate-se facilmente",
+                "apply now",
+                "candidatar-se",
             )
 
         if not clicou:
@@ -2522,17 +2813,19 @@ def candidatar_vaga(driver: Driver, vaga: dict) -> dict:
             return resultado
 
         if dryrun.ativo():
-            log_info("  [dry-run] widget Indeed Apply carregado — parando antes de preencher (nada enviado)")
+            log_info(
+                "  [dry-run] widget Indeed Apply carregado — parando antes de preencher (nada enviado)"
+            )
             resultado["status"] = dryrun.STATUS
             return resultado
 
-        MAX_ITERACOES    = 20
-        MAX_BLOQUEIO     = 3
-        MAX_REVISAO      = 3
-        revisao_count    = 0
-        etapa_anterior   = ""
-        repeticoes       = 0
-        MAX_REPETICOES   = 4
+        MAX_ITERACOES = 20
+        MAX_BLOQUEIO = 3
+        MAX_REVISAO = 3
+        revisao_count = 0
+        etapa_anterior = ""
+        repeticoes = 0
+        MAX_REPETICOES = 4
         bloqueios_seguidos = 0
 
         for iteracao in range(MAX_ITERACOES):
@@ -2545,8 +2838,8 @@ def candidatar_vaga(driver: Driver, vaga: dict) -> dict:
             bloqueio = pagelens.tratar_bloqueio(
                 driver,
                 chamar=lambda prompt, max_tokens=300: chamar_llm(
-                    prompt,
-                    max_tokens=max_tokens, temperature=0.05),
+                    prompt, max_tokens=max_tokens, temperature=0.05
+                ),
                 log=log_info,
             )
             if bloqueio["tipo"] == "fechou":
@@ -2561,7 +2854,9 @@ def candidatar_vaga(driver: Driver, vaga: dict) -> dict:
                     esperar(1.0)
                 continue  # reprocessa a etapa — o modal estava cobrindo a tela
             if bloqueio["tipo"] == "captcha":
-                log_warn(f"  [bloqueio] desafio humano — aguardando resolução: {bloqueio['detalhe'][:80]}")
+                log_warn(
+                    f"  [bloqueio] desafio humano — aguardando resolução: {bloqueio['detalhe'][:80]}"
+                )
                 if not aguardar_resolucao_captcha(driver):
                     resultado["status"] = "captcha_nao_resolvido"
                     break
@@ -2569,11 +2864,15 @@ def candidatar_vaga(driver: Driver, vaga: dict) -> dict:
             if bloqueio["detalhe"]:
                 # "indeciso" ou "nada" com overlay ainda presente: sem progresso
                 bloqueios_seguidos += 1
-                log_warn(f"  [bloqueio] tela bloqueada ({bloqueios_seguidos} seguidas): "
-                         f"{bloqueio['detalhe'][:80]}")
+                log_warn(
+                    f"  [bloqueio] tela bloqueada ({bloqueios_seguidos} seguidas): "
+                    f"{bloqueio['detalhe'][:80]}"
+                )
                 if bloqueios_seguidos >= MAX_BLOQUEIO:
-                    log_err("  [bloqueio] modal sem resolução após 3 tentativas — "
-                            "parando a vaga (modal_nao_resolvido)")
+                    log_err(
+                        "  [bloqueio] modal sem resolução após 3 tentativas — "
+                        "parando a vaga (modal_nao_resolvido)"
+                    )
                     resultado["status"] = "modal_nao_resolvido"
                     break
                 continue
@@ -2585,41 +2884,49 @@ def candidatar_vaga(driver: Driver, vaga: dict) -> dict:
                 break
 
             url_atual = _url(driver)
-            etapa     = _identificar_etapa(url_atual)
+            etapa = _identificar_etapa(url_atual)
 
             if etapa == etapa_anterior:
                 repeticoes += 1
                 if repeticoes >= MAX_REPETICOES:
-                    log_warn(f"  Anti-loop: etapa '{etapa}' repetida {repeticoes}x — "
-                             f"resgate semântico antes de abortar")
+                    log_warn(
+                        f"  Anti-loop: etapa '{etapa}' repetida {repeticoes}x — "
+                        f"resgate semântico antes de abortar"
+                    )
                     saida = _resgate_avancar(driver)
                     if saida == "progresso":
-                        repeticoes    = 0
+                        repeticoes = 0
                         etapa_anterior = ""
                         continue
                     if saida == "enviada":
                         resultado["status"] = "enviado"
                         log_ok("  ✅ Candidatura enviada (detectada pelo resgate semântico)!")
                         break
-                    log_err(f"  Anti-loop: etapa '{etapa}' repetida {repeticoes}x "
-                            f"e o resgate não avançou — abortando")
+                    log_err(
+                        f"  Anti-loop: etapa '{etapa}' repetida {repeticoes}x "
+                        f"e o resgate não avançou — abortando"
+                    )
                     resultado["status"] = "travado"
                     break
             else:
-                repeticoes     = 0
+                repeticoes = 0
                 etapa_anterior = etapa
 
-            log_info(f"  Iteração {iteracao+1}/{MAX_ITERACOES} — etapa: {etapa}")
+            log_info(f"  Iteração {iteracao + 1}/{MAX_ITERACOES} — etapa: {etapa}")
 
             try:
                 if etapa == "curriculo":
                     etapa_curriculo(driver)
                     if not clicar_continuar(driver):
-                        log_warn("  Currículo: botão continuar não encontrado — tentando assim mesmo")
+                        log_warn(
+                            "  Currículo: botão continuar não encontrado — tentando assim mesmo"
+                        )
                 elif etapa == "perguntas":
                     etapa_perguntas(driver, vaga["titulo"], vaga.get("empresa", ""), descricao)
                     if not clicar_continuar(driver):
-                        log_warn("  Perguntas: botão continuar não encontrado — tentando assim mesmo")
+                        log_warn(
+                            "  Perguntas: botão continuar não encontrado — tentando assim mesmo"
+                        )
                 elif etapa == "revisao":
                     revisao_count += 1
                     if revisao_count > MAX_REVISAO:
@@ -2649,6 +2956,17 @@ def candidatar_vaga(driver: Driver, vaga: dict) -> dict:
                         log_warn("  Resgate não avançou — abortando a vaga")
                         break
 
+            # As exceções de domínio (filiacao/inglês) são capturadas AQUI,
+            # no escopo da iteração, para fazer o "early return por vaga": fecha
+            # o popup de saída na hora e devolve `resultado` sem rodar as demais
+            # iterações do while. Os handlers de topo (abaixo, fora do loop) são
+            # a rede de segurança para o MESMO par de exceções caso ele escape
+            # deste try — ex.: lançado em código fora do bloco de etapas. Eles
+            # produzem exatamente o mesmo `resultado` (mesmo status, mesmo log,
+            # mesma `fechar_popup_saida`), então os dois coexistem de propósito:
+            # o interno é o caminho efetivo, o externo é o backstop. Não unificar
+            # sem reanalisar o fluxo de loop (remover o interno exigiria
+            # reindentar todo o corpo da etapa e mudaria qual handler dispara).
             except _PerguntaFiliacaoDetectada as exc:
                 log_skip(f"  ⏭️  VAGA PULADA — pergunta de filiação detectada: {exc}")
                 fechar_popup_saida(driver)
@@ -2692,6 +3010,7 @@ def candidatar_vaga(driver: Driver, vaga: dict) -> dict:
 #  MAIN
 # ═══════════════════════════════════════════════════════════════
 
+
 def main() -> None:
     print("""
 ╔══════════════════════════════════════════════════════════════╗
@@ -2711,7 +3030,7 @@ def main() -> None:
         log_info("Fora do horário permitido (03h–22h).")
         return
 
-    rel  = carregar_relatorio()
+    rel = carregar_relatorio()
     hoje = candidaturas_hoje(rel)
     log_info(f"Candidaturas hoje: {hoje}/{MAX_POR_DIA}")
 
@@ -2723,7 +3042,7 @@ def main() -> None:
 
     try:
         ja_candidatado: set[str] = set(rel.get("ja_candidatado", []))
-        fila: list[dict]         = []
+        fila: list[dict] = []
 
         log_info("\n🔍 Coletando vagas...")
         meta_fila = MAX_POR_DIA * 3
@@ -2738,11 +3057,11 @@ def main() -> None:
                     break
                 url = (
                     f"https://br.indeed.com/jobs"
-                    f"?q={termo.replace(' ','+')}&sort=date&start={pagina*10}"
+                    f"?q={termo.replace(' ', '+')}&sort=date&start={pagina * 10}"
                 )
                 vagas_pag = extrair_vagas(driver, url)
                 if not vagas_pag:
-                    log_info(f"  Pág {pagina+1}: sem vagas — próximo termo")
+                    log_info(f"  Pág {pagina + 1}: sem vagas — próximo termo")
                     break
 
                 novas = 0
@@ -2756,7 +3075,7 @@ def main() -> None:
                         fila.append(v)
                         novas += 1
 
-                log_info(f"  Pág {pagina+1}: +{novas} | acumulado: {len(fila)}")
+                log_info(f"  Pág {pagina + 1}: +{novas} | acumulado: {len(fila)}")
                 esperar(random.uniform(3, 6))
 
         log(f"\n📊 {len(fila)} vagas na fila")
@@ -2766,13 +3085,13 @@ def main() -> None:
 
         log_info("\n🚀 Iniciando candidaturas...\n")
         contadores = {
-            "enviado":           0,
-            "site_empresa":      0,
-            "sem_botao":         0,
+            "enviado": 0,
+            "site_empresa": 0,
+            "sem_botao": 0,
             "pergunta_filiacao": 0,
-            "descricao_ingles":  0,
+            "descricao_ingles": 0,
             "formulario_ingles": 0,
-            "erro":              0,
+            "erro": 0,
         }
 
         for i, vaga in enumerate(fila, 1):
@@ -2786,7 +3105,9 @@ def main() -> None:
                 if resultado["status"] == dryrun.STATUS:
                     log_info("[dry-run] cheguei no widget de candidatura — parando sem salvar nada")
                     break
-                log_info(f"[dry-run] {resultado['status']} — sem chegar no widget; tentando a próxima vaga")
+                log_info(
+                    f"[dry-run] {resultado['status']} — sem chegar no widget; tentando a próxima vaga"
+                )
                 continue
             registrar_candidatura(resultado)
 
@@ -2817,14 +3138,14 @@ def main() -> None:
 ╔══════════════════════════════════════════════════════════════╗
 ║                    📊 RESUMO FINAL                          ║
 ╠══════════════════════════════════════════════════════════════╣
-║  ✅ Enviadas esta sessão : {contadores['enviado']:<33}║
+║  ✅ Enviadas esta sessão : {contadores["enviado"]:<33}║
 ║  📅 Total hoje           : {total_hoje}/{MAX_POR_DIA:<31}║
-║  ⏭️  Site da empresa      : {contadores['site_empresa']:<33}║
-║  ⏭️  Sem botão apply      : {contadores['sem_botao']:<33}║
-║  ⏭️  Pergunta filiação    : {contadores['pergunta_filiacao']:<33}║
-║  ⏭️  Descrição em inglês  : {contadores['descricao_ingles']:<33}║
-║  ⏭️  Formulário em inglês : {contadores['formulario_ingles']:<33}║
-║  ❌ Erros                : {contadores['erro']:<33}║
+║  ⏭️  Site da empresa      : {contadores["site_empresa"]:<33}║
+║  ⏭️  Sem botão apply      : {contadores["sem_botao"]:<33}║
+║  ⏭️  Pergunta filiação    : {contadores["pergunta_filiacao"]:<33}║
+║  ⏭️  Descrição em inglês  : {contadores["descricao_ingles"]:<33}║
+║  ⏭️  Formulário em inglês : {contadores["formulario_ingles"]:<33}║
+║  ❌ Erros                : {contadores["erro"]:<33}║
 ╚══════════════════════════════════════════════════════════════╝""")
 
     finally:

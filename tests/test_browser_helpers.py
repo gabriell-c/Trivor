@@ -4,6 +4,7 @@ aba_morta e reabrir_aba — o anti-bot do GUPY/Sólides derruba a aba
 ("Target crashed") e o bot reabre uma nova no MESMO context (a sessão
 persiste). Sem browser real: páginas fake cobrem os três estados.
 """
+
 import sys
 from pathlib import Path
 

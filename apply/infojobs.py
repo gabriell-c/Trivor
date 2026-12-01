@@ -41,6 +41,7 @@ load_dotenv()
 #  PERFIL DO CANDIDATO
 # ══════════════════════════════════════════════════════════════════════════════
 
+
 def _perfil_ctx(config: dict) -> str:
     """Contexto completo do candidato (common/perfil.py) — substitui o bloco
     estático antigo: a IA vê tudo que o usuário mantém na aba Perfil do Trivor
@@ -52,14 +53,18 @@ def _perfil_ctx(config: dict) -> str:
 #  UTILITÁRIOS
 # ══════════════════════════════════════════════════════════════════════════════
 
+
 def carregar_config() -> dict:
     with open("config.yaml", encoding="utf-8") as f:
         return yaml.safe_load(f)
 
+
 def log(msg: str):
     print(f"  {msg}")
 
+
 _esperas_cfg: dict | None = None  # delay padrão lido uma vez por run
+
 
 def esperar(page: Page, segundos: float | None = None):
     global _esperas_cfg
@@ -79,14 +84,16 @@ def esperar(page: Page, segundos: float | None = None):
 # ══════════════════════════════════════════════════════════════════════════════
 
 
-def _chamar_llm(prompt: str, config: dict, contexto: str = "",
-                temperatura: float = 0.4) -> str | None:
+def _chamar_llm(
+    prompt: str, config: dict, contexto: str = "", temperatura: float = 0.4
+) -> str | None:
     """Roteador LLM: somente provedores cadastrados na UI (aba IA do Trivor).
 
     Nenhum cadastrado ou todos falharem → None (fallback local)."""
     try:
         return _llm_lib.chamar_ia(
-            config, prompt,
+            config,
+            prompt,
             contexto=contexto,
             temperatura=temperatura,
             log_info=lambda m: log(m),
@@ -101,33 +108,88 @@ def _chamar_llm(prompt: str, config: dict, contexto: str = "",
 # ══════════════════════════════════════════════════════════════════════════════
 
 _ATALHOS_RADIO: list[tuple[str, str]] = [
-    (r"disponib",                                      "Sim"),
-    (r"imediata",                                      "Sim"),
+    (r"disponib", "Sim"),
+    (r"imediata", "Sim"),
     (r"home\s*office|remoto|trabalhar\s*(de\s*)?casa", "Sim"),
-    (r"híbrido|hibrido",                               "Sim"),
-    (r"presencial",                                    "Sim"),
-    (r"superior|gradua|faculdade|universidade",         "Sim"),
-    (r"engenharia\s*de\s*software",                    "Sim"),
-    (r"python",                                        "Sim"),
-    (r"javascript|js\b",                               "Sim"),
-    (r"react\b",                                       "Sim"),
-    (r"php\b",                                         "Sim"),
-    (r"django",                                        "Sim"),
-    (r"sql\b|mysql|banco\s*de\s*dados",                "Sim"),
-    (r"git\b|github",                                  "Sim"),
-    (r"html|css\b",                                    "Sim"),
-    (r"api\s*rest|restful",                            "Sim"),
-    (r"docker",                                        "Sim"),
-    (r"freelanc",                                      "Sim"),
-    (r"portfólio|portfolio",                           "Sim"),
-    (r"deficiência|deficiente|pcd",                    "Não"),
-    (r"\b(5|seis|6|sete|7|oito|8|dez|10)\s*anos",     "Não"),
-    (r"sênior|senior\b",                               "Não"),
-    (r"java\b(?!script)",                              "Não"),
-    (r"\bc#\b|\.net\b",                                "Não"),
-    (r"kotlin|swift\b|flutter",                        "Não"),
-    (r"sap\b|totvs|protheus",                          "Não"),
+    (r"híbrido|hibrido", "Sim"),
+    (r"presencial", "Sim"),
+    (r"superior|gradua|faculdade|universidade", "Sim"),
+    (r"engenharia\s*de\s*software", "Sim"),
+    (r"python", "Sim"),
+    (r"javascript|js\b", "Sim"),
+    (r"react\b", "Sim"),
+    (r"php\b", "Sim"),
+    (r"django", "Sim"),
+    (r"sql\b|mysql|banco\s*de\s*dados", "Sim"),
+    (r"git\b|github", "Sim"),
+    (r"html|css\b", "Sim"),
+    (r"api\s*rest|restful", "Sim"),
+    (r"docker", "Sim"),
+    (r"freelanc", "Sim"),
+    (r"portfólio|portfolio", "Sim"),
+    (r"deficiência|deficiente|pcd", "Não"),
+    (r"\b(5|seis|6|sete|7|oito|8|dez|10)\s*anos", "Não"),
+    (r"sênior|senior\b", "Não"),
+    (r"java\b(?!script)", "Não"),
+    (r"\bc#\b|\.net\b", "Não"),
+    (r"kotlin|swift\b|flutter", "Não"),
+    (r"sap\b|totvs|protheus", "Não"),
 ]
+
+
+# ── Atalhos Sim/Não agora dirigidos pela config (config.yaml) ───────────────
+# A tabela `_ATALHOS_RADIO` acima continua como FALLBACK: ela é a versão
+# hardcoded do autor (skills pessoais dele) e só é usada quando a config NÃO
+# traz tecnologias nem palavras de exclusão. Quando há config, as skills
+# "Sim" vêm de `tecnologias` e as "Não" vêm de `busca.palavras_excluir`,
+# somadas aos marcadores fixos PCD/sênior. Os fatos genéricos do candidato
+# (disponibilidade, ensino superior, modelo de trabalho, freelancing...)
+# não estão na config, então continuam fixos em qualquer caso.
+_ATALHOS_GERAIS: list[tuple[str, str]] = [
+    (r"disponib", "Sim"),
+    (r"imediata", "Sim"),
+    (r"home\s*office|remoto|trabalhar\s*(de\s*)?casa", "Sim"),
+    (r"híbrido|hibrido", "Sim"),
+    (r"presencial", "Sim"),
+    (r"superior|gradua|faculdade|universidade", "Sim"),
+    (r"engenharia\s*de\s*software", "Sim"),
+    (r"freelanc", "Sim"),
+    (r"portfólio|portfolio", "Sim"),
+]
+_ATALHOS_NAO_FIXOS: list[tuple[str, str]] = [
+    (r"deficiência|deficiente|pcd", "Não"),
+    (r"\b(5|seis|6|sete|7|oito|8|dez|10)\s*anos", "Não"),
+    (r"sênior|senior\b", "Não"),
+]
+
+
+def atalhos_radio(config: dict) -> list[tuple[str, str]]:
+    """Atalhos Sim/Não das killer questions — dirigidos pela config.
+
+    - "Sim": cada tecnologia de `tecnologias` (dict nome→nível ou lista).
+    - "Não": cada palavra de `busca.palavras_excluir` + os marcadores fixos
+      PCD/sênior/anos.
+    - Fatos genéricos do candidato (disponibilidade, formação, modelo de
+      trabalho) entram sempre, pois não estão na config.
+
+    Se a config não traz tecnologias NEM palavras de exclusão, devolve a
+    tabela hardcoded `_ATALHOS_RADIO` (preserva o comportamento original)."""
+    techs_raw = config.get("tecnologias") or {}
+    techs = [
+        str(t).strip() for t in (techs_raw.keys() if isinstance(techs_raw, dict) else techs_raw)
+    ]
+    techs = [t for t in techs if t]
+    excluir = [str(w).strip() for w in ((config.get("busca") or {}).get("palavras_excluir") or [])]
+    excluir = [w for w in excluir if w]
+
+    if not techs and not excluir:
+        return _ATALHOS_RADIO  # fallback: tabela hardcoded original
+
+    resultado: list[tuple[str, str]] = list(_ATALHOS_GERAIS)
+    resultado += [(re.escape(t), "Sim") for t in techs]
+    resultado += list(_ATALHOS_NAO_FIXOS)
+    resultado += [(re.escape(w), "Não") for w in excluir]
+    return resultado
 
 
 def _eh_pergunta_sim_nao(opcoes: list[dict]) -> bool:
@@ -135,10 +197,10 @@ def _eh_pergunta_sim_nao(opcoes: list[dict]) -> bool:
     return valores <= {"sim", "não", "nao", "yes", "no", "s", "n"}
 
 
-def _escolher_opcao_multipla_escolha(pergunta: str, opcoes: list[dict], config: dict) -> dict | None:
-    lista_opcoes = "\n".join(
-        f"{i+1}. {o['label'] or o['value']}" for i, o in enumerate(opcoes)
-    )
+def _escolher_opcao_multipla_escolha(
+    pergunta: str, opcoes: list[dict], config: dict
+) -> dict | None:
+    lista_opcoes = "\n".join(f"{i + 1}. {o['label'] or o['value']}" for i, o in enumerate(opcoes))
     prompt = f"""Você está respondendo uma pergunta de processo seletivo em nome de um candidato.
 
 PERFIL DO CANDIDATO (responda SOMENTE com base nele; a lista de exclusões vale):
@@ -167,13 +229,15 @@ Número da opção escolhida:"""
         if m:
             idx = int(m.group(1)) - 1
             if 0 <= idx < len(opcoes):
-                log(f"    ✓ LLM escolheu opção {idx+1}: '{opcoes[idx]['label'] or opcoes[idx]['value']}'")
+                log(
+                    f"    ✓ LLM escolheu opção {idx + 1}: '{opcoes[idx]['label'] or opcoes[idx]['value']}'"
+                )
                 return opcoes[idx]
     return None
 
 
 def _fallback_local_multipla_escolha(pergunta: str, opcoes: list[dict]) -> dict:
-    p            = pergunta.lower()
+    p = pergunta.lower()
     labels_lower = [o["label"].lower() for o in opcoes]
 
     def achar(termo: str) -> dict | None:
@@ -182,9 +246,16 @@ def _fallback_local_multipla_escolha(pergunta: str, opcoes: list[dict]) -> dict:
                 return opcoes[i]
         return None
 
-    if any(x in p for x in ["formação", "escolaridade", "grau de instrução", "nível de escolaridade"]):
-        for t in ["superior cursando", "ensino superior cursando", "graduação cursando",
-                  "superior incompleto", "cursando"]:
+    if any(
+        x in p for x in ["formação", "escolaridade", "grau de instrução", "nível de escolaridade"]
+    ):
+        for t in [
+            "superior cursando",
+            "ensino superior cursando",
+            "graduação cursando",
+            "superior incompleto",
+            "cursando",
+        ]:
             r = achar(t)
             if r:
                 return r
@@ -193,10 +264,24 @@ def _fallback_local_multipla_escolha(pergunta: str, opcoes: list[dict]) -> dict:
             if r:
                 return r
 
-    if any(x in p for x in ["experiência", "tempo de experiência", "anos de experiência",
-                             "experiência requisitada", "tempo na área"]):
-        for t in ["mais de 01 ano", "mais de 1 ano", "acima de 1 ano", "acima de um ano",
-                  "mais de 2 anos", "mais de 3 anos"]:
+    if any(
+        x in p
+        for x in [
+            "experiência",
+            "tempo de experiência",
+            "anos de experiência",
+            "experiência requisitada",
+            "tempo na área",
+        ]
+    ):
+        for t in [
+            "mais de 01 ano",
+            "mais de 1 ano",
+            "acima de 1 ano",
+            "acima de um ano",
+            "mais de 2 anos",
+            "mais de 3 anos",
+        ]:
             r = achar(t)
             if r:
                 return r
@@ -217,22 +302,55 @@ def _fallback_local_multipla_escolha(pergunta: str, opcoes: list[dict]) -> dict:
             if r:
                 return r
 
-    if any(x in p for x in ["já trabalhou", "trabalhou na empresa", "já foi colaborador",
-                             "ex-funcionário", "ex-colaborador", "sistema fiesc",
-                             "trabalhou no grupo", "faz parte do grupo"]):
+    if any(
+        x in p
+        for x in [
+            "já trabalhou",
+            "trabalhou na empresa",
+            "já foi colaborador",
+            "ex-funcionário",
+            "ex-colaborador",
+            "sistema fiesc",
+            "trabalhou no grupo",
+            "faz parte do grupo",
+        ]
+    ):
         r = achar("não")
         if r:
             return r
 
-    if any(x in p for x in ["declaro", "concordo", "li e concordo", "estou ciente",
-                             "aceito", "confirmo", "compreendo", "ciência"]):
+    if any(
+        x in p
+        for x in [
+            "declaro",
+            "concordo",
+            "li e concordo",
+            "estou ciente",
+            "aceito",
+            "confirmo",
+            "compreendo",
+            "ciência",
+        ]
+    ):
         for t in ["li e concordo", "concordo", "aceito", "estou ciente", "sim"]:
             r = achar(t)
             if r:
                 return r
 
-    if any(x in p for x in ["bolsista", "bolsa", "cnpq", "ipt", "fapesp",
-                             "deficiência", "deficiente", "pcd", "reabilitado"]):
+    if any(
+        x in p
+        for x in [
+            "bolsista",
+            "bolsa",
+            "cnpq",
+            "ipt",
+            "fapesp",
+            "deficiência",
+            "deficiente",
+            "pcd",
+            "reabilitado",
+        ]
+    ):
         r = achar("não")
         if r:
             return r
@@ -278,10 +396,10 @@ def _coletar_opcoes_grupo(page: Page, radios: list) -> list[dict]:
     opcoes = []
     for radio in radios:
         try:
-            answer_id  = radio.get_attribute("id") or ""
-            value      = radio.get_attribute("value") or ""
-            score      = int(radio.get_attribute("data-score") or "0")
-            max_score  = int(radio.get_attribute("data-maxscore") or "0")
+            answer_id = radio.get_attribute("id") or ""
+            value = radio.get_attribute("value") or ""
+            score = int(radio.get_attribute("data-score") or "0")
+            max_score = int(radio.get_attribute("data-maxscore") or "0")
             label_text = ""
             if answer_id:
                 try:
@@ -290,14 +408,16 @@ def _coletar_opcoes_grupo(page: Page, radios: list) -> list[dict]:
                         label_text = lbl.inner_text().strip()
                 except Exception:
                     pass
-            opcoes.append({
-                "answer_id": answer_id,
-                "value":     value,
-                "label":     label_text or value,
-                "score":     score,
-                "max_score": max_score,
-                "element":   radio,
-            })
+            opcoes.append(
+                {
+                    "answer_id": answer_id,
+                    "value": value,
+                    "label": label_text or value,
+                    "score": score,
+                    "max_score": max_score,
+                    "element": radio,
+                }
+            )
         except Exception:
             continue
     return opcoes
@@ -339,11 +459,11 @@ def responder_killer_questions(page: Page, config: dict) -> tuple[bool, dict]:
 
         for name, radio_els in radios_grupos.items():
             try:
-                opcoes   = _coletar_opcoes_grupo(page, radio_els)
+                opcoes = _coletar_opcoes_grupo(page, radio_els)
                 if not opcoes:
                     continue
 
-                id_kq    = radio_els[0].get_attribute("data-idkillerquestion") or ""
+                id_kq = radio_els[0].get_attribute("data-idkillerquestion") or ""
                 pergunta = pegar_texto_pergunta_infojobs(page, id_kq) or name
 
                 log(f"    ❓ {pergunta[:90]}")
@@ -351,7 +471,7 @@ def responder_killer_questions(page: Page, config: dict) -> tuple[bool, dict]:
 
                 if _eh_pergunta_sim_nao(opcoes):
                     resposta_str = None
-                    for padrao, resp in _ATALHOS_RADIO:
+                    for padrao, resp in atalhos_radio(config):
                         if re.search(padrao, pergunta.lower()):
                             resposta_str = resp
                             break
@@ -370,7 +490,7 @@ Regras:
 - Em caso de dúvida sobre concordância com termos, responda "Sim"
 
 Resposta:"""
-                        resp_llm     = _chamar_llm(prompt, config, contexto="sim_nao", temperatura=0.0)
+                        resp_llm = _chamar_llm(prompt, config, contexto="sim_nao", temperatura=0.0)
                         resposta_str = "Sim" if resp_llm and "sim" in resp_llm.lower() else "Não"
 
                     log(f"       → {resposta_str}")
@@ -390,7 +510,9 @@ Resposta:"""
                     if not opcao_escolhida:
                         opcao_escolhida = _fallback_local_multipla_escolha(pergunta, opcoes)
                         log(f"       → Fallback local: '{opcao_escolhida['label'][:50]}'")
-                    respostas_salvas[pergunta] = opcao_escolhida["label"] or opcao_escolhida["value"]
+                    respostas_salvas[pergunta] = (
+                        opcao_escolhida["label"] or opcao_escolhida["value"]
+                    )
                     _clicar_opcao(page, opcao_escolhida)
 
                 esperar(page, 0.4)
@@ -406,7 +528,7 @@ Resposta:"""
 
         for textarea in page.query_selector_all("textarea[data-idkillerquestiontype]"):
             try:
-                id_kq    = textarea.get_attribute("data-idkillerquestion") or ""
+                id_kq = textarea.get_attribute("data-idkillerquestion") or ""
                 pergunta = pegar_texto_pergunta_infojobs(page, id_kq)
                 if not pergunta:
                     pergunta = textarea.get_attribute("placeholder") or "Descreva sua experiência"
@@ -433,88 +555,227 @@ Resposta:"""
 #  PERGUNTAS ABERTAS
 # ══════════════════════════════════════════════════════════════════════════════
 
+
 def _fallback_local_pergunta_aberta(pergunta: str) -> str:
     p = pergunta.lower()
 
-    if any(x in p for x in ["conhecimento", "habilidade", "skill", "experiência técnica",
-                             "principais conhecimentos", "conhece", "domina", "sabe"]):
-        return ("Tenho experiência sólida com Python, Django e React para desenvolvimento "
-                "full stack, além de PHP, JavaScript, MySQL e APIs RESTful. Trabalho com "
-                "Git, Docker e autenticação JWT em projetos reais desde 2022.")
-    if any(x in p for x in ["por que", "porque", "motivação", "motivo", "interesse na vaga",
-                             "por qual razão", "o que te atrai", "o que te motivou"]):
-        return ("Busco minha primeira experiência CLT para crescer como desenvolvedor em "
-                "ambiente colaborativo. A vaga se alinha com meu stack atual e quero "
-                "contribuir com o que já desenvolvi como freelancer.")
-    if any(x in p for x in ["experiência profissional", "trajetória", "carreira",
-                             "histórico profissional", "fale sobre você",
-                             "conte sobre você", "se apresente", "apresentação"]):
-        return ("Atuo como desenvolvedor web freelancer desde novembro de 2022, com foco "
-                "em Python/Django, PHP e React. Desenvolvi sistemas de e-commerce, APIs "
-                "RESTful, chatbots com IA e aplicações financeiras. Atualmente cursando "
-                "Engenharia de Software na Estácio.")
-    if any(x in p for x in ["formação", "escolaridade", "curso", "graduação",
-                             "faculdade", "universidade", "estuda"]):
+    if any(
+        x in p
+        for x in [
+            "conhecimento",
+            "habilidade",
+            "skill",
+            "experiência técnica",
+            "principais conhecimentos",
+            "conhece",
+            "domina",
+            "sabe",
+        ]
+    ):
+        return (
+            "Tenho experiência sólida com Python, Django e React para desenvolvimento "
+            "full stack, além de PHP, JavaScript, MySQL e APIs RESTful. Trabalho com "
+            "Git, Docker e autenticação JWT em projetos reais desde 2022."
+        )
+    if any(
+        x in p
+        for x in [
+            "por que",
+            "porque",
+            "motivação",
+            "motivo",
+            "interesse na vaga",
+            "por qual razão",
+            "o que te atrai",
+            "o que te motivou",
+        ]
+    ):
+        return (
+            "Busco minha primeira experiência CLT para crescer como desenvolvedor em "
+            "ambiente colaborativo. A vaga se alinha com meu stack atual e quero "
+            "contribuir com o que já desenvolvi como freelancer."
+        )
+    if any(
+        x in p
+        for x in [
+            "experiência profissional",
+            "trajetória",
+            "carreira",
+            "histórico profissional",
+            "fale sobre você",
+            "conte sobre você",
+            "se apresente",
+            "apresentação",
+        ]
+    ):
+        return (
+            "Atuo como desenvolvedor web freelancer desde novembro de 2022, com foco "
+            "em Python/Django, PHP e React. Desenvolvi sistemas de e-commerce, APIs "
+            "RESTful, chatbots com IA e aplicações financeiras. Atualmente cursando "
+            "Engenharia de Software na Estácio."
+        )
+    if any(
+        x in p
+        for x in [
+            "formação",
+            "escolaridade",
+            "curso",
+            "graduação",
+            "faculdade",
+            "universidade",
+            "estuda",
+        ]
+    ):
         return "Engenharia de Software (cursando, 1º semestre) — Estácio de Sá, EAD."
     if any(x in p for x in ["pretensão", "salário", "remuneração", "expectativa salarial"]):
         return "R$ 3000"
-    if any(x in p for x in ["horário", "turno", "período", "manhã", "tarde", "noite",
-                             "disponibilidade de horário", "qual horário"]):
+    if any(
+        x in p
+        for x in [
+            "horário",
+            "turno",
+            "período",
+            "manhã",
+            "tarde",
+            "noite",
+            "disponibilidade de horário",
+            "qual horário",
+        ]
+    ):
         return "Tenho disponibilidade integral — manhã, tarde e noite."
-    if any(x in p for x in ["cidade", "local", "deslocamento", "distância", "mora",
-                             "reside", "onde mora", "localização"]):
+    if any(
+        x in p
+        for x in [
+            "cidade",
+            "local",
+            "deslocamento",
+            "distância",
+            "mora",
+            "reside",
+            "onde mora",
+            "localização",
+        ]
+    ):
         return "Moro em Ribeirão Preto/SP e aceito remoto, híbrido ou presencial."
-    if any(x in p for x in ["diferencial", "ponto forte", "destaque", "qualidade",
-                             "o que te diferencia", "por que te contratar"]):
-        return ("Meu diferencial é a capacidade de entregar soluções completas de forma "
-                "autônoma — do banco de dados à interface — com código limpo e foco em "
-                "resultado. Tenho experiência real com IA, automação e APIs escaláveis.")
-    if any(x in p for x in ["projeto", "portfólio", "portfolio", "o que já fez",
-                             "o que desenvolveu", "trabalhos anteriores"]):
-        return ("Desenvolvi um chatbot com IA (Python/Django) que automatizou 80% do "
-                "atendimento, um sistema financeiro completo (React/PHP/Docker) e uma "
-                "API RESTful de e-commerce com autenticação JWT. Portfólio: "
-                "portfolio--gabriel.vercel.app")
-    if any(x in p for x in ["ferramenta", "tecnologia", "linguagem", "framework",
-                             "stack", "qual linguagem", "qual tecnologia"]):
-        return ("Trabalho com Python, Django, PHP, Laravel, JavaScript, React, MySQL, "
-                "PostgreSQL, Docker, Git e APIs RESTful. Tenho certificações em HTML5, "
-                "CSS3, JS, PHP e Django.")
+    if any(
+        x in p
+        for x in [
+            "diferencial",
+            "ponto forte",
+            "destaque",
+            "qualidade",
+            "o que te diferencia",
+            "por que te contratar",
+        ]
+    ):
+        return (
+            "Meu diferencial é a capacidade de entregar soluções completas de forma "
+            "autônoma — do banco de dados à interface — com código limpo e foco em "
+            "resultado. Tenho experiência real com IA, automação e APIs escaláveis."
+        )
+    if any(
+        x in p
+        for x in [
+            "projeto",
+            "portfólio",
+            "portfolio",
+            "o que já fez",
+            "o que desenvolveu",
+            "trabalhos anteriores",
+        ]
+    ):
+        return (
+            "Desenvolvi um chatbot com IA (Python/Django) que automatizou 80% do "
+            "atendimento, um sistema financeiro completo (React/PHP/Docker) e uma "
+            "API RESTful de e-commerce com autenticação JWT. Portfólio: "
+            "portfolio--gabriel.vercel.app"
+        )
+    if any(
+        x in p
+        for x in [
+            "ferramenta",
+            "tecnologia",
+            "linguagem",
+            "framework",
+            "stack",
+            "qual linguagem",
+            "qual tecnologia",
+        ]
+    ):
+        return (
+            "Trabalho com Python, Django, PHP, Laravel, JavaScript, React, MySQL, "
+            "PostgreSQL, Docker, Git e APIs RESTful. Tenho certificações em HTML5, "
+            "CSS3, JS, PHP e Django."
+        )
     if any(x in p for x in ["inglês", "ingles", "idioma", "língua", "english"]):
         return "Inglês básico — consigo ler documentação técnica sem dificuldade."
-    if any(x in p for x in ["equipe", "time", "colaboração", "trabalho em grupo",
-                             "colegas", "comunicação"]):
-        return ("Como freelancer trabalhei diretamente com clientes, alinhando expectativas "
-                "e entregando dentro do prazo. Estou acostumado a comunicação clara e "
-                "gestão de prioridades de forma autônoma.")
-    if any(x in p for x in ["desafio", "dificuldade", "obstáculo", "problema que resolveu",
-                             "situação difícil"]):
-        return ("Um dos maiores desafios foi integrar NLP e LLMs num chatbot para atender "
-                "automaticamente clientes de e-commerce. Resolvi com pesquisa, testes "
-                "iterativos e documentação constante, chegando a 80% de automação.")
-    if any(x in p for x in ["objetivo", "plano", "meta", "onde quer chegar",
-                             "onde se vê", "futuro profissional"]):
-        return ("Quero crescer como desenvolvedor full stack em ambiente colaborativo, "
-                "aprofundar conhecimentos em arquitetura de software e contribuir com "
-                "projetos que gerem impacto real.")
-    if any(x in p for x in ["quando pode começar", "início", "disponibilidade",
-                             "quando estaria disponível"]):
+    if any(
+        x in p
+        for x in ["equipe", "time", "colaboração", "trabalho em grupo", "colegas", "comunicação"]
+    ):
+        return (
+            "Como freelancer trabalhei diretamente com clientes, alinhando expectativas "
+            "e entregando dentro do prazo. Estou acostumado a comunicação clara e "
+            "gestão de prioridades de forma autônoma."
+        )
+    if any(
+        x in p
+        for x in [
+            "desafio",
+            "dificuldade",
+            "obstáculo",
+            "problema que resolveu",
+            "situação difícil",
+        ]
+    ):
+        return (
+            "Um dos maiores desafios foi integrar NLP e LLMs num chatbot para atender "
+            "automaticamente clientes de e-commerce. Resolvi com pesquisa, testes "
+            "iterativos e documentação constante, chegando a 80% de automação."
+        )
+    if any(
+        x in p
+        for x in [
+            "objetivo",
+            "plano",
+            "meta",
+            "onde quer chegar",
+            "onde se vê",
+            "futuro profissional",
+        ]
+    ):
+        return (
+            "Quero crescer como desenvolvedor full stack em ambiente colaborativo, "
+            "aprofundar conhecimentos em arquitetura de software e contribuir com "
+            "projetos que gerem impacto real."
+        )
+    if any(
+        x in p
+        for x in ["quando pode começar", "início", "disponibilidade", "quando estaria disponível"]
+    ):
         return "Tenho disponibilidade imediata para início."
 
-    return ("Tenho ~3 anos de experiência como desenvolvedor freelancer, com foco em "
-            "Python, Django, React e PHP. Desenvolvo APIs, automações e interfaces "
-            "completas, e busco minha primeira oportunidade CLT para crescer em equipe.")
+    return (
+        "Tenho ~3 anos de experiência como desenvolvedor freelancer, com foco em "
+        "Python, Django, React e PHP. Desenvolvo APIs, automações e interfaces "
+        "completas, e busco minha primeira oportunidade CLT para crescer em equipe."
+    )
 
 
 def responder_pergunta_aberta(pergunta: str, config: dict) -> str:
     pergunta_lower = pergunta.lower()
-    div       = config.get("diversidade", {})
+    div = config.get("diversidade", {})
     candidato = config.get("candidato", {})
 
     if any(p in pergunta_lower for p in ["salari", "pretens", "remuner", "valor", "expectativa"]):
-        eh_pj = any(p in pergunta_lower for p in ["pj", "pessoa jurídica", "pessoa juridica", "mei"])
-        return (f"R$ {candidato.get('pretensao_pj_mensal', '4500')}/mês"
-                if eh_pj else f"R$ {candidato.get('pretensao_clt', '3000')}")
+        eh_pj = any(
+            p in pergunta_lower for p in ["pj", "pessoa jurídica", "pessoa juridica", "mei"]
+        )
+        return (
+            f"R$ {candidato.get('pretensao_pj_mensal', '4500')}/mês"
+            if eh_pj
+            else f"R$ {candidato.get('pretensao_clt', '3000')}"
+        )
     if any(p in pergunta_lower for p in ["indicad", "matrícula", "recomendad"]):
         return "Não"
     if any(p in pergunta_lower for p in ["deficiência", "deficiente", "pcd", "acessibilidade"]):
@@ -559,76 +820,156 @@ Resposta:"""
 #  CARTA DE APRESENTAÇÃO
 # ══════════════════════════════════════════════════════════════════════════════
 
+
 def _fallback_local_carta(titulo: str, descricao: str) -> str:
     """Carta personalizada por categoria quando todas as APIs falham."""
     t = (titulo + " " + descricao).lower()
 
-    if any(x in t for x in ["suporte", "help desk", "helpdesk", "service desk",
-                             "field service", "assistente de ti", "atendimento técnico",
-                             "sustentação", "noc"]):
-        return ("Tenho ~3 anos de experiência em desenvolvimento web com Python e React, "
-                "o que me deu base sólida para atuar em suporte técnico: diagnostico "
-                "problemas de sistemas, APIs e banco de dados com agilidade. Desenvolvi "
-                "um chatbot que automatizou 80% do atendimento. Disponibilidade imediata.")
-    if any(x in t for x in ["infraestrutura", "redes", "cloud", "devops", "sre",
-                             "sysadmin", "linux", "aws", "azure", "kubernetes"]):
-        return ("Trabalho com Docker e containerização desde 2023, apliquei em produção "
-                "no projeto GoMoney. Tenho familiaridade com Linux, Git e automação de "
-                "processos. Busco aprofundar minha atuação em infraestrutura e cloud. "
-                "Disponibilidade imediata.")
-    if any(x in t for x in ["dados", "data", "bi", "business intelligence", "analytics",
-                             "power bi", "tableau", "etl", "pandas", "numpy",
-                             "cientista", "analista de dados"]):
-        return ("Utilizo Python com Pandas e NumPy em projetos de processamento de dados "
-                "e já desenvolvi dashboards com Chart.js integrados a MySQL. Tenho "
-                "experiência com modelagem relacional e consultas complexas. "
-                "Disponibilidade imediata.")
+    if any(
+        x in t
+        for x in [
+            "suporte",
+            "help desk",
+            "helpdesk",
+            "service desk",
+            "field service",
+            "assistente de ti",
+            "atendimento técnico",
+            "sustentação",
+            "noc",
+        ]
+    ):
+        return (
+            "Tenho ~3 anos de experiência em desenvolvimento web com Python e React, "
+            "o que me deu base sólida para atuar em suporte técnico: diagnostico "
+            "problemas de sistemas, APIs e banco de dados com agilidade. Desenvolvi "
+            "um chatbot que automatizou 80% do atendimento. Disponibilidade imediata."
+        )
+    if any(
+        x in t
+        for x in [
+            "infraestrutura",
+            "redes",
+            "cloud",
+            "devops",
+            "sre",
+            "sysadmin",
+            "linux",
+            "aws",
+            "azure",
+            "kubernetes",
+        ]
+    ):
+        return (
+            "Trabalho com Docker e containerização desde 2023, apliquei em produção "
+            "no projeto GoMoney. Tenho familiaridade com Linux, Git e automação de "
+            "processos. Busco aprofundar minha atuação em infraestrutura e cloud. "
+            "Disponibilidade imediata."
+        )
+    if any(
+        x in t
+        for x in [
+            "dados",
+            "data",
+            "bi",
+            "business intelligence",
+            "analytics",
+            "power bi",
+            "tableau",
+            "etl",
+            "pandas",
+            "numpy",
+            "cientista",
+            "analista de dados",
+        ]
+    ):
+        return (
+            "Utilizo Python com Pandas e NumPy em projetos de processamento de dados "
+            "e já desenvolvi dashboards com Chart.js integrados a MySQL. Tenho "
+            "experiência com modelagem relacional e consultas complexas. "
+            "Disponibilidade imediata."
+        )
     if any(x in t for x in ["python", "django", "flask", "fastapi"]):
-        return ("Desenvolvedor Python desde 2022 com projetos em produção usando Django "
-                "e DRF. Construí API RESTful de e-commerce com JWT e chatbot com LLMs "
-                "que automatizou 80% do atendimento. Disponibilidade imediata.")
+        return (
+            "Desenvolvedor Python desde 2022 com projetos em produção usando Django "
+            "e DRF. Construí API RESTful de e-commerce com JWT e chatbot com LLMs "
+            "que automatizou 80% do atendimento. Disponibilidade imediata."
+        )
     if any(x in t for x in ["php", "laravel", "wordpress", "codeigniter"]):
-        return ("Trabalho com PHP desde 2022, desenvolvendo sistemas web e APIs RESTful. "
-                "No GoMoney construí o backend com JWT, CRUD completo e MySQL. Tenho "
-                "certificação PHP avançado (B7Web). Disponibilidade imediata.")
-    if any(x in t for x in ["frontend", "front-end", "front end", "react", "vue",
-                             "angular", "next", "typescript", "javascript"]):
-        return ("Desenvolvedor frontend com foco em React e TypeScript desde 2022. "
-                "Construí e-commerce completo com Tailwind CSS e JWT, além de dashboards "
-                "com Chart.js no GoMoney. Código limpo e componentizado. "
-                "Disponibilidade imediata.")
+        return (
+            "Trabalho com PHP desde 2022, desenvolvendo sistemas web e APIs RESTful. "
+            "No GoMoney construí o backend com JWT, CRUD completo e MySQL. Tenho "
+            "certificação PHP avançado (B7Web). Disponibilidade imediata."
+        )
+    if any(
+        x in t
+        for x in [
+            "frontend",
+            "front-end",
+            "front end",
+            "react",
+            "vue",
+            "angular",
+            "next",
+            "typescript",
+            "javascript",
+        ]
+    ):
+        return (
+            "Desenvolvedor frontend com foco em React e TypeScript desde 2022. "
+            "Construí e-commerce completo com Tailwind CSS e JWT, além de dashboards "
+            "com Chart.js no GoMoney. Código limpo e componentizado. "
+            "Disponibilidade imediata."
+        )
     if any(x in t for x in ["full stack", "fullstack", "full-stack"]):
-        return ("Desenvolvedor Full Stack com ~3 anos em Python/Django e React. Construí "
-                "APIs RESTful, chatbot com IA (80% de automação) e sistema financeiro "
-                "completo com Docker e JWT. Do banco de dados à interface. "
-                "Disponibilidade imediata.")
+        return (
+            "Desenvolvedor Full Stack com ~3 anos em Python/Django e React. Construí "
+            "APIs RESTful, chatbot com IA (80% de automação) e sistema financeiro "
+            "completo com Docker e JWT. Do banco de dados à interface. "
+            "Disponibilidade imediata."
+        )
     if any(x in t for x in ["mobile", "android", "ios", "flutter", "react native"]):
-        return ("Minha base em React e APIs RESTful me permite evoluir rapidamente para "
-                "React Native. Tenho experiência com JWT e consumo de APIs que são "
-                "fundamentais no mobile. Disponibilidade imediata.")
-    if any(x in t for x in ["qa", "qualidade", "testes", "quality assurance",
-                             "selenium", "cypress"]):
-        return ("Minha experiência full stack me deu visão clara sobre pontos de falha "
-                "em APIs, banco de dados e interfaces. Já apliquei validação manual e "
-                "automatizada nos meus projetos. Disponibilidade imediata.")
+        return (
+            "Minha base em React e APIs RESTful me permite evoluir rapidamente para "
+            "React Native. Tenho experiência com JWT e consumo de APIs que são "
+            "fundamentais no mobile. Disponibilidade imediata."
+        )
+    if any(
+        x in t for x in ["qa", "qualidade", "testes", "quality assurance", "selenium", "cypress"]
+    ):
+        return (
+            "Minha experiência full stack me deu visão clara sobre pontos de falha "
+            "em APIs, banco de dados e interfaces. Já apliquei validação manual e "
+            "automatizada nos meus projetos. Disponibilidade imediata."
+        )
     if any(x in t for x in ["sap", "totvs", "erp", "protheus", "dynamics"]):
-        return ("Tenho experiência em sistemas empresariais com Python, PHP e MySQL — "
-                "modelagem de dados, integrações e automação de processos. Aprendo "
-                "stacks específicas com rapidez. Disponibilidade imediata.")
+        return (
+            "Tenho experiência em sistemas empresariais com Python, PHP e MySQL — "
+            "modelagem de dados, integrações e automação de processos. Aprendo "
+            "stacks específicas com rapidez. Disponibilidade imediata."
+        )
     if any(x in t for x in ["estágio", "estagio", "trainee", "jovem aprendiz"]):
-        return ("Estou cursando Engenharia de Software (1º semestre, Estácio) e tenho "
-                "~3 anos de experiência prática como freelancer em Python, React e PHP. "
-                "Busco minha primeira experiência formal. Disponibilidade imediata.")
-    if any(x in t for x in ["administrativo", "governança", "gestão", "processos",
-                             "compliance", "business"]):
-        return ("Tenho experiência em automação de processos que reduziu erros em 30% "
-                "e automatizou 80% de tarefas manuais. Visão técnica e de negócios "
-                "combinadas. Disponibilidade imediata.")
+        return (
+            "Estou cursando Engenharia de Software (1º semestre, Estácio) e tenho "
+            "~3 anos de experiência prática como freelancer em Python, React e PHP. "
+            "Busco minha primeira experiência formal. Disponibilidade imediata."
+        )
+    if any(
+        x in t
+        for x in ["administrativo", "governança", "gestão", "processos", "compliance", "business"]
+    ):
+        return (
+            "Tenho experiência em automação de processos que reduziu erros em 30% "
+            "e automatizou 80% de tarefas manuais. Visão técnica e de negócios "
+            "combinadas. Disponibilidade imediata."
+        )
 
-    return ("Desenvolvedor Full Stack com ~3 anos em Python, Django, React e PHP. "
-            "Desenvolvi APIs RESTful, chatbot com IA (80% automação) e sistema "
-            "financeiro completo com Docker e JWT. Busco primeira experiência CLT. "
-            "Disponibilidade imediata.")
+    return (
+        "Desenvolvedor Full Stack com ~3 anos em Python, Django, React e PHP. "
+        "Desenvolvi APIs RESTful, chatbot com IA (80% automação) e sistema "
+        "financeiro completo com Docker e JWT. Busco primeira experiência CLT. "
+        "Disponibilidade imediata."
+    )
 
 
 def gerar_carta_apresentacao(titulo: str, descricao: str, config: dict) -> str:
@@ -661,6 +1002,7 @@ Carta:"""
 #  LOGIN
 # ══════════════════════════════════════════════════════════════════════════════
 
+
 def fazer_login(page: Page, config: dict) -> bool:
     log("🔐 Fazendo login no InfoJobs...")
     email = os.environ.get("INFOJOBS_EMAIL")
@@ -671,8 +1013,12 @@ def fazer_login(page: Page, config: dict) -> bool:
     try:
         page.goto(config["infojobs"]["url_login"], timeout=15000, wait_until="domcontentloaded")
         esperar(page, 2)
-        for seletor in ["#onetrust-accept-btn-handler", "button:has-text('Aceitar todos')",
-                         "button:has-text('Aceitar')", ".js_cookiesAccept"]:
+        for seletor in [
+            "#onetrust-accept-btn-handler",
+            "button:has-text('Aceitar todos')",
+            "button:has-text('Aceitar')",
+            ".js_cookiesAccept",
+        ]:
             try:
                 btn = page.query_selector(seletor)
                 if btn and btn.is_visible():
@@ -706,11 +1052,12 @@ def fazer_login(page: Page, config: dict) -> bool:
 #  BUSCAR VAGAS
 # ══════════════════════════════════════════════════════════════════════════════
 
+
 def buscar_vagas_infojobs(page: Page, config: dict) -> list:
-    palavras          = config["busca"]["palavras_chave"]
-    excluir           = config["busca"]["palavras_excluir"]
+    palavras = config["busca"]["palavras_chave"]
+    excluir = config["busca"]["palavras_excluir"]
     vagas_encontradas = []
-    links_vistos      = set()
+    links_vistos = set()
     log("🔍 Buscando vagas no InfoJobs...\n")
 
     for palavra in palavras:
@@ -726,7 +1073,9 @@ def buscar_vagas_infojobs(page: Page, config: dict) -> list:
                     # fronteira de palavra: "java" não cai em "Javascript"
                     if perfil.titulo_excluido(texto_card, excluir):
                         continue
-                    link_el = card.query_selector(".js_cardLink") or card.query_selector("a[href*='vaga-de']")
+                    link_el = card.query_selector(".js_cardLink") or card.query_selector(
+                        "a[href*='vaga-de']"
+                    )
                     if not link_el:
                         continue
                     href = link_el.get_attribute("data-href") or link_el.get_attribute("href") or ""
@@ -742,17 +1091,18 @@ def buscar_vagas_infojobs(page: Page, config: dict) -> list:
                         continue
                     links_vistos.add(link)
                     titulo_el = card.query_selector("h2")
-                    titulo    = titulo_el.inner_text().strip() if titulo_el else palavra
-                    local     = ""
+                    titulo = titulo_el.inner_text().strip() if titulo_el else palavra
+                    local = ""
                     for linha in texto_card.split("\n"):
                         if " - " in linha and any(
                             uf in linha.upper()
-                            for uf in ["SP","RJ","MG","PR","SC","RS","GO","BA","CE","PE"]
+                            for uf in ["SP", "RJ", "MG", "PR", "SC", "RS", "GO", "BA", "CE", "PE"]
                         ):
                             local = linha.strip()
                             break
-                    vagas_encontradas.append({"titulo": titulo, "link": link,
-                                              "local": local, "palavra_chave": palavra})
+                    vagas_encontradas.append(
+                        {"titulo": titulo, "link": link, "local": local, "palavra_chave": palavra}
+                    )
                     log(f"    ✅ {titulo} | {local}")
                 except Exception as e:
                     log(f"    ⚠️  Erro num card: {e}")
@@ -767,12 +1117,15 @@ def buscar_vagas_infojobs(page: Page, config: dict) -> list:
 #  FECHAR MODAL
 # ══════════════════════════════════════════════════════════════════════════════
 
+
 def fechar_modal_se_existir(page: Page):
-    for seletor in ["#modalCreateAlert [data-dismiss='modal']",
-                     ".modal.show [data-dismiss='modal']",
-                     ".modal.show [data-bs-dismiss='modal']",
-                     ".modal.show .modal-header .btn",
-                     ".toast.show .js_toastClose"]:
+    for seletor in [
+        "#modalCreateAlert [data-dismiss='modal']",
+        ".modal.show [data-dismiss='modal']",
+        ".modal.show [data-bs-dismiss='modal']",
+        ".modal.show .modal-header .btn",
+        ".toast.show .js_toastClose",
+    ]:
         try:
             el = page.query_selector(seletor)
             if el and el.is_visible():
@@ -792,9 +1145,11 @@ def fechar_banner_cookie(page: Page):
     é inofensivo — não envia candidatura. O consent persiste em cookie,
     então só aparece na primeira navegação de um perfil novo.
     """
-    for seletor in ["#didomi-notice-agree-button",
-                    "#didomi-accept-button",
-                    "button.didomi-button--accept"]:
+    for seletor in [
+        "#didomi-notice-agree-button",
+        "#didomi-accept-button",
+        "button.didomi-button--accept",
+    ]:
         try:
             el = page.query_selector(seletor)
             if el and el.is_visible():
@@ -809,6 +1164,7 @@ def fechar_banner_cookie(page: Page):
 # ══════════════════════════════════════════════════════════════════════════════
 #  CARTA — helper de envio
 # ══════════════════════════════════════════════════════════════════════════════
+
 
 def tentar_enviar_carta(page: Page, titulo: str, descricao: str, config: dict) -> str:
     carta_gerada = ""
@@ -841,18 +1197,19 @@ def tentar_enviar_carta(page: Page, titulo: str, descricao: str, config: dict) -
 #  FLUXO DE CANDIDATURA
 # ══════════════════════════════════════════════════════════════════════════════
 
+
 def candidatar_vaga_infojobs(page: Page, vaga: dict, config: dict) -> dict:
     resultado = {
-        "vaga":      vaga["titulo"],
-        "link":      vaga["link"],
-        "local":     vaga.get("local", ""),
-        "site":      "InfoJobs",
-        "status":    "erro",
-        "data":      datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%d/%m/%Y"),
-        "horario":   datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%H:%M:%S"),
+        "vaga": vaga["titulo"],
+        "link": vaga["link"],
+        "local": vaga.get("local", ""),
+        "site": "InfoJobs",
+        "status": "erro",
+        "data": datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%d/%m/%Y"),
+        "horario": datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%H:%M:%S"),
         "curriculo": "perfil InfoJobs",
         "respostas": {},
-        "carta":     "",
+        "carta": "",
     }
     try:
         log(f"\n🚀 Abrindo vaga: {vaga['titulo']}")
@@ -862,9 +1219,13 @@ def candidatar_vaga_infojobs(page: Page, vaga: dict, config: dict) -> dict:
         fechar_banner_cookie(page)
 
         btn_candidatar = None
-        for seletor in ["a.js_btApplyVacancy", "a[data-iv]",
-                         "a:has-text('CANDIDATAR-ME')", "a:has-text('Candidatar-me')",
-                         "button:has-text('CANDIDATAR-ME')"]:
+        for seletor in [
+            "a.js_btApplyVacancy",
+            "a[data-iv]",
+            "a:has-text('CANDIDATAR-ME')",
+            "a:has-text('Candidatar-me')",
+            "button:has-text('CANDIDATAR-ME')",
+        ]:
             try:
                 el = page.query_selector(seletor)
                 if el and el.is_visible():
@@ -900,19 +1261,21 @@ def candidatar_vaga_infojobs(page: Page, vaga: dict, config: dict) -> dict:
             pass
 
         if dryrun.ativo():
-            log("  [dry-run] formulário com perguntas carregado — parando antes de preencher (nada enviado)")
+            log(
+                "  [dry-run] formulário com perguntas carregado — parando antes de preencher (nada enviado)"
+            )
             resultado["status"] = dryrun.STATUS
             return resultado
-        _, respostas_kq      = responder_killer_questions(page, config)
+        _, respostas_kq = responder_killer_questions(page, config)
         resultado["respostas"] = respostas_kq
 
         # Supervisor de tela: overlay que o flow clássico não conhece (layout
         # mudou, modal novo apareceu entre KQ e submit). Camada de texto e
         # captcha correm SEM LLM; só overlay "estranho" chama o LLM.
         def _chamar_resgate(prompt: str, max_tokens: int = 300) -> str:
-            return _chamar_llm(prompt, config,
-                               contexto=vaga.get("titulo", ""),
-                               temperatura=0.4) or ""
+            return (
+                _chamar_llm(prompt, config, contexto=vaga.get("titulo", ""), temperatura=0.4) or ""
+            )
 
         bloqueio = pagelens.tratar_bloqueio_pw(page, chamar=_chamar_resgate, log=log)
         if bloqueio["tipo"] == "fechou":
@@ -922,8 +1285,10 @@ def candidatar_vaga_infojobs(page: Page, vaga: dict, config: dict) -> dict:
             log(f"  [bloqueio] modal fechado antes do submit: {bloqueio['detalhe'][:80]}")
             esperar(page, 1.5)
         elif bloqueio["tipo"] == "captcha":
-            log(f"  [bloqueio] desafio humano no meio do flow — aguardando: "
-                f"{bloqueio['detalhe'][:80]}")
+            log(
+                f"  [bloqueio] desafio humano no meio do flow — aguardando: "
+                f"{bloqueio['detalhe'][:80]}"
+            )
             esperar(page, 10)
 
         btn_concluir = page.query_selector("#btnKillerQuestionsAccept")
@@ -968,13 +1333,17 @@ def candidatar_vaga_infojobs(page: Page, vaga: dict, config: dict) -> dict:
                             resultado["status"] = "enviado"
                             break
             else:
-                log(f"  [bloqueio] sem confirmação após resgate: "
-                    f"{bloqueio2['detalhe'][:80] or 'tela livre (mudou o layout?)'}")
+                log(
+                    f"  [bloqueio] sem confirmação após resgate: "
+                    f"{bloqueio2['detalhe'][:80] or 'tela livre (mudou o layout?)'}"
+                )
             if resultado["status"] != "enviado":
                 if bloqueio2["tipo"] in ("indeciso", "captcha"):
-                    resultado["status"] = ("modal_nao_resolvido"
-                                            if bloqueio2["tipo"] == "indeciso"
-                                            else "captcha_nao_resolvido")
+                    resultado["status"] = (
+                        "modal_nao_resolvido"
+                        if bloqueio2["tipo"] == "indeciso"
+                        else "captcha_nao_resolvido"
+                    )
                 else:
                     log("  ⚠️  Candidatura pode ter sido enviada — sem confirmação clara")
                     resultado["status"] = "preenchido_sem_confirmacao"
@@ -1013,8 +1382,8 @@ def _formatar_respostas_txt(respostas: dict) -> str:
 def _formatar_carta_txt(carta: str) -> str:
     if not carta:
         return "    (sem carta de apresentação)\n"
-    linhas      = ["    ✉️  Carta de Apresentação:"]
-    palavras    = carta.split()
+    linhas = ["    ✉️  Carta de Apresentação:"]
+    palavras = carta.split()
     linha_atual = "    "
     for palavra in palavras:
         if len(linha_atual) + len(palavra) + 1 > 84:
@@ -1029,49 +1398,56 @@ def _formatar_carta_txt(carta: str) -> str:
 
 def salvar_log(candidaturas_novas: list):
     os.makedirs("relatorio", exist_ok=True)
-    hoje         = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%Y-%m-%d")
+    hoje = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%Y-%m-%d")
 
     # ── JSON — contrato {candidaturas, ja_candidatado}, escrita atômica +
     # .bak (Relatorio): se o arquivo travar na OneDrive, a versão anterior
     # continua íntegra para os outros bots; a escrita direta antiga podia
     # deixar o JSON cortado — e JSON cortado zerava a dedup global.
-    rel = RELATORIO_INFOJOBS.carregar()
-    for c in candidaturas_novas:
-        if not isinstance(c, dict):
-            continue
-        rel["candidaturas"].append(c)
-        if c.get("status") == "enviado" and c.get("link"):
-            if c["link"] not in rel["ja_candidatado"]:
-                rel["ja_candidatado"].append(c["link"])
-    RELATORIO_INFOJOBS.salvar(rel)
-    todas_candidaturas      = rel["candidaturas"]
+    # O lock (sidecar .lock) serializa o read-modify-write: dois bots
+    # rodando ao mesmo tempo (ex: gupy + infojobs) não perdem a entrada
+    # um do outro.
+    with RELATORIO_INFOJOBS.lock():
+        rel = RELATORIO_INFOJOBS.carregar()
+        for c in candidaturas_novas:
+            if not isinstance(c, dict):
+                continue
+            rel["candidaturas"].append(c)
+            if c.get("status") == "enviado" and c.get("link"):
+                if c["link"] not in rel["ja_candidatado"]:
+                    rel["ja_candidatado"].append(c["link"])
+        RELATORIO_INFOJOBS.salvar(rel)
+    todas_candidaturas = rel["candidaturas"]
     ja_candidatado_atualizado = rel["ja_candidatado"]
 
-    resumo   = f"relatorio/infojobs_{hoje}.txt"
+    resumo = f"relatorio/infojobs_{hoje}.txt"
     enviadas = [c for c in candidaturas_novas if c["status"] == "enviado"]
 
     with open(resumo, "a", encoding="utf-8") as f:
         if f.tell() == 0:
-            f.write(f"📊 INFOJOBS — {hoje}\n{'='*50}\n\n")
+            f.write(f"📊 INFOJOBS — {hoje}\n{'=' * 50}\n\n")
             f.write(f"✅ Enviadas: {len(enviadas)}/{len(candidaturas_novas)}\n\n")
         for c in candidaturas_novas:
-            f.write(f"[{c['status'].upper()}] {c['vaga']} | {c.get('local','')}\n")
+            f.write(f"[{c['status'].upper()}] {c['vaga']} | {c.get('local', '')}\n")
             f.write(f"  🔗 {c['link']}\n")
-            f.write(f"  🕐 {c.get('data','')} {c.get('horario','')}\n\n")
+            f.write(f"  🕐 {c.get('data', '')} {c.get('horario', '')}\n\n")
             f.write("  📋 Respostas das Killer Questions:\n")
             f.write(_formatar_respostas_txt(c.get("respostas", {})))
             f.write("\n")
             f.write(_formatar_carta_txt(c.get("carta", "")))
-            f.write("\n" + "-"*50 + "\n\n")
+            f.write("\n" + "-" * 50 + "\n\n")
 
     print(f"\n  📄 Relatório salvo: {resumo}")
-    print(f"  📝 Total histórico: {len(todas_candidaturas)} candidaturas | "
-          f"{len(ja_candidatado_atualizado)} links na blacklist")
+    print(
+        f"  📝 Total histórico: {len(todas_candidaturas)} candidaturas | "
+        f"{len(ja_candidatado_atualizado)} links na blacklist"
+    )
 
 
 # ══════════════════════════════════════════════════════════════════════════════
 #  MAIN
 # ══════════════════════════════════════════════════════════════════════════════
+
 
 def main():
     print("""
@@ -1111,14 +1487,16 @@ def main():
         print(f"  🔎 Leitor estrutural: CDP porta {cdp_port}")
         context = browser.new_context(
             viewport={"width": 1920, "height": 1080},
-            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0"
+            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0",
         )
         page = context.new_page()
 
         if not fazer_login(page, config):
             browser.close()
             if loginonly.ativo():
-                print("❌ [só-login] login InfoJobs falhou — verifique INFOJOBS_EMAIL/INFOJOBS_SENHA no .env")
+                print(
+                    "❌ [só-login] login InfoJobs falhou — verifique INFOJOBS_EMAIL/INFOJOBS_SENHA no .env"
+                )
                 raise SystemExit(1)
             return
 
@@ -1129,17 +1507,19 @@ def main():
             browser.close()
             return
 
-        vagas       = buscar_vagas_infojobs(page, config)
+        vagas = buscar_vagas_infojobs(page, config)
         vagas_novas = [v for v in vagas if v["link"] not in ja_candidatados]
 
         # Cota diária já desconta as vagas enviadas hoje — antes, um bot que
         # rodou mais cedo no dia reabria a cota inteira.
-        automacao     = config.get("automacao") or {}
-        max_dia       = int(automacao.get("max_candidaturas_por_dia", 10))
+        automacao = config.get("automacao") or {}
+        max_dia = int(automacao.get("max_candidaturas_por_dia", 10))
         enviadas_hoje = RELATORIO_INFOJOBS.hoje(RELATORIO_INFOJOBS.carregar())
-        restantes     = max(0, max_dia - enviadas_hoje)
+        restantes = max(0, max_dia - enviadas_hoje)
         if enviadas_hoje:
-            print(f"⏳ InfoJobs já enviou {enviadas_hoje} hoje — cota de {max_dia} deixa {restantes}")
+            print(
+                f"⏳ InfoJobs já enviou {enviadas_hoje} hoje — cota de {max_dia} deixa {restantes}"
+            )
         vagas_novas = vagas_novas[:restantes]
 
         print(f"\n🎯 Vagas para candidatar: {len(vagas_novas)}")
@@ -1160,7 +1540,9 @@ def main():
                     if resultado.get("status") == dryrun.STATUS:
                         print("[dry-run] cheguei no formulário — parando sem salvar nada")
                         break
-                    print(f"[dry-run] {resultado.get('status')} — sem chegar no formulário; tentando a próxima vaga")
+                    print(
+                        f"[dry-run] {resultado.get('status')} — sem chegar no formulário; tentando a próxima vaga"
+                    )
                     continue
                 candidaturas.append(resultado)
                 salvar_log([resultado])

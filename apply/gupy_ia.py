@@ -12,6 +12,7 @@ bot) — não há estado global de perfil. carregar_config/log/_perfil_ctx são
 cópias exatas para o módulo ser autossuficiente.
 O bot re-importa tudo via star import — os call sites do gupy.py seguem intactos.
 """
+
 from __future__ import annotations
 
 import os
@@ -58,22 +59,23 @@ __all__ = [
 # ══════════════════════════════════════════════════════════════════════════════
 
 DADOS_PESSOAIS = {
-    "cpf":         os.getenv("CANDIDATO_CPF", ""),
-    "rg":          os.getenv("CANDIDATO_RG", ""),
-    "nome_pai":    os.getenv("CANDIDATO_NOME_PAI", ""),
-    "nome_mae":    os.getenv("CANDIDATO_NOME_MAE", ""),
-    "logradouro":  os.getenv("ENDERECO_LOGRADOURO", ""),
-    "numero":      os.getenv("ENDERECO_NUMERO", ""),
-    "bairro":      os.getenv("ENDERECO_BAIRRO", ""),
-    "cep":         os.getenv("ENDERECO_CEP", ""),
+    "cpf": os.getenv("CANDIDATO_CPF", ""),
+    "rg": os.getenv("CANDIDATO_RG", ""),
+    "nome_pai": os.getenv("CANDIDATO_NOME_PAI", ""),
+    "nome_mae": os.getenv("CANDIDATO_NOME_MAE", ""),
+    "logradouro": os.getenv("ENDERECO_LOGRADOURO", ""),
+    "numero": os.getenv("ENDERECO_NUMERO", ""),
+    "bairro": os.getenv("ENDERECO_BAIRRO", ""),
+    "cep": os.getenv("ENDERECO_CEP", ""),
     "complemento": os.getenv("ENDERECO_COMPLEMENTO", ""),
-    "cidade":      os.getenv("ENDERECO_CIDADE", "Ribeirão Preto"),
-    "estado":      os.getenv("ENDERECO_ESTADO", "SP"),
+    "cidade": os.getenv("ENDERECO_CIDADE", "Ribeirão Preto"),
+    "estado": os.getenv("ENDERECO_ESTADO", "SP"),
 }
 
 # ══════════════════════════════════════════════════════════════════════════════
 #  PERFIL DO CANDIDATO
 # ══════════════════════════════════════════════════════════════════════════════
+
 
 def _perfil_ctx(config: dict) -> str:
     """Contexto completo do candidato (common/perfil.py) — injetado nos prompts.
@@ -85,17 +87,14 @@ def _perfil_ctx(config: dict) -> str:
     return perfil.contexto_perfil(config)
 
 
-
 def carregar_config() -> dict:
     with open("config.yaml", encoding="utf-8") as f:
         return yaml.safe_load(f)
 
 
-
 def log(msg: str):
     agora = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%H:%M:%S")
     print(f"[{agora}] {msg}")
-
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -108,14 +107,16 @@ def log(msg: str):
 _limpar_markdown = _llm_lib.limpar_markdown
 
 
-def _chamar_llm(prompt: str, config: dict, contexto: str = "",
-                temperatura: float = 0.5, max_tokens: int = 500) -> str | None:
+def _chamar_llm(
+    prompt: str, config: dict, contexto: str = "", temperatura: float = 0.5, max_tokens: int = 500
+) -> str | None:
     """Roteador LLM: somente provedores da UI (aba IA do Trivor).
 
     Nenhum cadastrado, ou todos falharem → None (fallback local)."""
     try:
         return _llm_lib.chamar_ia(
-            config, prompt,
+            config,
+            prompt,
             contexto=contexto,
             temperatura=temperatura,
             max_tokens=max_tokens,
@@ -130,6 +131,7 @@ def _chamar_llm(prompt: str, config: dict, contexto: str = "",
 #  FALLBACKS LOCAIS
 # ══════════════════════════════════════════════════════════════════════════════
 
+
 def _fallback_local_pergunta_aberta(pergunta: str, contexto_vaga: str = "") -> str:
     """
     Fallback local para perguntas abertas quando todas as APIs falham.
@@ -138,27 +140,63 @@ def _fallback_local_pergunta_aberta(pergunta: str, contexto_vaga: str = "") -> s
     p = pergunta.lower()
     v = contexto_vaga.lower()
 
-    if any(x in p for x in ["conhecimento", "habilidade", "skill", "tecnologia",
-                             "experiência técnica", "domina", "sabe"]):
-        return ("Tenho experiência sólida com Python, Django e React para desenvolvimento "
-                "full stack, além de PHP, JavaScript, MySQL e APIs RESTful. Trabalho com "
-                "Git, Docker e autenticação JWT em projetos reais desde 2022.")
+    if any(
+        x in p
+        for x in [
+            "conhecimento",
+            "habilidade",
+            "skill",
+            "tecnologia",
+            "experiência técnica",
+            "domina",
+            "sabe",
+        ]
+    ):
+        return (
+            "Tenho experiência sólida com Python, Django e React para desenvolvimento "
+            "full stack, além de PHP, JavaScript, MySQL e APIs RESTful. Trabalho com "
+            "Git, Docker e autenticação JWT em projetos reais desde 2022."
+        )
 
-    if any(x in p for x in ["por que", "porque", "motivação", "interesse na vaga",
-                             "o que te atrai", "o que te motivou"]):
-        return ("Busco minha primeira experiência CLT para crescer como desenvolvedor em "
-                "ambiente colaborativo. A vaga se alinha com meu stack atual e quero "
-                "contribuir com o que já desenvolvi como freelancer.")
+    if any(
+        x in p
+        for x in [
+            "por que",
+            "porque",
+            "motivação",
+            "interesse na vaga",
+            "o que te atrai",
+            "o que te motivou",
+        ]
+    ):
+        return (
+            "Busco minha primeira experiência CLT para crescer como desenvolvedor em "
+            "ambiente colaborativo. A vaga se alinha com meu stack atual e quero "
+            "contribuir com o que já desenvolvi como freelancer."
+        )
 
-    if any(x in p for x in ["experiência profissional", "trajetória", "carreira",
-                             "fale sobre você", "conte sobre você", "se apresente"]):
-        return ("Atuo como desenvolvedor web freelancer desde novembro de 2022, com foco "
-                "em Python/Django, PHP e React. Desenvolvi sistemas de e-commerce, APIs "
-                "RESTful, chatbots com IA e aplicações financeiras. Cursando Engenharia "
-                "de Software na Estácio.")
+    if any(
+        x in p
+        for x in [
+            "experiência profissional",
+            "trajetória",
+            "carreira",
+            "fale sobre você",
+            "conte sobre você",
+            "se apresente",
+        ]
+    ):
+        return (
+            "Atuo como desenvolvedor web freelancer desde novembro de 2022, com foco "
+            "em Python/Django, PHP e React. Desenvolvi sistemas de e-commerce, APIs "
+            "RESTful, chatbots com IA e aplicações financeiras. Cursando Engenharia "
+            "de Software na Estácio."
+        )
 
-    if any(x in p for x in ["formação", "escolaridade", "curso", "graduação",
-                             "faculdade", "universidade"]):
+    if any(
+        x in p
+        for x in ["formação", "escolaridade", "curso", "graduação", "faculdade", "universidade"]
+    ):
         return "Engenharia de Software (cursando, 1º semestre) — Estácio de Sá, EAD."
 
     if any(x in p for x in ["pretens", "salari", "remuner", "expectativa salarial"]):
@@ -172,41 +210,55 @@ def _fallback_local_pergunta_aberta(pergunta: str, contexto_vaga: str = "") -> s
     if any(x in p for x in ["cidade", "local", "deslocamento", "mora", "reside"]):
         return "Moro em Ribeirão Preto/SP e aceito remoto, híbrido ou presencial."
 
-    if any(x in p for x in ["diferencial", "ponto forte", "o que te diferencia",
-                             "por que te contratar"]):
-        return ("Meu diferencial é entregar soluções completas de forma autônoma — do "
-                "banco de dados à interface — com código limpo e foco em resultado. "
-                "Tenho experiência real com IA, automação e APIs escaláveis.")
+    if any(
+        x in p
+        for x in ["diferencial", "ponto forte", "o que te diferencia", "por que te contratar"]
+    ):
+        return (
+            "Meu diferencial é entregar soluções completas de forma autônoma — do "
+            "banco de dados à interface — com código limpo e foco em resultado. "
+            "Tenho experiência real com IA, automação e APIs escaláveis."
+        )
 
     if any(x in p for x in ["projeto", "portfólio", "o que já fez", "o que desenvolveu"]):
-        return ("Desenvolvi um chatbot com IA (Python/Django) que automatizou 80% do "
-                "atendimento, um sistema financeiro completo (React/PHP/Docker) e uma "
-                "API RESTful de e-commerce com JWT. Portfolio: portfolio--gabriel.vercel.app")
+        return (
+            "Desenvolvi um chatbot com IA (Python/Django) que automatizou 80% do "
+            "atendimento, um sistema financeiro completo (React/PHP/Docker) e uma "
+            "API RESTful de e-commerce com JWT. Portfolio: portfolio--gabriel.vercel.app"
+        )
 
     if any(x in p for x in ["inglês", "ingles", "idioma", "english"]):
         return "Inglês básico — consigo ler documentação técnica sem dificuldade."
 
     if any(x in p for x in ["equipe", "time", "colaboração", "trabalho em grupo"]):
-        return ("Como freelancer trabalhei diretamente com clientes, alinhando expectativas "
-                "e entregando dentro do prazo. Estou acostumado a comunicação clara e "
-                "gestão de prioridades de forma autônoma.")
+        return (
+            "Como freelancer trabalhei diretamente com clientes, alinhando expectativas "
+            "e entregando dentro do prazo. Estou acostumado a comunicação clara e "
+            "gestão de prioridades de forma autônoma."
+        )
 
     if any(x in p for x in ["desafio", "dificuldade", "obstáculo", "problema que resolveu"]):
-        return ("Um dos maiores desafios foi integrar NLP e LLMs num chatbot para atender "
-                "automaticamente clientes de e-commerce. Resolvi com pesquisa, testes "
-                "iterativos e documentação constante, chegando a 80% de automação.")
+        return (
+            "Um dos maiores desafios foi integrar NLP e LLMs num chatbot para atender "
+            "automaticamente clientes de e-commerce. Resolvi com pesquisa, testes "
+            "iterativos e documentação constante, chegando a 80% de automação."
+        )
 
     if any(x in p for x in ["objetivo", "plano", "meta", "onde quer chegar"]):
-        return ("Quero crescer como desenvolvedor full stack em ambiente colaborativo, "
-                "aprofundar conhecimentos em arquitetura de software e contribuir com "
-                "projetos que gerem impacto real.")
+        return (
+            "Quero crescer como desenvolvedor full stack em ambiente colaborativo, "
+            "aprofundar conhecimentos em arquitetura de software e contribuir com "
+            "projetos que gerem impacto real."
+        )
 
     if any(x in p for x in ["disponibilidade", "início", "quando pode começar"]):
         return "Tenho disponibilidade imediata para início."
 
-    return ("Tenho ~3 anos de experiência como desenvolvedor freelancer, com foco em "
-            "Python, Django, React e PHP. Desenvolvo APIs, automações e interfaces "
-            "completas, e busco minha primeira oportunidade CLT para crescer em equipe.")
+    return (
+        "Tenho ~3 anos de experiência como desenvolvedor freelancer, com foco em "
+        "Python, Django, React e PHP. Desenvolvo APIs, automações e interfaces "
+        "completas, e busco minha primeira oportunidade CLT para crescer em equipe."
+    )
 
 
 def _fallback_local_apresentacao(titulo: str, descricao: str) -> str:
@@ -216,55 +268,82 @@ def _fallback_local_apresentacao(titulo: str, descricao: str) -> str:
     """
     t = (titulo + " " + descricao).lower()
 
-    if any(x in t for x in ["suporte", "help desk", "helpdesk", "service desk",
-                             "assistente de ti", "sustentação", "noc"]):
-        return ("Tenho ~3 anos de experiência em desenvolvimento web com Python e React, "
-                "o que me deu base sólida para atuar em suporte técnico: diagnostico "
-                "problemas de sistemas, APIs e banco de dados com agilidade. Desenvolvi "
-                "um chatbot que automatizou 80% do atendimento. Disponibilidade imediata.")
+    if any(
+        x in t
+        for x in [
+            "suporte",
+            "help desk",
+            "helpdesk",
+            "service desk",
+            "assistente de ti",
+            "sustentação",
+            "noc",
+        ]
+    ):
+        return (
+            "Tenho ~3 anos de experiência em desenvolvimento web com Python e React, "
+            "o que me deu base sólida para atuar em suporte técnico: diagnostico "
+            "problemas de sistemas, APIs e banco de dados com agilidade. Desenvolvi "
+            "um chatbot que automatizou 80% do atendimento. Disponibilidade imediata."
+        )
 
     if any(x in t for x in ["python", "django", "flask", "fastapi", "backend python"]):
-        return ("Desenvolvedor Python desde 2022, com projetos em produção usando Django "
-                "e DRF. Construí API RESTful de e-commerce com JWT e chatbot com LLMs "
-                "que automatizou 80% do atendimento ao cliente. Disponibilidade imediata.")
+        return (
+            "Desenvolvedor Python desde 2022, com projetos em produção usando Django "
+            "e DRF. Construí API RESTful de e-commerce com JWT e chatbot com LLMs "
+            "que automatizou 80% do atendimento ao cliente. Disponibilidade imediata."
+        )
 
     if any(x in t for x in ["php", "laravel", "wordpress"]):
-        return ("Trabalho com PHP desde 2022, desenvolvendo sistemas web e APIs RESTful. "
-                "No GoMoney construí o backend com JWT, CRUD completo e MySQL. Tenho "
-                "certificação PHP avançado (B7Web). Disponibilidade imediata.")
+        return (
+            "Trabalho com PHP desde 2022, desenvolvendo sistemas web e APIs RESTful. "
+            "No GoMoney construí o backend com JWT, CRUD completo e MySQL. Tenho "
+            "certificação PHP avançado (B7Web). Disponibilidade imediata."
+        )
 
-    if any(x in t for x in ["frontend", "front-end", "react", "vue", "angular",
-                             "javascript", "typescript"]):
-        return ("Desenvolvedor frontend com foco em React e TypeScript desde 2022. "
-                "Construí e-commerce completo com Tailwind CSS e JWT, além de dashboards "
-                "com Chart.js no GoMoney. Código limpo e componentizado. "
-                "Disponibilidade imediata.")
+    if any(
+        x in t
+        for x in ["frontend", "front-end", "react", "vue", "angular", "javascript", "typescript"]
+    ):
+        return (
+            "Desenvolvedor frontend com foco em React e TypeScript desde 2022. "
+            "Construí e-commerce completo com Tailwind CSS e JWT, além de dashboards "
+            "com Chart.js no GoMoney. Código limpo e componentizado. "
+            "Disponibilidade imediata."
+        )
 
     if any(x in t for x in ["full stack", "fullstack", "full-stack"]):
-        return ("Desenvolvedor Full Stack com ~3 anos em Python/Django e React. Construí "
-                "APIs RESTful, chatbot com IA (80% de automação) e sistema financeiro "
-                "completo com Docker e JWT. Do banco de dados à interface. "
-                "Disponibilidade imediata.")
+        return (
+            "Desenvolvedor Full Stack com ~3 anos em Python/Django e React. Construí "
+            "APIs RESTful, chatbot com IA (80% de automação) e sistema financeiro "
+            "completo com Docker e JWT. Do banco de dados à interface. "
+            "Disponibilidade imediata."
+        )
 
     if any(x in t for x in ["dados", "data", "bi", "analytics", "pandas", "numpy"]):
-        return ("Utilizo Python com Pandas e NumPy em projetos de processamento de dados "
-                "e desenvolvi dashboards com Chart.js integrados a MySQL. Tenho "
-                "experiência com modelagem relacional e consultas complexas. "
-                "Disponibilidade imediata.")
+        return (
+            "Utilizo Python com Pandas e NumPy em projetos de processamento de dados "
+            "e desenvolvi dashboards com Chart.js integrados a MySQL. Tenho "
+            "experiência com modelagem relacional e consultas complexas. "
+            "Disponibilidade imediata."
+        )
 
     if any(x in t for x in ["estágio", "estagio", "trainee", "jovem aprendiz"]):
-        return ("Estou cursando Engenharia de Software (1º semestre, Estácio) e tenho "
-                "~3 anos de experiência prática como freelancer em Python, React e PHP. "
-                "Busco minha primeira experiência formal. Disponibilidade imediata.")
+        return (
+            "Estou cursando Engenharia de Software (1º semestre, Estácio) e tenho "
+            "~3 anos de experiência prática como freelancer em Python, React e PHP. "
+            "Busco minha primeira experiência formal. Disponibilidade imediata."
+        )
 
-    return ("Desenvolvedor Full Stack com ~3 anos em Python, Django, React e PHP. "
-            "Desenvolvi APIs RESTful, chatbot com IA (80% automação) e sistema "
-            "financeiro completo com Docker e JWT. Busco primeira experiência CLT. "
-            "Disponibilidade imediata.")
+    return (
+        "Desenvolvedor Full Stack com ~3 anos em Python, Django, React e PHP. "
+        "Desenvolvi APIs RESTful, chatbot com IA (80% automação) e sistema "
+        "financeiro completo com Docker e JWT. Busco primeira experiência CLT. "
+        "Disponibilidade imediata."
+    )
 
 
-def _fallback_local_habilidades(titulo: str, descricao: str,
-                                 habilidades_disponiveis: list) -> list:
+def _fallback_local_habilidades(titulo: str, descricao: str, habilidades_disponiveis: list) -> list:
     """Seleciona até 3 habilidades por keywords sem LLM."""
     t = (titulo + " " + descricao).lower()
     prioridade = []
@@ -290,7 +369,7 @@ def _fallback_local_habilidades(titulo: str, descricao: str,
         prioridade = ["Python", "Django", "React", "JavaScript", "MySQL", "Git"]
 
     selecionadas = []
-    disp_lower   = {h.lower(): h for h in habilidades_disponiveis}
+    disp_lower = {h.lower(): h for h in habilidades_disponiveis}
     for hab in prioridade:
         if len(selecionadas) >= 3:
             break
@@ -304,11 +383,10 @@ def _fallback_local_habilidades(titulo: str, descricao: str,
     return selecionadas
 
 
-
-
 # ══════════════════════════════════════════════════════════════════════════════
 #  FUNÇÕES LLM (usam o router internamente)
 # ══════════════════════════════════════════════════════════════════════════════
+
 
 def responder_pergunta_aberta(pergunta: str, contexto_vaga: str = "") -> str:
     """Responde perguntas abertas via LLM → fallback local."""
@@ -318,31 +396,60 @@ def responder_pergunta_aberta(pergunta: str, contexto_vaga: str = "") -> str:
     # ── Atalhos diretos — zero LLM ───────────────────────────────────────────
     # Salário
     # Colaborador/funcionário da empresa
-    if any(p in pergunta_lower for p in [
-        "colaborador", "funcionário", "funcionario", "você é colaborador",
-        "é colaborador", "empregado da", "trabalha na empresa",
-    ]):
+    if any(
+        p in pergunta_lower
+        for p in [
+            "colaborador",
+            "funcionário",
+            "funcionario",
+            "você é colaborador",
+            "é colaborador",
+            "empregado da",
+            "trabalha na empresa",
+        ]
+    ):
         return "Não."
 
     # Vínculo / serviços prestados
-    if any(p in pergunta_lower for p in [
-        "vínculo", "vinculo", "prestou serviço", "presta serviço",
-        "grupo positivo", "grupo empresarial",
-    ]):
+    if any(
+        p in pergunta_lower
+        for p in [
+            "vínculo",
+            "vinculo",
+            "prestou serviço",
+            "presta serviço",
+            "grupo positivo",
+            "grupo empresarial",
+        ]
+    ):
         return "Não."
 
     # Cargo público
-    if any(p in pergunta_lower for p in [
-        "cargo público", "função pública", "servidor público",
-        "administração pública", "poder executivo", "mandato",
-    ]):
+    if any(
+        p in pergunta_lower
+        for p in [
+            "cargo público",
+            "função pública",
+            "servidor público",
+            "administração pública",
+            "poder executivo",
+            "mandato",
+        ]
+    ):
         return "Não."
 
     # Parentesco / amizade
-    if any(p in pergunta_lower for p in [
-        "parente", "parentesco", "familiar", "amigo", "relacionamento",
-        "pessoa politicamente exposta",
-    ]):
+    if any(
+        p in pergunta_lower
+        for p in [
+            "parente",
+            "parentesco",
+            "familiar",
+            "amigo",
+            "relacionamento",
+            "pessoa politicamente exposta",
+        ]
+    ):
         return "Não."
 
     # Indicação
@@ -350,8 +457,10 @@ def responder_pergunta_aberta(pergunta: str, contexto_vaga: str = "") -> str:
         return "Não fui indicado, candidatura espontânea."
 
     # Disponibilidade de horário para entrevista
-    if any(p in pergunta_lower for p in ["horário para", "agendar", "agendarmos",
-                                          "melhor horário", "horário disponível"]):
+    if any(
+        p in pergunta_lower
+        for p in ["horário para", "agendar", "agendarmos", "melhor horário", "horário disponível"]
+    ):
         return "Segunda a sexta, das 8h às 18h, com disponibilidade imediata."
 
     # Disponibilidade para início / presencial
@@ -380,23 +489,38 @@ def responder_pergunta_aberta(pergunta: str, contexto_vaga: str = "") -> str:
         )
 
     # Perguntas condicionais — em branco
-    if any(p in pergunta_lower for p in [
-        "se sim, qual", "se sim qual", "se houver", "qual empresa",
-        "qual cargo público", "qual função", "nome do parente",
-        "grau de parentesco", "se afirmativamente", "se respondeu afirmativamente",
-    ]):
+    if any(
+        p in pergunta_lower
+        for p in [
+            "se sim, qual",
+            "se sim qual",
+            "se houver",
+            "qual empresa",
+            "qual cargo público",
+            "qual função",
+            "nome do parente",
+            "grau de parentesco",
+            "se afirmativamente",
+            "se respondeu afirmativamente",
+        ]
+    ):
         return ""
 
     # Hora/aula — não faz sentido responder com pretensão CLT
-    if any(p in pergunta_lower for p in ["hora/aula", "hora aula", "hora-aula", "/aula", "valor hora"]):
+    if any(
+        p in pergunta_lower for p in ["hora/aula", "hora aula", "hora-aula", "/aula", "valor hora"]
+    ):
         return "A combinar conforme tabela da instituição."
 
     # Salário — detecta estágio pelo título + contexto da vaga
     if any(p in pergunta_lower for p in ["salari", "pretens", "remuner", "expectativa"]):
-        eh_estagio = any(p in (contexto_vaga + pergunta).lower()
-                         for p in ["estágio", "estagio", "trainee", "aprendiz",
-                                   "bolsista", "jovem aprendiz"])
-        eh_pj = any(p in pergunta_lower for p in ["pj", "pessoa jurídica", "pessoa juridica", "mei"])
+        eh_estagio = any(
+            p in (contexto_vaga + pergunta).lower()
+            for p in ["estágio", "estagio", "trainee", "aprendiz", "bolsista", "jovem aprendiz"]
+        )
+        eh_pj = any(
+            p in pergunta_lower for p in ["pj", "pessoa jurídica", "pessoa juridica", "mei"]
+        )
         if eh_estagio:
             return "R$ 1.600"
         elif eh_pj:
@@ -431,8 +555,9 @@ REGRAS OBRIGATÓRIAS:
 
 Resposta (máximo 3 frases):"""
 
-    resposta = _chamar_llm(prompt, config, contexto="pergunta_aberta",
-                           temperatura=0.3, max_tokens=200)
+    resposta = _chamar_llm(
+        prompt, config, contexto="pergunta_aberta", temperatura=0.3, max_tokens=200
+    )
     texto = resposta or _fallback_local_pergunta_aberta(pergunta, contexto_vaga)
     return _limpar_markdown(texto)
 
@@ -469,14 +594,14 @@ REGRAS OBRIGATÓRIAS:
 
 Apresentação:"""
 
-    resposta = _chamar_llm(prompt, config, contexto="apresentacao",
-                           temperatura=0.6, max_tokens=500)
+    resposta = _chamar_llm(prompt, config, contexto="apresentacao", temperatura=0.6, max_tokens=500)
     texto = resposta or _fallback_local_apresentacao(titulo, descricao)
     return _limpar_markdown(texto)
 
 
-def selecionar_habilidades_relevantes(titulo: str, descricao: str,
-                                       habilidades_disponiveis: list) -> list:
+def selecionar_habilidades_relevantes(
+    titulo: str, descricao: str, habilidades_disponiveis: list
+) -> list:
     """Seleciona até 3 habilidades via LLM → fallback local."""
     config = carregar_config()
 
@@ -500,15 +625,14 @@ Exemplo: Python, Django, Git
 
 Resposta:"""
 
-    resposta = _chamar_llm(prompt, config, contexto="habilidades",
-                           temperatura=0.2, max_tokens=50)
+    resposta = _chamar_llm(prompt, config, contexto="habilidades", temperatura=0.2, max_tokens=50)
 
     if resposta:
         habilidades = [h.strip() for h in resposta.split(",")]
-        validas = [h for h in habilidades
-                   if any(h.lower() == d.lower() for d in habilidades_disponiveis)]
+        validas = [
+            h for h in habilidades if any(h.lower() == d.lower() for d in habilidades_disponiveis)
+        ]
         if validas:
             return validas[:3]
 
     return _fallback_local_habilidades(titulo, descricao, habilidades_disponiveis)
-

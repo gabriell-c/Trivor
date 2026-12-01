@@ -7,6 +7,7 @@ Sem a variável, o teste é skip: CI normal não paga Chrome nem rede.
 
 Quem sobe, desce: o Chrome é encerrado (PID exato) no finally, sempre.
 """
+
 import importlib.util
 import os
 import shutil
@@ -33,8 +34,8 @@ pytestmark = pytest.mark.skipif(
 
 
 def _carregar_leitor():
-    p = ROOT / 'apply' / 'common' / 'leitor.py'
-    spec = importlib.util.spec_from_file_location('apply_leitor_cdp_teste', p)
+    p = ROOT / "apply" / "common" / "leitor.py"
+    spec = importlib.util.spec_from_file_location("apply_leitor_cdp_teste", p)
     mod = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = mod
     spec.loader.exec_module(mod)
@@ -65,9 +66,16 @@ def test_cdp_real_chrome_crawl4ai() -> None:
     chrome = _achar_chrome()
     perfil = tempfile.mkdtemp(prefix="trivor-cdp-")  # %TEMP% ASCII — OneDrive não
     proc = subprocess.Popen(
-        [chrome, "--headless=new", f"--user-data-dir={perfil}",
-         f"--remote-debugging-port={PORT}", "--no-first-run", "about:blank"],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        [
+            chrome,
+            "--headless=new",
+            f"--user-data-dir={perfil}",
+            f"--remote-debugging-port={PORT}",
+            "--no-first-run",
+            "about:blank",
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
     )
     try:
         _esperar_cdp()
@@ -82,11 +90,11 @@ def test_cdp_real_chrome_crawl4ai() -> None:
         assert resumo and "This domain is for use" in resumo
         # Página com títulos de verdade → o mapa de seções tem que vir
         cdp = f"http://127.0.0.1:{PORT}"
-        leitura2 = leitor.leitura_estruturada("https://docs.python.org/3/", cdp,
-                                              timeout_s=60)
+        leitura2 = leitor.leitura_estruturada("https://docs.python.org/3/", cdp, timeout_s=60)
         assert leitura2.ok is True, f"segunda leitura falhou: {leitura2.erro}"
-        assert any(s.startswith("#") for s in leitura2.secoes), \
+        assert any(s.startswith("#") for s in leitura2.secoes), (
             f"mapa de seções veio da página: {leitura2.secoes}"
+        )
         # Regra de ouro no mundo real: falha do anexo nunca quebra o chamador
         leitura_morta = leitor.leitura_estruturada(
             "https://example.com", "http://127.0.0.1:1", timeout_s=10

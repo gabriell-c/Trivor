@@ -7,6 +7,7 @@ ramo de polling (não em input(), que vira EOFError sem TTY).
 O módulo é pesado (selenium/groq/config.yaml com path relativo), então o
 fixture faz chdir para apply/ e carrega por spec com o env do runner.
 """
+
 import importlib.util
 import sys
 import time
@@ -26,8 +27,7 @@ def indeed_mod(monkeypatch):
     monkeypatch.chdir(APPLY_DIR)
     monkeypatch.syspath_prepend(str(APPLY_DIR))
     sys.modules.pop("indeed", None)
-    spec = importlib.util.spec_from_file_location(
-        "trivor_indeed_teste", APPLY_DIR / "indeed.py")
+    spec = importlib.util.spec_from_file_location("trivor_indeed_teste", APPLY_DIR / "indeed.py")
     mod = importlib.util.module_from_spec(spec)
     # registra com o nome do spec: o módulo tem dataclass com InitVar, e o
     # dataclasses resolve cls.__module__ por sys.modules (None → crash)
@@ -106,8 +106,7 @@ def test_solo_login_nao_pula_por_hora_ou_limite(indeed_mod, monkeypatch):
     monkeypatch.setattr(indeed_mod, "fazer_login", _fazer_login_falso)
     monkeypatch.setattr(indeed_mod, "horario_ok", lambda: False)
     monkeypatch.setattr(indeed_mod, "carregar_relatorio", lambda: {"ja_candidatado": []})
-    monkeypatch.setattr(indeed_mod, "candidaturas_hoje",
-                       lambda _rel: indeed_mod.MAX_POR_DIA)
+    monkeypatch.setattr(indeed_mod, "candidaturas_hoje", lambda _rel: indeed_mod.MAX_POR_DIA)
 
     indeed_mod.main()  # exit 0 com o login executado
     assert chamadas["fazer_login"] == 1

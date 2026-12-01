@@ -6,6 +6,7 @@ regras + _CtxRegras + _REGRAS_DETERMINISTICAS + _resolver_por_regra.
 O módulo re-lê config.yaml e o .env sensível no import (mesmo processo →
 mesmos valores); o bot consome o bloco via `from indeed_regras import *`.
 """
+
 from __future__ import annotations
 
 import os
@@ -27,13 +28,13 @@ TZ = ZoneInfo("America/Sao_Paulo")
 
 # Dados sensíveis — lidos exclusivamente do .env, nunca do config.yaml
 _DOC_CPF = os.getenv("CANDIDATO_CPF", "")
-_DOC_RG  = os.getenv("CANDIDATO_RG",  "")
+_DOC_RG = os.getenv("CANDIDATO_RG", "")
 _DOC_CNH = os.getenv("CANDIDATO_CNH", "")
 
-_END_LOGRADOURO  = os.getenv("ENDERECO_LOGRADOURO",  "")
-_END_NUMERO      = os.getenv("ENDERECO_NUMERO",      "")
-_END_BAIRRO      = os.getenv("ENDERECO_BAIRRO",      "")
-_END_CEP         = os.getenv("ENDERECO_CEP",         "")
+_END_LOGRADOURO = os.getenv("ENDERECO_LOGRADOURO", "")
+_END_NUMERO = os.getenv("ENDERECO_NUMERO", "")
+_END_BAIRRO = os.getenv("ENDERECO_BAIRRO", "")
+_END_CEP = os.getenv("ENDERECO_CEP", "")
 _END_COMPLEMENTO = os.getenv("ENDERECO_COMPLEMENTO", "")
 
 
@@ -41,14 +42,18 @@ _END_COMPLEMENTO = os.getenv("ENDERECO_COMPLEMENTO", "")
 # Depurações da engine (cópias exatas do bot — o bot re-importa via star)
 # ---------------------------------------------------------------------------
 
+
 def _now_str() -> str:
     return datetime.now(TZ).strftime("%H:%M:%S")
+
 
 def log(msg: str, level: str = "INFO") -> None:
     print(f"[{_now_str()}] [{level}] {msg}")
 
+
 def log_warn(msg: str) -> None:
     log(msg, "⚠️ ")
+
 
 class _PerguntaFiliacaoDetectada(Exception):
     """Aborta a candidatura quando detecta campo de nome da mãe/pai."""
@@ -56,25 +61,46 @@ class _PerguntaFiliacaoDetectada(Exception):
 
 _TERMOS_FILIACAO = [
     # Português
-    "nome da mãe", "nome da mae", "nome completo da mãe", "nome completo da mae",
-    "nome da genitora", "nome da progenitora",
-    "nome do pai", "nome completo do pai",
-    "nome do genitor", "nome do progenitor",
-    "filiação", "filiacao",
-    "nome da sua mãe", "nome da sua mae",
+    "nome da mãe",
+    "nome da mae",
+    "nome completo da mãe",
+    "nome completo da mae",
+    "nome da genitora",
+    "nome da progenitora",
+    "nome do pai",
+    "nome completo do pai",
+    "nome do genitor",
+    "nome do progenitor",
+    "filiação",
+    "filiacao",
+    "nome da sua mãe",
+    "nome da sua mae",
     "nome do seu pai",
-    "dados da mãe", "dados da mae",
+    "dados da mãe",
+    "dados da mae",
     "dados do pai",
-    "mãe e pai", "mae e pai",
-    "pai e mãe", "pai e mae",
+    "mãe e pai",
+    "mae e pai",
+    "pai e mãe",
+    "pai e mae",
     # Inglês
-    "mother's name", "mothers name", "mother name",
-    "full name of mother", "full name of your mother",
-    "father's name", "fathers name", "father name",
-    "full name of father", "full name of your father",
-    "parent name", "parents name", "parent's name",
-    "name of mother", "name of father",
-    "maternal name", "paternal name",
+    "mother's name",
+    "mothers name",
+    "mother name",
+    "full name of mother",
+    "full name of your mother",
+    "father's name",
+    "fathers name",
+    "father name",
+    "full name of father",
+    "full name of your father",
+    "parent name",
+    "parents name",
+    "parent's name",
+    "name of mother",
+    "name of father",
+    "maternal name",
+    "paternal name",
 ]
 
 
@@ -92,22 +118,35 @@ def _inferir_cargo_pretendido(contexto_vaga: str) -> str:
     ctx = contexto_vaga.lower()
 
     # Detecta modalidade
-    eh_estagio = any(t in ctx for t in ["estágio", "estagio", "estagiário", "intern", "trainee", "aprendiz"])
+    eh_estagio = any(
+        t in ctx for t in ["estágio", "estagio", "estagiário", "intern", "trainee", "aprendiz"]
+    )
 
     # Detecta stack/especialidade mencionada
     if any(t in ctx for t in ["data", "dados", "analytics", "pyspark", "spark", "etl", "pipeline"]):
         base = "Engenheiro de Dados"
-    elif any(t in ctx for t in ["devops", "sre", "infra", "cloud", "aws", "azure", "gcp", "terraform"]):
+    elif any(
+        t in ctx for t in ["devops", "sre", "infra", "cloud", "aws", "azure", "gcp", "terraform"]
+    ):
         base = "Engenheiro DevOps"
-    elif any(t in ctx for t in ["mobile", "ios", "android", "react native", "flutter", "kotlin", "swift"]):
+    elif any(
+        t in ctx for t in ["mobile", "ios", "android", "react native", "flutter", "kotlin", "swift"]
+    ):
         base = "Desenvolvedor Mobile"
-    elif any(t in ctx for t in ["frontend", "front-end", "react", "vue", "angular", "ui", "css", "html"]):
+    elif any(
+        t in ctx for t in ["frontend", "front-end", "react", "vue", "angular", "ui", "css", "html"]
+    ):
         base = "Desenvolvedor Frontend"
-    elif any(t in ctx for t in ["backend", "back-end", "api", "django", "fastapi", "node", "java", "spring"]):
+    elif any(
+        t in ctx
+        for t in ["backend", "back-end", "api", "django", "fastapi", "node", "java", "spring"]
+    ):
         base = "Desenvolvedor Backend"
     elif any(t in ctx for t in ["fullstack", "full stack", "full-stack"]):
         base = "Desenvolvedor Fullstack"
-    elif any(t in ctx for t in ["engenharia de software", "software engineer", "engenheiro de software"]):
+    elif any(
+        t in ctx for t in ["engenharia de software", "software engineer", "engenheiro de software"]
+    ):
         base = "Engenheiro de Software"
     else:
         base = "Desenvolvedor Web Fullstack"
@@ -116,6 +155,8 @@ def _inferir_cargo_pretendido(contexto_vaga: str) -> str:
         return f"Estagiário de {base}" if "Engenheiro" not in base else f"Estagiário em {base}"
 
     return base
+
+
 __all__ = [
     "_REGRAS_DETERMINISTICAS",
     "_TERMOS_FILIACAO",
@@ -150,8 +191,6 @@ __all__ = [
 ]
 
 
-
-
 @dataclass
 class _CtxRegras:
     """Contexto compartilhado pelas regras determinísticas do formulário.
@@ -164,12 +203,13 @@ class _CtxRegras:
     endereço chegam pré-resolvidos (env tem prioridade sobre o config;
     vazio cai para o default do campo).
     """
-    c: dict                    # CONFIG["candidato"]
-    div: dict                  # CONFIG.get("diversidade", {})
+
+    c: dict  # CONFIG["candidato"]
+    div: dict  # CONFIG.get("diversidade", {})
     contexto_vaga: str
-    pergunta: str              # label da pergunta, normalizado (lower/strip)
-    tipo: str                  # "radio" | "select" | "checkbox" | "texto" | ...
-    opcoes: list[str]          # textos das opções (radio/select)
+    pergunta: str  # label da pergunta, normalizado (lower/strip)
+    tipo: str  # "radio" | "select" | "checkbox" | "texto" | ...
+    opcoes: list[str]  # textos das opções (radio/select)
     # endereço — env tem prioridade; vazio cai para o config
     pais: str
     estado_nome: str
@@ -185,12 +225,21 @@ class _CtxRegras:
 def _regra_data_nascimento(ctx: _CtxRegras) -> tuple[bool, Any] | None:
     """Data de nascimento — fixa do candidato."""
     termos = [
-        "nascimento", "data de nascimento", "nasc.", "birth date", "date of birth",
-        "birthday", "born", "birth", "aniversário", "aniversario",
+        "nascimento",
+        "data de nascimento",
+        "nasc.",
+        "birth date",
+        "date of birth",
+        "birthday",
+        "born",
+        "birth",
+        "aniversário",
+        "aniversario",
     ]
     if ctx.tipo == "date" or any(t in ctx.pergunta for t in termos):
         return True, ctx.c.get("data_nascimento", "")
     return None
+
 
 def _regra_genero(ctx: _CtxRegras) -> tuple[bool, Any] | None:
     """Gênero/sexo — segue a config de diversidade do candidato."""
@@ -200,9 +249,9 @@ def _regra_genero(ctx: _CtxRegras) -> tuple[bool, Any] | None:
     genero_cfg = ctx.div.get("genero", "").lower()
     if ctx.tipo in ("radio", "select"):
         masculino_keys = ["masculino", "male", "homem", "masc", "man", "men"]
-        feminino_keys  = ["feminino", "female", "mulher", "fem", "woman", "women"]
-        outro_keys     = ["outro", "other", "não-binário", "nao-binario", "nonbinary"]
-        pns_keys       = ["prefiro não", "prefer not", "não informar", "not say", "não declarar"]
+        feminino_keys = ["feminino", "female", "mulher", "fem", "woman", "women"]
+        outro_keys = ["outro", "other", "não-binário", "nao-binario", "nonbinary"]
+        pns_keys = ["prefiro não", "prefer not", "não informar", "not say", "não declarar"]
 
         if any(k in genero_cfg for k in ["masculino", "homem", "male"]):
             alvo = masculino_keys
@@ -222,8 +271,7 @@ def _regra_genero(ctx: _CtxRegras) -> tuple[bool, Any] | None:
         # (campo["opcoes"] só tem texto; o value fica em elementos[] que não
         # chegamos aqui, mas podemos checar se todas as opções parecem IDs React)
         todas_ilegíveis = all(
-            re.search(r":r[0-9a-z]+[p]?:", opt) or len(opt) > 40
-            for opt in ctx.opcoes
+            re.search(r":r[0-9a-z]+[p]?:", opt) or len(opt) > 40 for opt in ctx.opcoes
         )
         if todas_ilegíveis and ctx.opcoes:
             # Convenção típica do Indeed: índice 0 = Masculino, 1 = Feminino, 2 = Outro
@@ -242,8 +290,12 @@ def _regra_genero(ctx: _CtxRegras) -> tuple[bool, Any] | None:
 def _regra_pcd(ctx: _CtxRegras) -> tuple[bool, Any] | None:
     """PCD — segue a flag de deficiência da config de diversidade."""
     termos = [
-        "pcd", "deficiência", "deficiencia", "disability",
-        "pessoa com deficiência", "portador",
+        "pcd",
+        "deficiência",
+        "deficiencia",
+        "disability",
+        "pessoa com deficiência",
+        "portador",
     ]
     if not any(t in ctx.pergunta for t in termos):
         return None
@@ -261,6 +313,7 @@ def _regra_pcd(ctx: _CtxRegras) -> tuple[bool, Any] | None:
             return True, "Não possuo deficiência"
     return False, None
 
+
 def _regra_grupo_diversidade(ctx: _CtxRegras) -> tuple[bool, Any] | None:
     """REGRA: Grupo de diversidade / inclusão.
     Perguntas como "Você pertence a algum grupo abaixo?" com opções de
@@ -269,22 +322,38 @@ def _regra_grupo_diversidade(ctx: _CtxRegras) -> tuple[bool, Any] | None:
     Se não tiver → marca cor/raça real (parda/preta conforme config).
     Nunca marca LGBTI+, PCD, Mulher se não for o caso."""
     termos = [
-        "pertence a", "faz parte de", "grupo", "diversidade", "inclusão", "inclusao",
-        "grupos minorizados", "grupo minoritário", "grupo minoritario",
-        "grupo de diversidade", "grupo social",
+        "pertence a",
+        "faz parte de",
+        "grupo",
+        "diversidade",
+        "inclusão",
+        "inclusao",
+        "grupos minorizados",
+        "grupo minoritário",
+        "grupo minoritario",
+        "grupo de diversidade",
+        "grupo social",
     ]
-    if not (ctx.tipo in ("radio", "select", "checkbox")
-            and any(t in ctx.pergunta for t in termos)):
+    if not (ctx.tipo in ("radio", "select", "checkbox") and any(t in ctx.pergunta for t in termos)):
         return None
 
     raca_cfg = ctx.div.get("raca_cor", "").lower()
 
     # Opções que representam "nenhum grupo" / homem cis sem minoria
     neutro_keys = [
-        "não pertenço", "nao pertenco", "nenhum dos grupos", "nenhum grupo",
-        "não me identifico", "nao me identifico", "não se aplica",
-        "homem cis", "homem cisgênero", "homem cisgenero",
-        "cisgênero", "cisgenero", "cis",
+        "não pertenço",
+        "nao pertenco",
+        "nenhum dos grupos",
+        "nenhum grupo",
+        "não me identifico",
+        "nao me identifico",
+        "não se aplica",
+        "homem cis",
+        "homem cisgênero",
+        "homem cisgenero",
+        "cisgênero",
+        "cisgenero",
+        "cis",
     ]
     for j, opt in enumerate(ctx.opcoes):
         if any(k in opt.lower() for k in neutro_keys):
@@ -295,7 +364,9 @@ def _regra_grupo_diversidade(ctx: _CtxRegras) -> tuple[bool, Any] | None:
     # Sem opção neutra → marca cor/raça real do candidato
     preta_keys = ["preta", "negro", "negra", "black"]
     parda_keys = ["parda", "pardo", "mixed", "morena", "moreno"]
-    alvo_raca = preta_keys if any(k in raca_cfg for k in ["pret", "negr"]) else parda_keys  # default: pardo
+    alvo_raca = (
+        preta_keys if any(k in raca_cfg for k in ["pret", "negr"]) else parda_keys
+    )  # default: pardo
 
     for j, opt in enumerate(ctx.opcoes):
         if any(k in opt.lower() for k in alvo_raca):
@@ -313,10 +384,10 @@ def _regra_grupo_diversidade(ctx: _CtxRegras) -> tuple[bool, Any] | None:
 
     return False, None
 
+
 def _regra_raca(ctx: _CtxRegras) -> tuple[bool, Any] | None:
     """Raça/cor/etnia — marca a real, conforme a config de diversidade."""
-    if not any(t in ctx.pergunta for t in
-        ["raça", "raca", "cor", "etnia", "race", "ethnicity"]):
+    if not any(t in ctx.pergunta for t in ["raça", "raca", "cor", "etnia", "race", "ethnicity"]):
         return None
 
     raca = ctx.div.get("raca_cor", "")
@@ -332,7 +403,8 @@ def _regra_raca(ctx: _CtxRegras) -> tuple[bool, Any] | None:
 def _regra_pais(ctx: _CtxRegras) -> tuple[bool, Any] | None:
     """País/nacionalidade — sempre o do endereço do candidato."""
     if ctx.tipo in ("radio", "select") and any(
-        t in ctx.pergunta for t in ["país", "pais", "country", "país de residência", "nacionalidade"]
+        t in ctx.pergunta
+        for t in ["país", "pais", "country", "país de residência", "nacionalidade"]
     ):
         for j, opt in enumerate(ctx.opcoes):
             if opt.strip().lower() in (ctx.pais.lower(), "brazil"):
@@ -353,16 +425,30 @@ def _regra_estado(ctx: _CtxRegras) -> tuple[bool, Any] | None:
         return False, None
     return None
 
+
 def _regra_condicional_outro(ctx: _CtxRegras) -> tuple[bool, Any] | None:
     """REGRA: Campos condicionais "Se outra / If other / Especifique".
     Só devem ser preenchidos se a resposta anterior foi "Outro/Outra".
     Como o bot nunca seleciona "Outro/Outra" (sempre escolhe opção
     específica), esses campos condicionais devem sempre ficar em branco."""
     termos = [
-        "se outra", "se outro", "if other", "if yes", "caso outro", "caso outra",
-        "caso sim", "caso positivo", "especifique", "qual outro", "qual outra",
-        "informar abaixo", "informe abaixo", "descreva abaixo", "especifique abaixo",
-        "se marcou outro", "se selecionou outro",
+        "se outra",
+        "se outro",
+        "if other",
+        "if yes",
+        "caso outro",
+        "caso outra",
+        "caso sim",
+        "caso positivo",
+        "especifique",
+        "qual outro",
+        "qual outra",
+        "informar abaixo",
+        "informe abaixo",
+        "descreva abaixo",
+        "especifique abaixo",
+        "se marcou outro",
+        "se selecionou outro",
     ]
     if ctx.tipo in ("texto", "textarea") and any(t in ctx.pergunta for t in termos):
         return True, "PULAR"
@@ -373,14 +459,21 @@ def _regra_segmento(ctx: _CtxRegras) -> tuple[bool, Any] | None:
     """REGRA: Segmento / ramo / setor de atuação — o candidato é
     autônomo/freelancer em TI."""
     termos = [
-        "segmento", "ramo", "setor", "área de atuação", "area de atuacao",
-        "último segmento", "ultimo segmento", "segmento trabalhado",
-        "ramo de atuação", "ramo de atividade",
+        "segmento",
+        "ramo",
+        "setor",
+        "área de atuação",
+        "area de atuacao",
+        "último segmento",
+        "ultimo segmento",
+        "segmento trabalhado",
+        "ramo de atuação",
+        "ramo de atividade",
     ]
     if not (ctx.tipo in ("radio", "select") and any(t in ctx.pergunta for t in termos)):
         return None
 
-    autonomo_keys   = ["autônomo", "autonomo", "freelance", "freelancer", "autônoma"]
+    autonomo_keys = ["autônomo", "autonomo", "freelance", "freelancer", "autônoma"]
     tecnologia_keys = ["tecnologia", "ti", "t.i", "software", "informática", "informatica"]
 
     # Prioridade: Autônomo > Tecnologia > (nunca 1° emprego para freelancer)
@@ -396,19 +489,30 @@ def _regra_segmento(ctx: _CtxRegras) -> tuple[bool, Any] | None:
 def _regra_origem(ctx: _CtxRegras) -> tuple[bool, Any] | None:
     """REGRA: Como conheceu a vaga / origem da candidatura."""
     termos = [
-        "como você chegou", "como chegou", "como ficou sabendo",
-        "onde viu", "como soube", "fonte da candidatura",
-        "como nos encontrou", "how did you find", "how did you hear",
-        "where did you find", "source", "referral", "indicação",
-        "como conheceu", "canal", "como chegou até",
+        "como você chegou",
+        "como chegou",
+        "como ficou sabendo",
+        "onde viu",
+        "como soube",
+        "fonte da candidatura",
+        "como nos encontrou",
+        "how did you find",
+        "how did you hear",
+        "where did you find",
+        "source",
+        "referral",
+        "indicação",
+        "como conheceu",
+        "canal",
+        "como chegou até",
     ]
     if not (ctx.tipo in ("radio", "select") and any(t in ctx.pergunta for t in termos)):
         return None
 
     linkedin_keys = ["linkedin"]
-    google_keys   = ["google"]
-    indeed_keys   = ["indeed"]
-    site_keys     = ["site", "website", "portal"]
+    google_keys = ["google"]
+    indeed_keys = ["indeed"]
+    site_keys = ["site", "website", "portal"]
 
     # Prioridade: Indeed (já que veio do Indeed) > LinkedIn > Google > Site
     for j, opt in enumerate(ctx.opcoes):
@@ -425,6 +529,7 @@ def _regra_origem(ctx: _CtxRegras) -> tuple[bool, Any] | None:
             return True, j
     return False, None
 
+
 def _regra_mapa_texto(ctx: _CtxRegras) -> tuple[bool, Any] | None:
     """Campos de texto com correspondência direta: links, e-mail,
     endereço, disponibilidade, empresa/cargo atual e cargo pretendido
@@ -434,44 +539,66 @@ def _regra_mapa_texto(ctx: _CtxRegras) -> tuple[bool, Any] | None:
 
     c = ctx.c
     MAPA: list[tuple[list[str], str]] = [
-        (["linkedin"],                                          c["linkedin"]),
-        (["github"],                                            c["github"]),
-        (["portfólio", "portfolio"],                            c.get("portfolio", "")),
-        (["seu email", "seu e-mail", "your email",
-          "endereço de e-mail", "endereço de email"],           c["email"]),
-        (["telefone", "celular", "whatsapp", "phone number"],   c["telefone"]),
-        (["cpf"],                                               _DOC_CPF or "PULAR"),
-        (["nome completo", "full name", "your full name",
-          "seu nome completo"],                                  c["nome"]),
-        (["país", "pais", "country", "nationality",
-          "nacionalidade"],                                      ctx.pais),
-        (["estado", "state", "province", "uf",
-          "province/state"],                                     ctx.estado_nome),
-        (["cidade", "city", "município", "municipio"],           ctx.cidade),
-        (["bairro", "neighborhood", "distrito"],                 ctx.bairro),
-        (["logradouro", "rua", "endereço", "endereco",
-          "address", "street"],                                  ctx.logradouro),
-        (["número", "numero", "nº", "number", "num.",
-          "nr.", "house number"],                                ctx.numero),
-        (["complemento", "complement", "apto",
-          "apartamento", "additional address"],                  ctx.complemento),
-        (["cep", "zip", "zip code", "postal code",
-          "código postal"],                                      ctx.cep),
-        (["quando pode começar", "data de início", "start date",
-          "when can you start", "disponibilidade para início"],
-         datetime.now(TZ).strftime("%d/%m/%Y")),
-        (["empresa atual", "current company",
-          "company where you work", "confirme o nome da empresa"],
-         "Autônomo / Freelancer"),
-        (["cargo atual", "current job title",
-          "posição atual", "sua posição"],
-         "Desenvolvedor Web Freelancer"),
+        (["linkedin"], c["linkedin"]),
+        (["github"], c["github"]),
+        (["portfólio", "portfolio"], c.get("portfolio", "")),
+        (
+            ["seu email", "seu e-mail", "your email", "endereço de e-mail", "endereço de email"],
+            c["email"],
+        ),
+        (["telefone", "celular", "whatsapp", "phone number"], c["telefone"]),
+        (["cpf"], _DOC_CPF or "PULAR"),
+        (["nome completo", "full name", "your full name", "seu nome completo"], c["nome"]),
+        (["país", "pais", "country", "nationality", "nacionalidade"], ctx.pais),
+        (["estado", "state", "province", "uf", "province/state"], ctx.estado_nome),
+        (["cidade", "city", "município", "municipio"], ctx.cidade),
+        (["bairro", "neighborhood", "distrito"], ctx.bairro),
+        (["logradouro", "rua", "endereço", "endereco", "address", "street"], ctx.logradouro),
+        (["número", "numero", "nº", "number", "num.", "nr.", "house number"], ctx.numero),
+        (
+            ["complemento", "complement", "apto", "apartamento", "additional address"],
+            ctx.complemento,
+        ),
+        (["cep", "zip", "zip code", "postal code", "código postal"], ctx.cep),
+        (
+            [
+                "quando pode começar",
+                "data de início",
+                "start date",
+                "when can you start",
+                "disponibilidade para início",
+            ],
+            datetime.now(TZ).strftime("%d/%m/%Y"),
+        ),
+        (
+            [
+                "empresa atual",
+                "current company",
+                "company where you work",
+                "confirme o nome da empresa",
+            ],
+            "Autônomo / Freelancer",
+        ),
+        (
+            ["cargo atual", "current job title", "posição atual", "sua posição"],
+            "Desenvolvedor Web Freelancer",
+        ),
         # Cargo pretendido / desejado — contextual à vaga
         # Detecta o tipo de vaga pelo contexto e adapta o cargo
-        (["cargo pretendido", "cargo desejado", "cargo que deseja",
-          "vaga pretendida", "posição pretendida", "função pretendida",
-          "desired position", "desired job", "position applying"],
-         _inferir_cargo_pretendido(ctx.contexto_vaga)),
+        (
+            [
+                "cargo pretendido",
+                "cargo desejado",
+                "cargo que deseja",
+                "vaga pretendida",
+                "posição pretendida",
+                "função pretendida",
+                "desired position",
+                "desired job",
+                "position applying",
+            ],
+            _inferir_cargo_pretendido(ctx.contexto_vaga),
+        ),
     ]
 
     for termos, valor in MAPA:
@@ -479,17 +606,21 @@ def _regra_mapa_texto(ctx: _CtxRegras) -> tuple[bool, Any] | None:
             return True, valor
     return None
 
+
 def _regra_tipo_doc(ctx: _CtxRegras) -> tuple[bool, Any] | None:
     """REGRA: Tipo de documento (select) — assume CPF; RG como fallback."""
     termos = [
-        "tipo de documento", "tipo documento", "document type",
-        "tipo de identificação", "tipo de identificacao",
+        "tipo de documento",
+        "tipo documento",
+        "document type",
+        "tipo de identificação",
+        "tipo de identificacao",
     ]
     if not (ctx.tipo in ("radio", "select") and any(t in ctx.pergunta for t in termos)):
         return None
 
     cpf_keys = ["cpf"]
-    rg_keys  = ["rg", "identidade", "identity"]
+    rg_keys = ["rg", "identidade", "identity"]
     for j, opt in enumerate(ctx.opcoes):
         if any(k in opt.lower() for k in cpf_keys):
             return True, j
@@ -503,20 +634,30 @@ def _regra_num_doc(ctx: _CtxRegras) -> tuple[bool, Any] | None:
     """REGRA: Número de documento / CPF / RG — campo de texto pedindo o
     número do documento."""
     termos = [
-        "cpf", "número do cpf", "numero do cpf",
-        "rg", "número do rg", "numero do rg",
-        "número de identidade", "numero de identidade",
-        "número do documento", "numero do documento",
-        "documento", "document number", "id number",
-        "número de identificação", "numero de identificacao",
-        "cnh", "número da cnh",
+        "cpf",
+        "número do cpf",
+        "numero do cpf",
+        "rg",
+        "número do rg",
+        "numero do rg",
+        "número de identidade",
+        "numero de identidade",
+        "número do documento",
+        "numero do documento",
+        "documento",
+        "document number",
+        "id number",
+        "número de identificação",
+        "numero de identificacao",
+        "cnh",
+        "número da cnh",
     ]
     if not (ctx.tipo in ("texto", "textarea") and any(t in ctx.pergunta for t in termos)):
         return None
 
     # CPF tem prioridade — é o documento principal
     cpf_termos = ["cpf", "cadastro de pessoa", "taxpayer"]
-    rg_termos  = ["rg", "identidade", "identity", "registro geral"]
+    rg_termos = ["rg", "identidade", "identity", "registro geral"]
     cnh_termos = ["cnh", "habilitação", "habilitacao", "driver"]
 
     if any(t in ctx.pergunta for t in cpf_termos):
@@ -528,21 +669,33 @@ def _regra_num_doc(ctx: _CtxRegras) -> tuple[bool, Any] | None:
     # Label genérico "Documento" — assume CPF
     return True, _DOC_CPF or "PULAR"
 
+
 def _regra_ultimo_segmento(ctx: _CtxRegras) -> tuple[bool, Any] | None:
     """REGRA: Último segmento / setor / área trabalhado.
     Candidato é autônomo/freelancer — nunca "1° emprego"."""
     termos = [
-        "último segmento", "ultimo segmento", "segmento trabalhado",
-        "setor trabalhado", "último setor", "ultimo setor",
-        "ramo de atuação", "ramo de atuacao", "segmento de atuação",
-        "área de atuação anterior", "last segment", "industry",
-        "último emprego", "ultimo emprego", "último trabalho", "ultimo trabalho",
+        "último segmento",
+        "ultimo segmento",
+        "segmento trabalhado",
+        "setor trabalhado",
+        "último setor",
+        "ultimo setor",
+        "ramo de atuação",
+        "ramo de atuacao",
+        "segmento de atuação",
+        "área de atuação anterior",
+        "last segment",
+        "industry",
+        "último emprego",
+        "ultimo emprego",
+        "último trabalho",
+        "ultimo trabalho",
     ]
     if not (ctx.tipo in ("radio", "select") and any(t in ctx.pergunta for t in termos)):
         return None
 
     autonomo_keys = ["autônomo", "autonomo", "freelance", "freelancer", "autono"]
-    tech_keys     = ["tecnologia", "technology", "ti", "t.i", "software", "informática"]
+    tech_keys = ["tecnologia", "technology", "ti", "t.i", "software", "informática"]
 
     # Prioridade: autônomo > tecnologia (nunca "1° emprego")
     for j, opt in enumerate(ctx.opcoes):
@@ -561,12 +714,26 @@ def _regra_condicional_outra(ctx: _CtxRegras) -> tuple[bool, Any] | None:
     "Outro/Outra" foi selecionada na pergunta anterior; como regra geral,
     pular."""
     termos = [
-        "se outra", "se outro", "if other", "if yes", "se sim",
-        "caso outro", "caso outra", "qual outra", "qual outro",
-        "especifique", "especificar", "informe abaixo", "informar abaixo",
-        "detalhe abaixo", "detail below", "please specify",
-        "se escolheu outro", "se selecionou outro",
-        "se marcou outro", "se marcou outra",
+        "se outra",
+        "se outro",
+        "if other",
+        "if yes",
+        "se sim",
+        "caso outro",
+        "caso outra",
+        "qual outra",
+        "qual outro",
+        "especifique",
+        "especificar",
+        "informe abaixo",
+        "informar abaixo",
+        "detalhe abaixo",
+        "detail below",
+        "please specify",
+        "se escolheu outro",
+        "se selecionou outro",
+        "se marcou outro",
+        "se marcou outra",
     ]
     if ctx.tipo in ("texto", "textarea") and any(t in ctx.pergunta for t in termos):
         return True, "PULAR"
@@ -577,18 +744,25 @@ def _regra_fonte(ctx: _CtxRegras) -> tuple[bool, Any] | None:
     """REGRA: Como conheceu a vaga / fonte de indicação — sempre responde
     "Indeed" (ou "Google"/"Outro" dependendo das opções)."""
     termos = [
-        "como chegou", "como conheceu", "como ficou sabendo",
-        "como soube", "fonte da vaga", "where did you hear",
-        "how did you find", "how did you hear", "referral source",
-        "canal de captação", "como você chegou",
+        "como chegou",
+        "como conheceu",
+        "como ficou sabendo",
+        "como soube",
+        "fonte da vaga",
+        "where did you hear",
+        "how did you find",
+        "how did you hear",
+        "referral source",
+        "canal de captação",
+        "como você chegou",
     ]
     if not (ctx.tipo in ("radio", "select") and any(t in ctx.pergunta for t in termos)):
         return None
 
-    indeed_keys   = ["indeed", "portal de emprego", "job board"]
+    indeed_keys = ["indeed", "portal de emprego", "job board"]
     linkedin_keys = ["linkedin"]
-    google_keys   = ["google"]
-    outro_keys    = ["outro", "other", "outra"]
+    google_keys = ["google"]
+    outro_keys = ["outro", "other", "outra"]
 
     for j, opt in enumerate(ctx.opcoes):
         if any(k in opt.lower() for k in indeed_keys):
@@ -605,21 +779,36 @@ def _regra_fonte(ctx: _CtxRegras) -> tuple[bool, Any] | None:
             return True, j
     return False, None
 
+
 def _regra_condicoes_especiais(ctx: _CtxRegras) -> tuple[bool, Any] | None:
     """REGRA: Condições especiais / acessibilidade / PCD descritivo —
     o candidato não tem nenhuma."""
     termos = [
-        "condições especiais", "condicoes especiais",
-        "condição especial", "condicao especial",
-        "necessidade especial", "necessidades especiais",
-        "acessibilidade", "adaptação", "adaptacao",
-        "transporte especial", "locomoção", "locomocao",
-        "descreva sua deficiência", "descreva sua deficiencia",
-        "descreva condições", "descreva condicoes",
-        "tipo de deficiência", "tipo de deficiencia",
-        "qual deficiência", "qual deficiencia",
-        "detalhe sua necessidade", "condições de trabalho especiais",
-        "special needs", "accessibility needs", "accommodation",
+        "condições especiais",
+        "condicoes especiais",
+        "condição especial",
+        "condicao especial",
+        "necessidade especial",
+        "necessidades especiais",
+        "acessibilidade",
+        "adaptação",
+        "adaptacao",
+        "transporte especial",
+        "locomoção",
+        "locomocao",
+        "descreva sua deficiência",
+        "descreva sua deficiencia",
+        "descreva condições",
+        "descreva condicoes",
+        "tipo de deficiência",
+        "tipo de deficiencia",
+        "qual deficiência",
+        "qual deficiencia",
+        "detalhe sua necessidade",
+        "condições de trabalho especiais",
+        "special needs",
+        "accessibility needs",
+        "accommodation",
         "workplace accommodation",
     ]
     if ctx.tipo in ("texto", "textarea") and any(t in ctx.pergunta for t in termos):
@@ -633,21 +822,36 @@ def _regra_nivel_experiencia(ctx: _CtxRegras) -> tuple[bool, Any] | None:
     seleciona estágio; caso contrário, prioriza júnior > pleno,
     nunca estágio."""
     termos = [
-        "nível de experiência", "nivel de experiencia", "senioridade",
-        "nível profissional", "nivel profissional", "experience level",
-        "seniority", "nível", "nivel", "experiência profissional",
+        "nível de experiência",
+        "nivel de experiencia",
+        "senioridade",
+        "nível profissional",
+        "nivel profissional",
+        "experience level",
+        "seniority",
+        "nível",
+        "nivel",
+        "experiência profissional",
     ]
     if not (ctx.tipo in ("radio", "select") and any(t in ctx.pergunta for t in termos)):
         return None
 
     ctx_lower = ctx.contexto_vaga.lower()
-    vaga_eh_estagio = any(t in ctx_lower for t in [
-        "estágio", "estagio", "estagiário", "estagiario",
-        "intern", "trainee", "aprendiz",
-    ])
+    vaga_eh_estagio = any(
+        t in ctx_lower
+        for t in [
+            "estágio",
+            "estagio",
+            "estagiário",
+            "estagiario",
+            "intern",
+            "trainee",
+            "aprendiz",
+        ]
+    )
 
-    junior_keys  = ["júnior", "junior", "jr", "jr.", "entry", "iniciante"]
-    pleno_keys   = ["pleno", "mid", "intermediário", "intermediario", "mid-level"]
+    junior_keys = ["júnior", "junior", "jr", "jr.", "entry", "iniciante"]
+    pleno_keys = ["pleno", "mid", "intermediário", "intermediario", "mid-level"]
     estagio_keys = ["estágio", "estagio", "estagiário", "estagiario", "intern", "trainee"]
 
     if vaga_eh_estagio:
@@ -672,19 +876,41 @@ def _regra_area_profissional(ctx: _CtxRegras) -> tuple[bool, Any] | None:
     """REGRA: Área profissional / categoria — o candidato é de TI/
     Tecnologia, nunca "Engenharia" ou outra área."""
     termos = [
-        "área profissional", "area profissional", "área de atuação",
-        "area de atuacao", "categoria profissional", "área", "area",
-        "departamento", "setor", "ramo", "segmento",
-        "professional area", "field", "department",
+        "área profissional",
+        "area profissional",
+        "área de atuação",
+        "area de atuacao",
+        "categoria profissional",
+        "área",
+        "area",
+        "departamento",
+        "setor",
+        "ramo",
+        "segmento",
+        "professional area",
+        "field",
+        "department",
     ]
     if not (ctx.tipo in ("radio", "select") and any(t in ctx.pergunta for t in termos)):
         return None
 
     ti_keys = [
-        "ti", "t.i", "t.i.", "tecnologia", "technology",
-        "informática", "informatica", "software", "sistemas",
-        "computação", "computacao", "desenvolvimento", "it",
-        "tech", "tecnologia da informação", "tecnologia da informacao",
+        "ti",
+        "t.i",
+        "t.i.",
+        "tecnologia",
+        "technology",
+        "informática",
+        "informatica",
+        "software",
+        "sistemas",
+        "computação",
+        "computacao",
+        "desenvolvimento",
+        "it",
+        "tech",
+        "tecnologia da informação",
+        "tecnologia da informacao",
     ]
     for j, opt in enumerate(ctx.opcoes):
         if any(k in opt.lower() for k in ti_keys):
@@ -696,22 +922,48 @@ def _regra_pretensao_salarial(ctx: _CtxRegras) -> tuple[bool, Any] | None:
     """REGRA: Pretensão salarial — varia por regime (CLT/PJ/hora),
     estágio e pretensão atual (sempre PULAR)."""
     termos = [
-        "pretensão salarial", "pretensao salarial", "pretensão", "pretensao",
-        "salário pretendido", "salario pretendido", "salário esperado",
-        "salario esperado", "expectativa salarial", "remuneração pretendida",
-        "remuneracao pretendida", "salary expectation", "expected salary",
-        "desired salary", "salary range",
+        "pretensão salarial",
+        "pretensao salarial",
+        "pretensão",
+        "pretensao",
+        "salário pretendido",
+        "salario pretendido",
+        "salário esperado",
+        "salario esperado",
+        "expectativa salarial",
+        "remuneração pretendida",
+        "remuneracao pretendida",
+        "salary expectation",
+        "expected salary",
+        "desired salary",
+        "salary range",
     ]
     if not any(t in ctx.pergunta for t in termos):
         return None
 
     ctx_lower = ctx.contexto_vaga.lower()
-    eh_pj      = any(t in ctx.pergunta for t in ["pj", "pessoa jurídica", "pessoa juridica", "prestação", "prestacao", "contrato pj"])
-    eh_hora    = any(t in ctx.pergunta for t in ["hora", "/h", "por hora", "hourly"])
-    eh_atual   = any(t in ctx.pergunta for t in ["atual", "último", "ultimo", "current salary", "last salary"])
+    eh_pj = any(
+        t in ctx.pergunta
+        for t in [
+            "pj",
+            "pessoa jurídica",
+            "pessoa juridica",
+            "prestação",
+            "prestacao",
+            "contrato pj",
+        ]
+    )
+    eh_hora = any(t in ctx.pergunta for t in ["hora", "/h", "por hora", "hourly"])
+    eh_atual = any(
+        t in ctx.pergunta for t in ["atual", "último", "ultimo", "current salary", "last salary"]
+    )
     # Detecta estágio tanto pelo texto da pergunta quanto pelo contexto da vaga
-    eh_estagio = any(t in ctx.pergunta for t in ["estágio", "estagio", "estagiário", "intern", "trainee"]) or \
-                 any(t in ctx_lower for t in ["estágio", "estagio", "estagiário", "estagiario", "intern", "trainee"])
+    eh_estagio = any(
+        t in ctx.pergunta for t in ["estágio", "estagio", "estagiário", "intern", "trainee"]
+    ) or any(
+        t in ctx_lower
+        for t in ["estágio", "estagio", "estagiário", "estagiario", "intern", "trainee"]
+    )
 
     if eh_atual:
         return True, "PULAR"
@@ -728,6 +980,7 @@ def _regra_pretensao_salarial(ctx: _CtxRegras) -> tuple[bool, Any] | None:
         return True, val
     return False, None
 
+
 def _resolver_por_regra(campo: dict, contexto_vaga: str = "") -> tuple[bool, Any]:
     """
     Resolve dados 100% fixos via regras determinísticas, em série.
@@ -737,12 +990,10 @@ def _resolver_por_regra(campo: dict, contexto_vaga: str = "") -> tuple[bool, Any
     for sobre mãe/pai.
     """
     if _contem_pergunta_filiacao(campo["pergunta"]):
-        raise _PerguntaFiliacaoDetectada(
-            f"Campo de filiação detectado: '{campo['pergunta'][:80]}'"
-        )
+        raise _PerguntaFiliacaoDetectada(f"Campo de filiação detectado: '{campo['pergunta'][:80]}'")
 
-    c   = CANDIDATO
-    en  = CONFIG.get("endereco", {})
+    c = CANDIDATO
+    en = CONFIG.get("endereco", {})
     div = CONFIG.get("diversidade", {})
 
     ctx = _CtxRegras(

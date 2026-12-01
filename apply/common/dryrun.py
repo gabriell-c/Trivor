@@ -12,6 +12,7 @@ já pode enviar direto (ex.: "Candidatura rápida" do Solides), a
 parada fica antes do clique. O caminho de produção (variável ausente)
 cuesta zero: uma leitura de os.environ por candidatura.
 """
+
 from __future__ import annotations
 
 import os

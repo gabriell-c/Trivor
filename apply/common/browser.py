@@ -31,6 +31,7 @@ Sessões: com `profile="gupy"`, cada engine usa um user_data_dir persistente
 em apply/sessions/<profile>/<engine>/ — cookies/localStorage sobrevivem entre
 runs, substituindo gupy_session.json / solides_session.json / indeed_session.pkl.
 """
+
 import contextlib
 import json
 import os
@@ -40,9 +41,9 @@ import time
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-SESSIONS_DIR = BASE_DIR / 'sessions'
+SESSIONS_DIR = BASE_DIR / "sessions"
 
-ENGINES = ('camoufox', 'patchright', 'playwright', 'undetected')
+ENGINES = ("camoufox", "patchright", "playwright", "undetected")
 
 
 class BrowserUnavailable(RuntimeError):
@@ -50,7 +51,7 @@ class BrowserUnavailable(RuntimeError):
 
     def __init__(self, tried: list[tuple[str, str]]):
         self.tried = tried
-        super().__init__('nenhuma engine disponível — ' + '; '.join(f'{n}: {r}' for n, r in tried))
+        super().__init__("nenhuma engine disponível — " + "; ".join(f"{n}: {r}" for n, r in tried))
 
 
 def aba_morta(page) -> bool:
@@ -75,9 +76,15 @@ def reabrir_aba(page):
 class Browser:
     """Navegador com cadeia de fallback (engine que sobir primeiro vence)."""
 
-    def __init__(self, profile: str | None = None, headless: bool = False,
-                 engines: tuple[str, ...] = ENGINES, channel: str | None = None,
-                 timeout_ms: int = 60000, cdp_port: int | None = None):
+    def __init__(
+        self,
+        profile: str | None = None,
+        headless: bool = False,
+        engines: tuple[str, ...] = ENGINES,
+        channel: str | None = None,
+        timeout_ms: int = 60000,
+        cdp_port: int | None = None,
+    ):
         self.profile = profile
         self.headless = headless
         # Override de campo (teste/dry-run): TRIVOR_ENGINE="playwright" ou
@@ -99,25 +106,28 @@ class Browser:
 
     def _profile_dir(self, family: str) -> str:
         if not self.profile:
-            return tempfile.mkdtemp(prefix='jh-browse-')
+            return tempfile.mkdtemp(prefix="jh-browse-")
         d = SESSIONS_DIR / self.profile / family
         d.mkdir(parents=True, exist_ok=True)
         return str(d)
 
     @staticmethod
     def _stealth_args() -> list[str]:
-        return ['--disable-blink-features=AutomationControlled']
+        return ["--disable-blink-features=AutomationControlled"]
 
     def _launch_chromium_like(self, sync_playwright, family: str) -> None:
         """patchright e playwright têm a mesma API — diferença é o stealth."""
         pw = sync_playwright().start()
         args = self._stealth_args()
         if self.cdp_port:
-            args.append(f'--remote-debugging-port={self.cdp_port}')
-        kwargs = {'user_data_dir': self._profile_dir(family),
-                  'headless': self.headless, 'args': args}
+            args.append(f"--remote-debugging-port={self.cdp_port}")
+        kwargs = {
+            "user_data_dir": self._profile_dir(family),
+            "headless": self.headless,
+            "args": args,
+        }
         if self.channel:
-            kwargs['channel'] = self.channel
+            kwargs["channel"] = self.channel
         ctx = pw.chromium.launch_persistent_context(**kwargs)
         self._pw = pw
         self._ctx = ctx
@@ -133,11 +143,16 @@ class Browser:
         import sys
 
         from camoufox.sync_api import Camoufox
+
         # `os` coerente com a máquina hospedeira: fingerprint de Firefox Linux
         # rodando em Windows é sinal de bot (cross-check de platform).
-        host_os = {'win32': 'windows', 'darwin': 'macos', 'linux': 'linux'}.get(sys.platform)
-        cf = Camoufox(headless=self.headless, user_data_dir=self._profile_dir('firefox'),
-                      persistent_context=True, os=host_os)
+        host_os = {"win32": "windows", "darwin": "macos", "linux": "linux"}.get(sys.platform)
+        cf = Camoufox(
+            headless=self.headless,
+            user_data_dir=self._profile_dir("firefox"),
+            persistent_context=True,
+            os=host_os,
+        )
         ctx = cf.__enter__()  # BrowserContext; __exit__ faz o teardown completo
         self.page = ctx.new_page()
         self.page.set_default_timeout(self.timeout_ms)
@@ -149,42 +164,45 @@ class Browser:
 
     def _start_undetected(self) -> None:
         from undetected_chromedriver import Chrome
+
         opts = Chrome.Options()
-        opts.add_argument(f'--user-data-dir={self._profile_dir("uc")}')
-        opts.add_argument('--disable-blink-features=AutomationControlled')
+        opts.add_argument(f"--user-data-dir={self._profile_dir('uc')}")
+        opts.add_argument("--disable-blink-features=AutomationControlled")
         if self.cdp_port:
             # debugger_address (não a flag crua): o pacote escolhe essa
             # porta no lugar de sortear — sem flag --remote-debugging-port
             # duplicada no Chrome
-            opts.debugger_address = f'127.0.0.1:{self.cdp_port}'
+            opts.debugger_address = f"127.0.0.1:{self.cdp_port}"
         if self.headless:
-            opts.add_argument('--headless=new')
+            opts.add_argument("--headless=new")
         driver = Chrome(options=opts)
         driver.implicitly_wait(2)
         self._driver = driver
         self.page = _SeleniumPage(driver, self.timeout_ms)
         self._closer = driver.quit
 
-    def start(self) -> 'Browser':
+    def start(self) -> "Browser":
         """Sobe a primeira engine que conseguir; registra falhas em `tried`."""
         for name in self.engines:
             try:
-                if name == 'camoufox':
+                if name == "camoufox":
                     self._start_camoufox()
-                elif name == 'patchright':
+                elif name == "patchright":
                     from patchright.sync_api import sync_playwright
-                    self._launch_chromium_like(sync_playwright, 'chromium')
-                elif name == 'playwright':
+
+                    self._launch_chromium_like(sync_playwright, "chromium")
+                elif name == "playwright":
                     from playwright.sync_api import sync_playwright
-                    self._launch_chromium_like(sync_playwright, 'chromium')
+
+                    self._launch_chromium_like(sync_playwright, "chromium")
                 else:  # undetected
                     self._start_undetected()
                 self.engine = name
-                if name == 'camoufox':
+                if name == "camoufox":
                     self.cdp_url = None  # Firefox não expõe CDP — leitor fica off
                 return self
             except Exception as exc:
-                self.tried.append((name, f'{type(exc).__name__}: {exc}'))
+                self.tried.append((name, f"{type(exc).__name__}: {exc}"))
         raise BrowserUnavailable(self.tried)
 
     def close(self) -> None:
@@ -195,7 +213,7 @@ class Browser:
                 self._closer = None
                 self.page = None
 
-    def __enter__(self) -> 'Browser':
+    def __enter__(self) -> "Browser":
         return self.start()
 
     def __exit__(self, *exc) -> None:
@@ -215,6 +233,7 @@ class _SeleniumPage:
 
     def _find(self, selector: str):
         from selenium.webdriver.common.by import By
+
         return self._d.find_element(By.CSS_SELECTOR, selector)
 
     def goto(self, url: str, **_kw) -> None:
@@ -242,26 +261,27 @@ class _SeleniumPage:
         from selenium.webdriver.common.by import By
         from selenium.webdriver.support import expected_conditions as EC
         from selenium.webdriver.support.ui import WebDriverWait
+
         return WebDriverWait(self._d, self._timeout_ms / 1000).until(
-            EC.presence_of_element_located((By.CSS_SELECTOR, selector)))
+            EC.presence_of_element_located((By.CSS_SELECTOR, selector))
+        )
 
     def close(self) -> None:
         self._d.quit()
 
 
-def human(config: dict | None, kind: str = 'acao') -> None:
+def human(config: dict | None, kind: str = "acao") -> None:
     """Atraso "humano" compartilhado — substitui o `esperar` duplicado em
     infojobs.py:129 / nerdin.py:254. kind: 'acao' (entre ações) ou 'vaga'
     (entre vagas); jitter de ±30% para não virar assinatura de máquina."""
-    auto = (config or {}).get('automacao', {})
-    base = float(auto.get('delay_entre_acoes' if kind == 'acao' else 'delay_entre_vagas', 1.5))
+    auto = (config or {}).get("automacao", {})
+    base = float(auto.get("delay_entre_acoes" if kind == "acao" else "delay_entre_vagas", 1.5))
     time.sleep(max(0.0, base * random.uniform(0.7, 1.3)))
 
 
 def _save_spec(spec_path: Path, css: str, xpath: str | None, text: str | None) -> None:
     spec_path.parent.mkdir(parents=True, exist_ok=True)
-    spec_path.write_text(json.dumps({'css': css, 'xpath': xpath, 'text': text}),
-                         encoding='utf-8')
+    spec_path.write_text(json.dumps({"css": css, "xpath": xpath, "text": text}), encoding="utf-8")
 
 
 def _load_spec(spec_path: Path) -> dict | None:
@@ -269,13 +289,12 @@ def _load_spec(spec_path: Path) -> dict | None:
     if not p.is_file():
         return None
     try:
-        return json.loads(p.read_text(encoding='utf-8'))
+        return json.loads(p.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, OSError):
         return None
 
 
-def find_adaptive(page, css: str, fallback_text: str | None = None,
-                  spec_path: Path | None = None):
+def find_adaptive(page, css: str, fallback_text: str | None = None, spec_path: Path | None = None):
     """Procura um elemento tolerante à renomeação de classes/id's do portal.
 
     Escalada:
@@ -287,7 +306,7 @@ def find_adaptive(page, css: str, fallback_text: str | None = None,
     Devolve um ElementHandle (playwright) ou WebElement (selenium) — a mesma
     superfície que `query_selector`/`query_selector_all` entregam — ou None.
     """
-    has_playwright = hasattr(page, 'locator')
+    has_playwright = hasattr(page, "locator")
     spec = _load_spec(spec_path) if spec_path else None
 
     # 1) css direto
@@ -296,7 +315,14 @@ def find_adaptive(page, css: str, fallback_text: str | None = None,
             loc = page.locator(css)
             if loc.count() > 0:
                 if spec_path:
-                    _save_spec(Path(spec_path), css, _scrapling_from_page(page, css), fallback_text)
+                    try:
+                        _save_spec(
+                            Path(spec_path), css, _scrapling_from_page(page, css), fallback_text
+                        )
+                    except Exception as save_exc:  # falha de gravação não derruba a busca
+                        print(
+                            f"⚠️ [find_adaptive] não consegui salvar a spec em {spec_path}: {save_exc}"
+                        )
                 return loc.first.element_handle()
         else:  # adaptador selenium: CSS direto
             el = page.query_selector(css)
@@ -306,26 +332,32 @@ def find_adaptive(page, css: str, fallback_text: str | None = None,
         pass
 
     # 2) xpath estável salvo no run anterior (classe renomeada não muda a posição na árvore)
-    if spec and spec.get('xpath'):
+    if spec and spec.get("xpath"):
         if has_playwright:
             loc2 = page.locator(f"xpath={spec['xpath']}")
             try:
                 if loc2.count() > 0:
                     if spec_path:
-                        _save_spec(Path(spec_path), css, spec['xpath'], fallback_text)
+                        try:
+                            _save_spec(Path(spec_path), css, spec["xpath"], fallback_text)
+                        except Exception as save_exc:
+                            print(
+                                f"⚠️ [find_adaptive] não consegui salvar a spec em {spec_path}: {save_exc}"
+                            )
                     return loc2.first.element_handle()
             except Exception:
                 pass
         else:  # adaptador selenium
             try:
                 from selenium.webdriver.common.by import By
-                return page._d.find_element(By.XPATH, spec['xpath'])
+
+                return page._d.find_element(By.XPATH, spec["xpath"])
             except Exception:
                 pass
 
     # 3) texto visível (só engine playwright; o adaptador selenium não tem get_by_text)
     if has_playwright:
-        txt = (spec.get('text') if spec else None) or fallback_text
+        txt = (spec.get("text") if spec else None) or fallback_text
         if txt:
             try:
                 loc3 = page.get_by_text(txt)
@@ -337,14 +369,24 @@ def find_adaptive(page, css: str, fallback_text: str | None = None,
 
 
 def _scrapling_from_page(page, css: str) -> str | None:
-    """Xpath estável do elemento (propriedade do element Selector do Scrapling).
+    """Xpath estável do elemento (Selector do Scrapling).
 
-    `generate_full_xpath_selector` não usa posição nem classe — sobrevive a
-    renomeações de class/id do portal enquanto a estrutura do body ficar igual."""
+    `generate_full_xpath_selector` é um MÉTODO (não propriedade) do
+    element do Scrapling — devolvê-lo sem chamar (o bug anterior) passava
+    um bound method pro `_save_spec`, que é inserializável em JSON; a
+    spec nunca era gravada e o fallback de xpath (escada 2) nunca
+    existiu. `generate_full_xpath_selector` não usa posição nem classe —
+    sobrevive a renomeações de class/id do portal enquanto a estrutura do
+    body ficar igual."""
     try:
         from scrapling import Selector
+
         hits = Selector(page.content()).css(css)
         el = hits[0] if hits else None
-        return getattr(el, 'generate_full_xpath_selector', None)
+        gen = getattr(el, "generate_full_xpath_selector", None)
+        if not callable(gen):
+            return None
+        xpath = gen()
+        return str(xpath) if xpath is not None else None
     except Exception:
         return None

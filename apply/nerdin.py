@@ -38,7 +38,7 @@ load_dotenv()
 
 # Cache em memória: evita chamar LLM duas vezes pro mesmo cargo/tech
 _cache_nivel_tech: dict[str, str] = {}
-_cache_funcao:     dict[str, str] = {}
+_cache_funcao: dict[str, str] = {}
 
 # ══════════════════════════════════════════════════════════════════════════════
 #  MAPA ESTÁTICO DE CARGOS
@@ -46,165 +46,165 @@ _cache_funcao:     dict[str, str] = {}
 
 CARGO_MAP: list[tuple[str, str]] = [
     # ── Dados ────────────────────────────────────────────────────────────
-    (r"engenheiro?\s*de\s*dados",       "Engenheiro de Dados"),
-    (r"cientista\s*de\s*dados",         "Cientista de Dados"),
-    (r"analista\s*de\s*dados",          "Analista de Dados"),
-    (r"data\s*engineer",                "Engenheiro de Dados"),
-    (r"data\s*scientist",               "Cientista de Dados"),
-    (r"data\s*analyst",                 "Analista de Dados"),
-    (r"analista\s*bi\b",                "Analista de BI"),
-    (r"analista\s*de\s*bi\b",           "Analista de BI"),
-    (r"business\s*analyst",             "Analista de Negócios"),
-    (r"business\s*intelligence",        "Analista de BI"),
-    (r"power\s*bi",                     "Analista de BI"),
+    (r"engenheiro?\s*de\s*dados", "Engenheiro de Dados"),
+    (r"cientista\s*de\s*dados", "Cientista de Dados"),
+    (r"analista\s*de\s*dados", "Analista de Dados"),
+    (r"data\s*engineer", "Engenheiro de Dados"),
+    (r"data\s*scientist", "Cientista de Dados"),
+    (r"data\s*analyst", "Analista de Dados"),
+    (r"analista\s*bi\b", "Analista de BI"),
+    (r"analista\s*de\s*bi\b", "Analista de BI"),
+    (r"business\s*analyst", "Analista de Negócios"),
+    (r"business\s*intelligence", "Analista de BI"),
+    (r"power\s*bi", "Analista de BI"),
     # ── Desenvolvimento ───────────────────────────────────────────────────
-    (r"desenvolvedora?\s*full.?stack",  "Desenvolvedor Fullstack"),
-    (r"desenvolvedora?\s*frontend",     "Desenvolvedor Frontend"),
-    (r"desenvolvedora?\s*front.?end",   "Desenvolvedor Frontend"),
-    (r"desenvolvedora?\s*backend",      "Desenvolvedor Backend"),
-    (r"desenvolvedora?\s*back.?end",    "Desenvolvedor Backend"),
-    (r"desenvolvedora?\s*python",       "Desenvolvedor Python"),
-    (r"desenvolvedora?\s*django",       "Desenvolvedor Python"),
-    (r"desenvolvedora?\s*flask",        "Desenvolvedor Python"),
-    (r"desenvolvedora?\s*php",          "Desenvolvedor PHP"),
-    (r"desenvolvedora?\s*laravel",      "Desenvolvedor PHP"),
-    (r"desenvolvedora?\s*react\b",      "Desenvolvedor React"),
-    (r"desenvolvedora?\s*vue",          "Desenvolvedor Vue.js"),
-    (r"desenvolvedora?\s*angular",      "Desenvolvedor Angular"),
-    (r"desenvolvedora?\s*node",         "Desenvolvedor Node.js"),
-    (r"desenvolvedora?\s*javascript",   "Desenvolvedor JavaScript"),
-    (r"desenvolvedora?\s*typescript",   "Desenvolvedor TypeScript"),
-    (r"desenvolvedora?\s*java\b",       "Desenvolvedor Java"),
-    (r"desenvolvedora?\s*\.net",        "Desenvolvedor .NET"),
-    (r"desenvolvedora?\s*dynamics",     "Desenvolvedor Dynamics"),
-    (r"desenvolvedora?\s*mobile",       "Desenvolvedor Mobile"),
-    (r"desenvolvedora?\s*web",          "Desenvolvedor Web"),
-    (r"desenvolvedora?\s*de\s*sistemas","Desenvolvedor de Sistemas"),
-    (r"desenvolvedora?\s*de\s*software","Desenvolvedor de Software"),
-    (r"desenvolvedora?\b",              "Desenvolvedor de Software"),
-    (r"programadora?\s*python",         "Desenvolvedor Python"),
-    (r"programadora?\s*php",            "Desenvolvedor PHP"),
-    (r"programadora?\s*web",            "Desenvolvedor Web"),
-    (r"programadora?\b",                "Desenvolvedor de Software"),
-    (r"front.?end\b",                   "Desenvolvedor Frontend"),
-    (r"back.?end\b",                    "Desenvolvedor Backend"),
-    (r"full.?stack\b",                  "Desenvolvedor Fullstack"),
-    (r"engenheiro?\s*de\s*software",    "Engenheiro de Software"),
-    (r"software\s*engineer",            "Engenheiro de Software"),
+    (r"desenvolvedora?\s*full.?stack", "Desenvolvedor Fullstack"),
+    (r"desenvolvedora?\s*frontend", "Desenvolvedor Frontend"),
+    (r"desenvolvedora?\s*front.?end", "Desenvolvedor Frontend"),
+    (r"desenvolvedora?\s*backend", "Desenvolvedor Backend"),
+    (r"desenvolvedora?\s*back.?end", "Desenvolvedor Backend"),
+    (r"desenvolvedora?\s*python", "Desenvolvedor Python"),
+    (r"desenvolvedora?\s*django", "Desenvolvedor Python"),
+    (r"desenvolvedora?\s*flask", "Desenvolvedor Python"),
+    (r"desenvolvedora?\s*php", "Desenvolvedor PHP"),
+    (r"desenvolvedora?\s*laravel", "Desenvolvedor PHP"),
+    (r"desenvolvedora?\s*react\b", "Desenvolvedor React"),
+    (r"desenvolvedora?\s*vue", "Desenvolvedor Vue.js"),
+    (r"desenvolvedora?\s*angular", "Desenvolvedor Angular"),
+    (r"desenvolvedora?\s*node", "Desenvolvedor Node.js"),
+    (r"desenvolvedora?\s*javascript", "Desenvolvedor JavaScript"),
+    (r"desenvolvedora?\s*typescript", "Desenvolvedor TypeScript"),
+    (r"desenvolvedora?\s*java\b", "Desenvolvedor Java"),
+    (r"desenvolvedora?\s*\.net", "Desenvolvedor .NET"),
+    (r"desenvolvedora?\s*dynamics", "Desenvolvedor Dynamics"),
+    (r"desenvolvedora?\s*mobile", "Desenvolvedor Mobile"),
+    (r"desenvolvedora?\s*web", "Desenvolvedor Web"),
+    (r"desenvolvedora?\s*de\s*sistemas", "Desenvolvedor de Sistemas"),
+    (r"desenvolvedora?\s*de\s*software", "Desenvolvedor de Software"),
+    (r"desenvolvedora?\b", "Desenvolvedor de Software"),
+    (r"programadora?\s*python", "Desenvolvedor Python"),
+    (r"programadora?\s*php", "Desenvolvedor PHP"),
+    (r"programadora?\s*web", "Desenvolvedor Web"),
+    (r"programadora?\b", "Desenvolvedor de Software"),
+    (r"front.?end\b", "Desenvolvedor Frontend"),
+    (r"back.?end\b", "Desenvolvedor Backend"),
+    (r"full.?stack\b", "Desenvolvedor Fullstack"),
+    (r"engenheiro?\s*de\s*software", "Engenheiro de Software"),
+    (r"software\s*engineer", "Engenheiro de Software"),
     # ── DevOps / Cloud / Infra ────────────────────────────────────────────
-    (r"devops",                         "Engenheiro DevOps"),
-    (r"site\s*reliability",             "Engenheiro SRE"),
-    (r"\bsre\b",                        "Engenheiro SRE"),
-    (r"cloud\s*computing",              "Especialista em Cloud"),
-    (r"engenheiro?\s*cloud",            "Engenheiro Cloud"),
-    (r"analista\s*cloud",               "Analista Cloud"),
+    (r"devops", "Engenheiro DevOps"),
+    (r"site\s*reliability", "Engenheiro SRE"),
+    (r"\bsre\b", "Engenheiro SRE"),
+    (r"cloud\s*computing", "Especialista em Cloud"),
+    (r"engenheiro?\s*cloud", "Engenheiro Cloud"),
+    (r"analista\s*cloud", "Analista Cloud"),
     (r"analista\s*de\s*infraestrutura", "Analista de Infraestrutura"),
-    (r"analista\s*de\s*redes",          "Analista de Redes"),
-    (r"administrador\s*de\s*redes",     "Administrador de Redes"),
-    (r"administrador\s*de\s*sistemas",  "Administrador de Sistemas"),
-    (r"sysadmin",                       "Administrador de Sistemas"),
-    (r"infraestrutura",                 "Analista de Infraestrutura"),
+    (r"analista\s*de\s*redes", "Analista de Redes"),
+    (r"administrador\s*de\s*redes", "Administrador de Redes"),
+    (r"administrador\s*de\s*sistemas", "Administrador de Sistemas"),
+    (r"sysadmin", "Administrador de Sistemas"),
+    (r"infraestrutura", "Analista de Infraestrutura"),
     # ── Suporte ───────────────────────────────────────────────────────────
-    (r"service\s*desk",                 "Analista de Service Desk"),
-    (r"help\s*desk",                    "Analista de Help Desk"),
-    (r"helpdesk",                       "Analista de Help Desk"),
-    (r"suporte\s*n[123]",               "Analista de Suporte"),
-    (r"analista\s*de\s*suporte",        "Analista de Suporte"),
-    (r"técnico\s*de\s*suporte",         "Técnico de Suporte"),
-    (r"auxiliar\s*de\s*suporte",        "Auxiliar de Suporte"),
-    (r"suporte\s*técnico",              "Analista de Suporte"),
-    (r"suporte\s*de\s*ti",              "Analista de Suporte TI"),
-    (r"it\s*support",                   "Analista de Suporte TI"),
-    (r"it\s*supporter",                 "Analista de Suporte TI"),
-    (r"field\s*service",                "Técnico de Field Service"),
-    (r"\bnoc\b",                        "Analista NOC"),
+    (r"service\s*desk", "Analista de Service Desk"),
+    (r"help\s*desk", "Analista de Help Desk"),
+    (r"helpdesk", "Analista de Help Desk"),
+    (r"suporte\s*n[123]", "Analista de Suporte"),
+    (r"analista\s*de\s*suporte", "Analista de Suporte"),
+    (r"técnico\s*de\s*suporte", "Técnico de Suporte"),
+    (r"auxiliar\s*de\s*suporte", "Auxiliar de Suporte"),
+    (r"suporte\s*técnico", "Analista de Suporte"),
+    (r"suporte\s*de\s*ti", "Analista de Suporte TI"),
+    (r"it\s*support", "Analista de Suporte TI"),
+    (r"it\s*supporter", "Analista de Suporte TI"),
+    (r"field\s*service", "Técnico de Field Service"),
+    (r"\bnoc\b", "Analista NOC"),
     # ── Segurança ─────────────────────────────────────────────────────────
-    (r"segurança\s*da\s*informação",    "Analista de Segurança da Informação"),
-    (r"cyber\s*security",               "Analista de Segurança da Informação"),
-    (r"cybersecurity",                  "Analista de Segurança da Informação"),
-    (r"pentest",                        "Analista de Pentest"),
-    (r"\bsoc\b",                        "Analista SOC"),
+    (r"segurança\s*da\s*informação", "Analista de Segurança da Informação"),
+    (r"cyber\s*security", "Analista de Segurança da Informação"),
+    (r"cybersecurity", "Analista de Segurança da Informação"),
+    (r"pentest", "Analista de Pentest"),
+    (r"\bsoc\b", "Analista SOC"),
     # ── QA / Testes ───────────────────────────────────────────────────────
-    (r"analista\s*de\s*testes",         "Analista de Testes"),
-    (r"analista\s*de\s*qualidade",      "Analista de Qualidade"),
-    (r"analista\s*qa",                  "Analista de QA"),
-    (r"quality\s*assurance",            "Analista de QA"),
+    (r"analista\s*de\s*testes", "Analista de Testes"),
+    (r"analista\s*de\s*qualidade", "Analista de Qualidade"),
+    (r"analista\s*qa", "Analista de QA"),
+    (r"quality\s*assurance", "Analista de QA"),
     # ── Banco de Dados ────────────────────────────────────────────────────
-    (r"\bdba\b",                        "Administrador de Banco de Dados"),
-    (r"banco\s*de\s*dados",             "Administrador de Banco de Dados"),
-    (r"analista\s*de\s*banco",          "Analista de Banco de Dados"),
+    (r"\bdba\b", "Administrador de Banco de Dados"),
+    (r"banco\s*de\s*dados", "Administrador de Banco de Dados"),
+    (r"analista\s*de\s*banco", "Analista de Banco de Dados"),
     # ── ERP / SAP ─────────────────────────────────────────────────────────
-    (r"sap\s*fi\s*co",                  "Consultor SAP FI/CO"),
-    (r"sap\s*fi\b",                     "Consultor SAP FI"),
-    (r"sap\s*co\b",                     "Consultor SAP CO"),
-    (r"sap\s*abap",                     "Desenvolvedor SAP ABAP"),
-    (r"consultor\s*sap",                "Consultor SAP"),
-    (r"l[ií]der\s*sap",                 "Líder SAP"),
-    (r"\bsap\b",                        "Consultor SAP"),
-    (r"consultor\s*erp",                "Consultor ERP"),
-    (r"analista\s*erp",                 "Analista ERP"),
-    (r"analista\s*totvs",               "Analista TOTVS"),
-    (r"implantador",                    "Consultor de Implantação"),
-    (r"analista\s*de\s*implanta",       "Analista de Implantação"),
+    (r"sap\s*fi\s*co", "Consultor SAP FI/CO"),
+    (r"sap\s*fi\b", "Consultor SAP FI"),
+    (r"sap\s*co\b", "Consultor SAP CO"),
+    (r"sap\s*abap", "Desenvolvedor SAP ABAP"),
+    (r"consultor\s*sap", "Consultor SAP"),
+    (r"l[ií]der\s*sap", "Líder SAP"),
+    (r"\bsap\b", "Consultor SAP"),
+    (r"consultor\s*erp", "Consultor ERP"),
+    (r"analista\s*erp", "Analista ERP"),
+    (r"analista\s*totvs", "Analista TOTVS"),
+    (r"implantador", "Consultor de Implantação"),
+    (r"analista\s*de\s*implanta", "Analista de Implantação"),
     # ── UX / Design ───────────────────────────────────────────────────────
-    (r"ux\s*designer",                  "UX Designer"),
-    (r"ui\s*designer",                  "UI Designer"),
-    (r"analista\s*de\s*ux",             "Analista de UX"),
-    (r"analista\s*de\s*ui",             "Analista de UI"),
-    (r"analista\s*ux\b",                "Analista de UX"),
-    (r"analista\s*ui\b",                "Analista de UI"),
-    (r"ux[/\s]*ui",                     "UX/UI Designer"),
-    (r"product\s*designer",             "Product Designer"),
-    (r"web\s*designer",                 "Web Designer"),
-    (r"motion\s*designer",              "Motion Designer"),
-    (r"graphic\s*designer",             "Designer Gráfico"),
-    (r"designer\s*gr[áa]fico",          "Designer Gráfico"),
-    (r"\bdesigner\b",                   "Designer"),
+    (r"ux\s*designer", "UX Designer"),
+    (r"ui\s*designer", "UI Designer"),
+    (r"analista\s*de\s*ux", "Analista de UX"),
+    (r"analista\s*de\s*ui", "Analista de UI"),
+    (r"analista\s*ux\b", "Analista de UX"),
+    (r"analista\s*ui\b", "Analista de UI"),
+    (r"ux[/\s]*ui", "UX/UI Designer"),
+    (r"product\s*designer", "Product Designer"),
+    (r"web\s*designer", "Web Designer"),
+    (r"motion\s*designer", "Motion Designer"),
+    (r"graphic\s*designer", "Designer Gráfico"),
+    (r"designer\s*gr[áa]fico", "Designer Gráfico"),
+    (r"\bdesigner\b", "Designer"),
     # ── Produto / Gestão ──────────────────────────────────────────────────
-    (r"product\s*owner",                "Product Owner"),
-    (r"scrum\s*master",                 "Scrum Master"),
-    (r"analista\s*de\s*produto",        "Analista de Produto"),
-    (r"gerente\s*de\s*projetos",        "Gerente de Projetos TI"),
-    (r"gerente\s*de\s*inova",           "Gerente de Inovação"),
-    (r"analista\s*de\s*processos",      "Analista de Processos"),
-    (r"analista\s*de\s*opera",          "Analista de Operações"),
-    (r"analista\s*de\s*monitoramento",  "Analista de Monitoramento"),
-    (r"supervisor\s*de\s*ti",           "Supervisor de TI"),
-    (r"supervisor\s*de\s*sistemas",     "Supervisor de Sistemas"),
-    (r"consultor\s*de\s*ti",            "Consultor de TI"),
-    (r"l[ií]der\s*de\s*delivery",       "Líder de Delivery"),
-    (r"l[ií]der\s*t[eé]cnico",          "Líder Técnico"),
+    (r"product\s*owner", "Product Owner"),
+    (r"scrum\s*master", "Scrum Master"),
+    (r"analista\s*de\s*produto", "Analista de Produto"),
+    (r"gerente\s*de\s*projetos", "Gerente de Projetos TI"),
+    (r"gerente\s*de\s*inova", "Gerente de Inovação"),
+    (r"analista\s*de\s*processos", "Analista de Processos"),
+    (r"analista\s*de\s*opera", "Analista de Operações"),
+    (r"analista\s*de\s*monitoramento", "Analista de Monitoramento"),
+    (r"supervisor\s*de\s*ti", "Supervisor de TI"),
+    (r"supervisor\s*de\s*sistemas", "Supervisor de Sistemas"),
+    (r"consultor\s*de\s*ti", "Consultor de TI"),
+    (r"l[ií]der\s*de\s*delivery", "Líder de Delivery"),
+    (r"l[ií]der\s*t[eé]cnico", "Líder Técnico"),
     # ── Estágio ───────────────────────────────────────────────────────────
-    (r"est[aá]gi[oá].+suporte",         "Estagiário de Suporte TI"),
-    (r"est[aá]gi[oá].+infra",           "Estagiário de Infraestrutura"),
-    (r"est[aá]gi[oá].+dados",           "Estagiário de Dados"),
-    (r"est[aá]gi[oá].+ti\b",            "Estagiário de TI"),
-    (r"est[aá]gi[oá].+tecnologia",      "Estagiário de TI"),
-    (r"est[aá]gi[oá].+admin",           "Estagiário Administrativo"),
-    (r"est[aá]gi[oá]",                  "Estagiário de TI"),
+    (r"est[aá]gi[oá].+suporte", "Estagiário de Suporte TI"),
+    (r"est[aá]gi[oá].+infra", "Estagiário de Infraestrutura"),
+    (r"est[aá]gi[oá].+dados", "Estagiário de Dados"),
+    (r"est[aá]gi[oá].+ti\b", "Estagiário de TI"),
+    (r"est[aá]gi[oá].+tecnologia", "Estagiário de TI"),
+    (r"est[aá]gi[oá].+admin", "Estagiário Administrativo"),
+    (r"est[aá]gi[oá]", "Estagiário de TI"),
     # ── Geral TI ─────────────────────────────────────────────────────────
-    (r"analista\s*de\s*ti\b",           "Analista de TI"),
-    (r"técnico\s*de\s*ti\b",            "Técnico de TI"),
-    (r"assistente\s*de\s*ti\b",         "Assistente de TI"),
+    (r"analista\s*de\s*ti\b", "Analista de TI"),
+    (r"técnico\s*de\s*ti\b", "Técnico de TI"),
+    (r"assistente\s*de\s*ti\b", "Assistente de TI"),
     # ── Marketing / Conteúdo ─────────────────────────────────────────────
-    (r"marketing\s*digital",            "Analista de Marketing Digital"),
-    (r"analista\s*de\s*marketing",      "Analista de Marketing"),
-    (r"social\s*media",                 "Analista de Social Media"),
-    (r"analista\s*de\s*m[ií]dia",       "Analista de Mídia"),
-    (r"gestor\s*de\s*tr[áa]fego",       "Gestor de Tráfego"),
-    (r"traffic\s*manager",              "Gestor de Tráfego"),
-    (r"copywriter",                     "Copywriter"),
-    (r"redator",                        "Redator"),
+    (r"marketing\s*digital", "Analista de Marketing Digital"),
+    (r"analista\s*de\s*marketing", "Analista de Marketing"),
+    (r"social\s*media", "Analista de Social Media"),
+    (r"analista\s*de\s*m[ií]dia", "Analista de Mídia"),
+    (r"gestor\s*de\s*tr[áa]fego", "Gestor de Tráfego"),
+    (r"traffic\s*manager", "Gestor de Tráfego"),
+    (r"copywriter", "Copywriter"),
+    (r"redator", "Redator"),
     # ── Outros ───────────────────────────────────────────────────────────
-    (r"implanta[çc][aã]o",              "Consultor de Implantação"),
-    (r"onboarding",                     "Analista de Onboarding"),
-    (r"customer\s*success",             "Customer Success"),
-    (r"\bcs\s*analyst",                 "Analista de Customer Success"),
-    (r"technical\s*writer",             "Technical Writer"),
-    (r"redator\s*t[eé]cnico",           "Redator Técnico"),
-    (r"power\s*center",                 "Desenvolvedor Power Center"),
-    (r"\bfield\b",                      "Técnico de Field Service"),
-    (r"atendimento\s*t[eé]cnico",       "Técnico de Atendimento"),
+    (r"implanta[çc][aã]o", "Consultor de Implantação"),
+    (r"onboarding", "Analista de Onboarding"),
+    (r"customer\s*success", "Customer Success"),
+    (r"\bcs\s*analyst", "Analista de Customer Success"),
+    (r"technical\s*writer", "Technical Writer"),
+    (r"redator\s*t[eé]cnico", "Redator Técnico"),
+    (r"power\s*center", "Desenvolvedor Power Center"),
+    (r"\bfield\b", "Técnico de Field Service"),
+    (r"atendimento\s*t[eé]cnico", "Técnico de Atendimento"),
 ]
 
 NIVEIS_VALIDOS = [
@@ -221,16 +221,16 @@ NIVEIS_VALIDOS = [
 ]
 
 MAPA_NIVEL_VALUE = {
-    "Nenhum":               "1",
-    "Acadêmico":            "2",
-    "Até 6 meses":          "3",
-    "De 6 meses a 1 ano":   "4",
-    "De 1 ano até 2 anos":  "5",
+    "Nenhum": "1",
+    "Acadêmico": "2",
+    "Até 6 meses": "3",
+    "De 6 meses a 1 ano": "4",
+    "De 1 ano até 2 anos": "5",
     "De 2 anos até 3 anos": "6",
     "De 3 anos até 4 anos": "7",
     "De 4 anos até 5 anos": "8",
-    "Acima de 5 anos":      "9",
-    "Possuo Certificação":  "10",
+    "Acima de 5 anos": "9",
+    "Possuo Certificação": "10",
 }
 
 
@@ -238,14 +238,18 @@ MAPA_NIVEL_VALUE = {
 #  UTILITÁRIOS
 # ══════════════════════════════════════════════════════════════════════════════
 
+
 def carregar_config() -> dict:
     with open("config.yaml", encoding="utf-8") as f:
         return yaml.safe_load(f)
 
+
 def log(msg: str):
     print(f"  {msg}")
 
+
 _esperas_cfg: dict | None = None  # delay padrão lido uma vez por run
+
 
 def esperar(page: Page, segundos: float | None = None):
     global _esperas_cfg
@@ -256,19 +260,27 @@ def esperar(page: Page, segundos: float | None = None):
         s = (_esperas_cfg.get("automacao") or {}).get("delay_entre_acoes", 1.5)
     page.wait_for_timeout(int(s * 1000))
 
+
 def nivel_ingles_value(nivel_texto: str) -> str:
     mapa = {
-        "Nenhum": "1", "nenhum": "1",
-        "Basic": "2", "basic": "2",
-        "Intermediate": "3", "intermediate": "3",
-        "Advanced": "4", "advanced": "4",
-        "Fluent": "5", "fluent": "5",
+        "Nenhum": "1",
+        "nenhum": "1",
+        "Basic": "2",
+        "basic": "2",
+        "Intermediate": "3",
+        "intermediate": "3",
+        "Advanced": "4",
+        "advanced": "4",
+        "Fluent": "5",
+        "fluent": "5",
     }
     return mapa.get(nivel_texto, "2")
+
 
 def calcular_pj_hora(pretensao_clt: int) -> str:
     hora = int((pretensao_clt * 1.3) / 160)
     return f"{hora},00"
+
 
 def formatar_valor_br(valor: str) -> str:
     if "," not in valor:
@@ -284,14 +296,16 @@ def formatar_valor_br(valor: str) -> str:
 # ══════════════════════════════════════════════════════════════════════════════
 
 
-def _chamar_llm(prompt: str, config: dict, contexto: str = "",
-                temperatura: float = 0.1) -> str | None:
+def _chamar_llm(
+    prompt: str, config: dict, contexto: str = "", temperatura: float = 0.1
+) -> str | None:
     """Roteador LLM: somente provedores cadastrados na UI (aba IA do Trivor).
 
     Nenhum cadastrado ou todos falharem → None (fallback local)."""
     try:
         return _llm_lib.chamar_ia(
-            config, prompt,
+            config,
+            prompt,
             contexto=contexto,
             temperatura=temperatura,
             log_info=lambda m: log(m),
@@ -304,6 +318,7 @@ def _chamar_llm(prompt: str, config: dict, contexto: str = "",
 # ══════════════════════════════════════════════════════════════════════════════
 #  RESOLUÇÃO DE NÍVEL DE TECNOLOGIA
 # ══════════════════════════════════════════════════════════════════════════════
+
 
 def resolver_nivel_tech(nome_tech: str, titulo_vaga: str, config: dict) -> str:
     tecnologias = config.get("tecnologias", {})
@@ -337,20 +352,20 @@ def resolver_nivel_tech(nome_tech: str, titulo_vaga: str, config: dict) -> str:
 
 
 def _llm_avaliar_tech(tech: str, titulo_vaga: str, config: dict) -> str:
-    tecnologias      = config.get("tecnologias", {})
-    tech_lista       = "\n".join(f"- {n}: {v}" for n, v in tecnologias.items())
+    tecnologias = config.get("tecnologias", {})
+    tech_lista = "\n".join(f"- {n}: {v}" for n, v in tecnologias.items())
     niveis_sem_nenhum = [n for n in NIVEIS_VALIDOS if n != "Nenhum"]
 
     prompt = (
-        f'Você está preenchendo um formulário de candidatura de emprego.\n\n'
+        f"Você está preenchendo um formulário de candidatura de emprego.\n\n"
         f'Vaga: "{titulo_vaga}"\nTecnologia perguntada: "{tech}"\n\n'
-        f'O candidato tem experiência nas seguintes tecnologias:\n{tech_lista}\n\n'
+        f"O candidato tem experiência nas seguintes tecnologias:\n{tech_lista}\n\n"
         f'Com base no perfil do candidato, qual o nível de experiência mais adequado para "{tech}"?\n\n'
-        f'Regras:\n'
-        f'- Se for tecnologia que o candidato claramente domina, use o nível correspondente\n'
+        f"Regras:\n"
+        f"- Se for tecnologia que o candidato claramente domina, use o nível correspondente\n"
         f'- Se for algo relacionado à área mas sem experiência listada, use "Acadêmico" ou "Até 6 meses"\n'
         f'- NUNCA responda "Nenhum" — use "Acadêmico" como mínimo\n'
-        f'- Responda SOMENTE com uma das opções abaixo, sem mais nada:\n\n'
+        f"- Responda SOMENTE com uma das opções abaixo, sem mais nada:\n\n"
         + "\n".join(niveis_sem_nenhum)
     )
 
@@ -365,6 +380,7 @@ def _llm_avaliar_tech(tech: str, titulo_vaga: str, config: dict) -> str:
 # ══════════════════════════════════════════════════════════════════════════════
 #  DETECÇÃO DE FUNÇÃO/CARGO
 # ══════════════════════════════════════════════════════════════════════════════
+
 
 def detectar_funcao_vaga(titulo: str, descricao: str, config: dict) -> str:
     titulo_lower = titulo.lower().strip()
@@ -385,10 +401,10 @@ def detectar_funcao_vaga(titulo: str, descricao: str, config: dict) -> str:
 
 def _llm_detectar_funcao(titulo: str, descricao: str, config: dict) -> str:
     prompt = (
-        f'Dado o título de uma vaga de TI, retorne APENAS o nome da função para preencher um formulário.\n'
+        f"Dado o título de uma vaga de TI, retorne APENAS o nome da função para preencher um formulário.\n"
         f'Exemplos: "Desenvolvedor Python", "Desenvolvedor Frontend", "Estagiário de TI", "Analista de Suporte TI".\n'
-        f'Título: {titulo}\nDescrição (trecho): {descricao[:200]}\n'
-        f'Responda SOMENTE com a função, sem pontuação extra, sem explicação.'
+        f"Título: {titulo}\nDescrição (trecho): {descricao[:200]}\n"
+        f"Responda SOMENTE com a função, sem pontuação extra, sem explicação."
     )
     resposta = _chamar_llm(prompt, config, contexto=titulo)
     if resposta:
@@ -399,6 +415,7 @@ def _llm_detectar_funcao(titulo: str, descricao: str, config: dict) -> str:
 # ══════════════════════════════════════════════════════════════════════════════
 #  LOGIN
 # ══════════════════════════════════════════════════════════════════════════════
+
 
 def _fechar_modal_seguranca(page: Page) -> bool:
     """Fecha o modal anti-bot (#nerdin-seguranca-modal, 'O Nerdin não cobra
@@ -458,11 +475,12 @@ def fazer_login(page: Page, config: dict) -> bool:
 #  BUSCAR VAGAS
 # ══════════════════════════════════════════════════════════════════════════════
 
+
 def buscar_vagas_nerdin(page: Page, config: dict) -> list:
-    palavras          = config["busca"]["palavras_chave"]
-    excluir           = config["busca"]["palavras_excluir"]
+    palavras = config["busca"]["palavras_chave"]
+    excluir = config["busca"]["palavras_excluir"]
     vagas_encontradas = []
-    links_vistos      = set()
+    links_vistos = set()
 
     log("🔍 Buscando vagas no Nerdin...\n")
 
@@ -504,14 +522,23 @@ def buscar_vagas_nerdin(page: Page, config: dict) -> list:
                     links_vistos.add(link)
 
                     titulo_el = card.query_selector("h3.vaga-titulo")
-                    titulo    = titulo_el.inner_text().strip().split("\n")[0].strip() if titulo_el else palavra
-                    local_el  = card.query_selector(".vaga-local")
-                    local     = local_el.inner_text().strip() if local_el else ""
+                    titulo = (
+                        titulo_el.inner_text().strip().split("\n")[0].strip()
+                        if titulo_el
+                        else palavra
+                    )
+                    local_el = card.query_selector(".vaga-local")
+                    local = local_el.inner_text().strip() if local_el else ""
 
-                    vagas_encontradas.append({
-                        "titulo": titulo, "link": link,
-                        "local": local, "palavra_chave": palavra, "descricao": "",
-                    })
+                    vagas_encontradas.append(
+                        {
+                            "titulo": titulo,
+                            "link": link,
+                            "local": local,
+                            "palavra_chave": palavra,
+                            "descricao": "",
+                        }
+                    )
                     log(f"    ✅ {titulo} | {local}")
 
                 except Exception as e:
@@ -528,10 +555,11 @@ def buscar_vagas_nerdin(page: Page, config: dict) -> list:
 #  ESCOLHER CURRÍCULO
 # ══════════════════════════════════════════════════════════════════════════════
 
+
 def escolher_curriculo(titulo: str, descricao: str, config: dict) -> str:
     mapeamento = config["resumes"]["mapeamento"]
     curriculos = config["resumes"]
-    texto      = (titulo + " " + descricao).lower()
+    texto = (titulo + " " + descricao).lower()
     for keyword, tipo in mapeamento.items():
         if keyword == "default":
             continue
@@ -546,6 +574,7 @@ def escolher_curriculo(titulo: str, descricao: str, config: dict) -> str:
 #  OBTER URL DO FORMULÁRIO
 # ══════════════════════════════════════════════════════════════════════════════
 
+
 def obter_url_formulario(page: Page) -> tuple:
     descricao = ""
     try:
@@ -559,7 +588,11 @@ def obter_url_formulario(page: Page) -> tuple:
         if btn:
             href = btn.get_attribute("href") or ""
             if href:
-                url_form = href if href.startswith("http") else "https://nerdin.com.br/" + href.lstrip("./")
+                url_form = (
+                    href
+                    if href.startswith("http")
+                    else "https://nerdin.com.br/" + href.lstrip("./")
+                )
                 return url_form, descricao
     except Exception:
         pass
@@ -570,16 +603,17 @@ def obter_url_formulario(page: Page) -> tuple:
 #  ETAPA 1 — Dados Básicos
 # ══════════════════════════════════════════════════════════════════════════════
 
+
 def preencher_etapa1(page: Page, config: dict):
     log("📝 Etapa 1: Dados básicos")
     c = config["candidato"]
     esperar(page, 1)
 
     for field_id, valor in {
-        "nome_candidato":     c["nome"],
+        "nome_candidato": c["nome"],
         "telefone_candidato": c["telefone"],
-        "email_candidato":    c["email"],
-        "cidade_candidato":   c["cidade_uf"],
+        "email_candidato": c["email"],
+        "cidade_candidato": c["cidade_uf"],
     }.items():
         try:
             el = page.query_selector(f"#{field_id}")
@@ -600,8 +634,8 @@ def preencher_etapa1(page: Page, config: dict):
 #  ETAPA 2 — Profissional
 # ══════════════════════════════════════════════════════════════════════════════
 
-def preencher_etapa2(page: Page, titulo_vaga: str, descricao: str,
-                     config: dict, respostas: dict):
+
+def preencher_etapa2(page: Page, titulo_vaga: str, descricao: str, config: dict, respostas: dict):
     log("📝 Etapa 2: Profissional")
     c = config["candidato"]
     esperar(page, 1)
@@ -653,8 +687,15 @@ def preencher_etapa2(page: Page, titulo_vaga: str, descricao: str,
 #  ETAPA 3 — Complementares
 # ══════════════════════════════════════════════════════════════════════════════
 
-def preencher_etapa3(page: Page, titulo_vaga: str, descricao: str,
-                     arquivo_curriculo: str, config: dict, respostas: dict):
+
+def preencher_etapa3(
+    page: Page,
+    titulo_vaga: str,
+    descricao: str,
+    arquivo_curriculo: str,
+    config: dict,
+    respostas: dict,
+):
     log("📝 Etapa 3: Complementares")
     c = config["candidato"]
     esperar(page, 1)
@@ -686,8 +727,8 @@ def preencher_etapa3(page: Page, titulo_vaga: str, descricao: str,
     tecnologias_respondidas: dict[str, str] = {}
     for sel_el in page.query_selector_all("select[id^='palavra_chave_']"):
         try:
-            sel_id    = sel_el.get_attribute("id")
-            label     = page.query_selector(f"label[for='{sel_id}']")
+            sel_id = sel_el.get_attribute("id")
+            label = page.query_selector(f"label[for='{sel_id}']")
             nome_tech = label.inner_text().strip() if label else ""
             if not nome_tech:
                 continue
@@ -722,18 +763,19 @@ def preencher_etapa3(page: Page, titulo_vaga: str, descricao: str,
 #  FLUXO COMPLETO DE CANDIDATURA
 # ══════════════════════════════════════════════════════════════════════════════
 
+
 def candidatar_vaga_nerdin(page: Page, vaga: dict, config: dict) -> dict:
     resultado = {
-        "vaga":      vaga["titulo"],
-        "link":      vaga["link"],
-        "local":     vaga.get("local", ""),
-        "site":      "Nerdin",
-        "status":    "erro",
-        "data":      datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%d/%m/%Y"),
-        "horario":   datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%H:%M:%S"),
+        "vaga": vaga["titulo"],
+        "link": vaga["link"],
+        "local": vaga.get("local", ""),
+        "site": "Nerdin",
+        "status": "erro",
+        "data": datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%d/%m/%Y"),
+        "horario": datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%H:%M:%S"),
         "curriculo": "",
         "respostas": {},
-        "carta":     "",   # Nerdin não tem carta — mantido para consistência com o JSON
+        "carta": "",  # Nerdin não tem carta — mantido para consistência com o JSON
     }
 
     respostas: dict = {}
@@ -749,7 +791,7 @@ def candidatar_vaga_nerdin(page: Page, vaga: dict, config: dict) -> dict:
             resultado["status"] = "botao_nao_encontrado"
             return resultado
 
-        arquivo_curriculo    = escolher_curriculo(vaga["titulo"], descricao, config)
+        arquivo_curriculo = escolher_curriculo(vaga["titulo"], descricao, config)
         resultado["curriculo"] = arquivo_curriculo
         log(f"  📄 Currículo: {arquivo_curriculo}")
 
@@ -758,9 +800,9 @@ def candidatar_vaga_nerdin(page: Page, vaga: dict, config: dict) -> dict:
         esperar(page, 2)
 
         def _chamar_resgate(prompt: str, max_tokens: int = 300) -> str:
-            return _chamar_llm(prompt, config,
-                               contexto=vaga.get("titulo", ""),
-                               temperatura=0.05) or ""
+            return (
+                _chamar_llm(prompt, config, contexto=vaga.get("titulo", ""), temperatura=0.05) or ""
+            )
 
         def _supervisar() -> None:
             b = pagelens.tratar_bloqueio_pw(page, chamar=_chamar_resgate, log=log)
@@ -779,7 +821,9 @@ def candidatar_vaga_nerdin(page: Page, vaga: dict, config: dict) -> dict:
         _supervisar()  # overlay antes do formulário
 
         if dryrun.ativo():
-            log("  [dry-run] formulário aberto (etapa 1 de 3) — parando antes de preencher (nada enviado)")
+            log(
+                "  [dry-run] formulário aberto (etapa 1 de 3) — parando antes de preencher (nada enviado)"
+            )
             resultado["status"] = dryrun.STATUS
             return resultado
 
@@ -815,9 +859,12 @@ def candidatar_vaga_nerdin(page: Page, vaga: dict, config: dict) -> dict:
                 # Resgate semântico: o site trocou o id do botão de envio —
                 # o LLM lê a tela viva e acha o botão que ENVIA/CONFIRMA.
                 btn_ia = pagelens.achar_pw(
-                    page, [],
-                    objetivo=("botão que ENVIA/CONFIRMA a candidatura ('Enviar', "
-                               "'Confirmar', 'Finalizar' — NUNCA 'Voltar'/'Cancelar')"),
+                    page,
+                    [],
+                    objetivo=(
+                        "botão que ENVIA/CONFIRMA a candidatura ('Enviar', "
+                        "'Confirmar', 'Finalizar' — NUNCA 'Voltar'/'Cancelar')"
+                    ),
                     chamar=_chamar_resgate,
                     log=log,
                 )
@@ -878,51 +925,58 @@ def _formatar_respostas_txt(respostas: dict) -> str:
 
 def salvar_log(candidaturas_novas: list):
     os.makedirs("relatorio", exist_ok=True)
-    hoje         = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%Y-%m-%d")
+    hoje = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%Y-%m-%d")
 
     # ── JSON: persiste tudo incluindo respostas — contrato
     # {candidaturas, ja_candidatado}, escrita atômica + .bak (Relatorio):
     # se o arquivo travar, a versão anterior continua íntegra para os
     # outros bots; a escrita direta antiga podia deixar o JSON cortado.
-    rel = RELATORIO_NERDIN.carregar()
-    for c in candidaturas_novas:
-        if not isinstance(c, dict):
-            continue
-        rel["candidaturas"].append(c)
-        if c.get("status") == "enviado" and c.get("link"):
-            if c["link"] not in rel["ja_candidatado"]:
-                rel["ja_candidatado"].append(c["link"])
-    RELATORIO_NERDIN.salvar(rel)
-    todas_candidaturas        = rel["candidaturas"]
+    # O lock (sidecar .lock) serializa o read-modify-write: dois bots
+    # rodando ao mesmo tempo (ex: gupy + nerdin) não perdem a entrada
+    # um do outro.
+    with RELATORIO_NERDIN.lock():
+        rel = RELATORIO_NERDIN.carregar()
+        for c in candidaturas_novas:
+            if not isinstance(c, dict):
+                continue
+            rel["candidaturas"].append(c)
+            if c.get("status") == "enviado" and c.get("link"):
+                if c["link"] not in rel["ja_candidatado"]:
+                    rel["ja_candidatado"].append(c["link"])
+        RELATORIO_NERDIN.salvar(rel)
+    todas_candidaturas = rel["candidaturas"]
     ja_candidatado_atualizado = rel["ja_candidatado"]
 
     # ── TXT diário ────────────────────────────────────────────────────────────
-    resumo   = f"relatorio/nerdin_{hoje}.txt"
+    resumo = f"relatorio/nerdin_{hoje}.txt"
     enviadas = [c for c in candidaturas_novas if c["status"] == "enviado"]
 
     with open(resumo, "a", encoding="utf-8") as f:
         if f.tell() == 0:
-            f.write(f"📊 NERDIN — {hoje}\n{'='*50}\n\n")
+            f.write(f"📊 NERDIN — {hoje}\n{'=' * 50}\n\n")
             f.write(f"✅ Enviadas: {len(enviadas)}/{len(candidaturas_novas)}\n\n")
 
         for c in candidaturas_novas:
-            f.write(f"[{c['status'].upper()}] {c['vaga']} | {c.get('local','')}\n")
+            f.write(f"[{c['status'].upper()}] {c['vaga']} | {c.get('local', '')}\n")
             f.write(f"  🔗 {c['link']}\n")
-            f.write(f"  🕐 {c.get('data','')} {c.get('horario','')}\n")
-            f.write(f"  📄 Currículo: {c.get('curriculo','')}\n\n")
+            f.write(f"  🕐 {c.get('data', '')} {c.get('horario', '')}\n")
+            f.write(f"  📄 Currículo: {c.get('curriculo', '')}\n\n")
             f.write("  📋 Dados preenchidos:\n")
             f.write(_formatar_respostas_txt(c.get("respostas", {})))
             f.write("\n  ✉️  Carta: (não aplicável no Nerdin)\n")
-            f.write("\n" + "-"*50 + "\n\n")
+            f.write("\n" + "-" * 50 + "\n\n")
 
     print(f"\n  📄 Relatório salvo: {resumo}")
-    print(f"  📝 Total histórico: {len(todas_candidaturas)} candidaturas | "
-          f"{len(ja_candidatado_atualizado)} links na blacklist")
+    print(
+        f"  📝 Total histórico: {len(todas_candidaturas)} candidaturas | "
+        f"{len(ja_candidatado_atualizado)} links na blacklist"
+    )
 
 
 # ══════════════════════════════════════════════════════════════════════════════
 #  MAIN
 # ══════════════════════════════════════════════════════════════════════════════
+
 
 def main():
     print("""
@@ -966,14 +1020,16 @@ def main():
         print(f"  Leitor estrutural: CDP porta {cdp_port}")
         context = browser.new_context(
             viewport={"width": 1920, "height": 1080},
-            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0"
+            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0",
         )
         page = context.new_page()
 
         if not fazer_login(page, config):
             browser.close()
             if loginonly.ativo():
-                print("❌ [só-login] login Nerdin falhou — verifique NERDIN_EMAIL/NERDIN_SENHA no .env")
+                print(
+                    "❌ [só-login] login Nerdin falhou — verifique NERDIN_EMAIL/NERDIN_SENHA no .env"
+                )
                 raise SystemExit(1)
             return
 
@@ -984,15 +1040,15 @@ def main():
             browser.close()
             return
 
-        vagas       = buscar_vagas_nerdin(page, config)
+        vagas = buscar_vagas_nerdin(page, config)
         vagas_novas = [v for v in vagas if v["link"] not in ja_candidatados]
 
         # Cota diária já desconta as vagas enviadas hoje — antes, um bot que
         # rodou mais cedo no dia reabria a cota inteira.
-        automacao     = config.get("automacao") or {}
-        max_dia       = int(automacao.get("max_candidaturas_por_dia", 10))
+        automacao = config.get("automacao") or {}
+        max_dia = int(automacao.get("max_candidaturas_por_dia", 10))
         enviadas_hoje = RELATORIO_NERDIN.hoje(RELATORIO_NERDIN.carregar())
-        restantes     = max(0, max_dia - enviadas_hoje)
+        restantes = max(0, max_dia - enviadas_hoje)
         if enviadas_hoje:
             print(f"⏳ Nerdin já enviou {enviadas_hoje} hoje — cota de {max_dia} deixa {restantes}")
         vagas_novas = vagas_novas[:restantes]
@@ -1015,7 +1071,9 @@ def main():
                     if resultado.get("status") == dryrun.STATUS:
                         print("[dry-run] cheguei no formulário — parando sem salvar nada")
                         break
-                    print(f"[dry-run] {resultado.get('status')} — sem chegar no formulário; tentando a próxima vaga")
+                    print(
+                        f"[dry-run] {resultado.get('status')} — sem chegar no formulário; tentando a próxima vaga"
+                    )
                     continue
                 candidaturas.append(resultado)
                 salvar_log([resultado])

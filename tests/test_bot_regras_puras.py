@@ -14,6 +14,7 @@ restaurando ao fim.
 
 Executar: pytest tests/test_bot_regras_puras.py
 """
+
 import importlib.util
 import os
 import sys
@@ -100,12 +101,19 @@ CANDIDATO_TESTE = {
 }
 
 
-def _ctx(regras, pergunta, tipo="texto", opcoes=None, c=None, div=None,
-         contexto_vaga="", **end):
+def _ctx(regras, pergunta, tipo="texto", opcoes=None, c=None, div=None, contexto_vaga="", **end):
     """_CtxRegras de teste com endereço neutro (evita vazar PII da config)."""
-    base = {"pais": "Brasil", "estado_nome": "Rialdo", "estado_uf": "RD",
-            "cidade": "Vila Teste", "bairro": "Centro", "logradouro": "Rua Um",
-            "numero": "123", "complemento": "", "cep": "14010-000"}
+    base = {
+        "pais": "Brasil",
+        "estado_nome": "Rialdo",
+        "estado_uf": "RD",
+        "cidade": "Vila Teste",
+        "bairro": "Centro",
+        "logradouro": "Rua Um",
+        "numero": "123",
+        "complemento": "",
+        "cep": "14010-000",
+    }
     base.update(end)
     # pergunta é pré-normalizada no contrato real (o resolver faz
     # .lower().strip() antes de montar o ctx) — as regras assumem isso.
@@ -113,15 +121,16 @@ def _ctx(regras, pergunta, tipo="texto", opcoes=None, c=None, div=None,
         c=CANDIDATO_TESTE if c is None else c,
         div={} if div is None else div,
         contexto_vaga=contexto_vaga,
-        pergunta=pergunta.lower().strip(), tipo=tipo, opcoes=opcoes or [],
+        pergunta=pergunta.lower().strip(),
+        tipo=tipo,
+        opcoes=opcoes or [],
         **base,
     )
 
 
 def _limpar_end(regras, monkeypatch):
     """Desliga os env de endereço sensíveis capturados no import do módulo."""
-    for nome in ("_END_BAIRRO", "_END_LOGRADOURO", "_END_NUMERO",
-                 "_END_CEP", "_END_COMPLEMENTO"):
+    for nome in ("_END_BAIRRO", "_END_LOGRADOURO", "_END_NUMERO", "_END_CEP", "_END_COMPLEMENTO"):
         monkeypatch.setattr(regras, nome, "")
 
 
@@ -130,20 +139,30 @@ def _limpar_end(regras, monkeypatch):
 # ---------------------------------------------------------------------------
 class TestRegraDataNascimento:
     def test_pergunta_nascimento_texto(self, regras):
-        assert regras._regra_data_nascimento(_ctx(regras, "data de nascimento")) \
-            == (True, "01/01/1990")
+        assert regras._regra_data_nascimento(_ctx(regras, "data de nascimento")) == (
+            True,
+            "01/01/1990",
+        )
 
     def test_tipo_date_com_pergunta_neutra(self, regras):
-        assert regras._regra_data_nascimento(
-            _ctx(regras, "informe a data", tipo="date")) == (True, "01/01/1990")
+        assert regras._regra_data_nascimento(_ctx(regras, "informe a data", tipo="date")) == (
+            True,
+            "01/01/1990",
+        )
 
     def test_pergunta_inglesa(self, regras):
-        assert regras._regra_data_nascimento(
-            _ctx(regras, "what is your date of birth?")) == (True, "01/01/1990")
+        assert regras._regra_data_nascimento(_ctx(regras, "what is your date of birth?")) == (
+            True,
+            "01/01/1990",
+        )
 
-    @pytest.mark.parametrize("pergunta", [
-        "qual a sua comida favorita?", "quantos irmãos você tem?",
-    ])
+    @pytest.mark.parametrize(
+        "pergunta",
+        [
+            "qual a sua comida favorita?",
+            "quantos irmãos você tem?",
+        ],
+    )
     def test_irrelevante_passa_o_turno(self, regras, pergunta):
         assert regras._regra_data_nascimento(_ctx(regras, pergunta)) is None
 
@@ -153,15 +172,23 @@ class TestRegraDataNascimento:
 # ---------------------------------------------------------------------------
 class TestRegraGenero:
     def test_radio_masculino(self, regras):
-        ctx = _ctx(regras, "qual o seu gênero?", tipo="radio",
-                   opcoes=["Feminino", "Masculino", "Outro"],
-                   div={"genero": "Masculino"})
+        ctx = _ctx(
+            regras,
+            "qual o seu gênero?",
+            tipo="radio",
+            opcoes=["Feminino", "Masculino", "Outro"],
+            div={"genero": "Masculino"},
+        )
         assert regras._regra_genero(ctx) == (True, 1)
 
     def test_radio_feminino(self, regras):
-        ctx = _ctx(regras, "qual o seu gênero?", tipo="radio",
-                   opcoes=["Feminino", "Masculino"],
-                   div={"genero": "Feminino"})
+        ctx = _ctx(
+            regras,
+            "qual o seu gênero?",
+            tipo="radio",
+            opcoes=["Feminino", "Masculino"],
+            div={"genero": "Feminino"},
+        )
         assert regras._regra_genero(ctx) == (True, 0)
 
     def test_texto_devolve_config(self, regras):
@@ -170,14 +197,17 @@ class TestRegraGenero:
 
     def test_opcoes_ilegiveis_assume_indice(self, regras):
         # opções parecem IDs React → convenção Indeed: 0 = masc, 1 = fem
-        ctx = _ctx(regras, "gênero", tipo="radio",
-                   opcoes=["obj:r1abc:p:0", "obj:r1def:p:1"],
-                   div={"genero": "Feminino"})
+        ctx = _ctx(
+            regras,
+            "gênero",
+            tipo="radio",
+            opcoes=["obj:r1abc:p:0", "obj:r1def:p:1"],
+            div={"genero": "Feminino"},
+        )
         assert regras._regra_genero(ctx) == (True, 1)
 
     def test_pergunta_irrelevante(self, regras):
-        assert regras._regra_genero(
-            _ctx(regras, "qual seu nome?")) is None
+        assert regras._regra_genero(_ctx(regras, "qual seu nome?")) is None
 
 
 # ---------------------------------------------------------------------------
@@ -189,8 +219,7 @@ class TestRegraPcd:
         assert regras._regra_pcd(ctx) == (True, [])
 
     def test_radio_sem_pcd_marca_nao(self, regras):
-        ctx = _ctx(regras, "você tem alguma deficiência?", tipo="radio",
-                   opcoes=["Sim", "Não"])
+        ctx = _ctx(regras, "você tem alguma deficiência?", tipo="radio", opcoes=["Sim", "Não"])
         assert regras._regra_pcd(ctx) == (True, 1)
 
     def test_texto_sem_pcd(self, regras):
@@ -210,31 +239,45 @@ class TestRegraPcd:
 # ---------------------------------------------------------------------------
 class TestRegraGrupoDiversidade:
     def test_radio_marca_opcao_neutra(self, regras):
-        ctx = _ctx(regras, "em qual grupo você se enquadra?", tipo="radio",
-                   opcoes=["Mulher", "Preta", "Não pertenço a nenhum dos grupos"])
+        ctx = _ctx(
+            regras,
+            "em qual grupo você se enquadra?",
+            tipo="radio",
+            opcoes=["Mulher", "Preta", "Não pertenço a nenhum dos grupos"],
+        )
         assert regras._regra_grupo_diversidade(ctx) == (True, 2)
 
     def test_checkbox_neutra_devolve_lista(self, regras):
-        ctx = _ctx(regras, "grupos de diversidade aos quais você pertence",
-                   tipo="checkbox",
-                   opcoes=["Mulher", "Preta", "Não me identifico"])
+        ctx = _ctx(
+            regras,
+            "grupos de diversidade aos quais você pertence",
+            tipo="checkbox",
+            opcoes=["Mulher", "Preta", "Não me identifico"],
+        )
         assert regras._regra_grupo_diversidade(ctx) == (True, [2])
 
     def test_sem_neutra_marca_raca_do_config(self, regras):
-        ctx = _ctx(regras, "grupo de diversidade", tipo="radio",
-                   opcoes=["Branca", "Parda", "Preta"],
-                   div={"raca_cor": "Preta"})
+        ctx = _ctx(
+            regras,
+            "grupo de diversidade",
+            tipo="radio",
+            opcoes=["Branca", "Parda", "Preta"],
+            div={"raca_cor": "Preta"},
+        )
         assert regras._regra_grupo_diversidade(ctx) == (True, 2)
 
     def test_sem_neutra_nem_raca_cai_no_prefiro_nao(self, regras):
-        ctx = _ctx(regras, "grupo de diversidade", tipo="radio",
-                   opcoes=["Branca", "Prefiro não responder"],
-                   div={"raca_cor": "Parda"})
+        ctx = _ctx(
+            regras,
+            "grupo de diversidade",
+            tipo="radio",
+            opcoes=["Branca", "Prefiro não responder"],
+            div={"raca_cor": "Parda"},
+        )
         assert regras._regra_grupo_diversidade(ctx) == (True, 1)
 
     def test_tipo_texto_nao_aplica(self, regras):
-        assert regras._regra_grupo_diversidade(
-            _ctx(regras, "grupo de diversidade")) is None
+        assert regras._regra_grupo_diversidade(_ctx(regras, "grupo de diversidade")) is None
 
 
 # ---------------------------------------------------------------------------
@@ -242,8 +285,13 @@ class TestRegraGrupoDiversidade:
 # ---------------------------------------------------------------------------
 class TestRegraRaca:
     def test_radio_marca_cor_do_config(self, regras):
-        ctx = _ctx(regras, "qual a sua cor?", tipo="radio",
-                   opcoes=["Parda", "Branca"], div={"raca_cor": "Parda"})
+        ctx = _ctx(
+            regras,
+            "qual a sua cor?",
+            tipo="radio",
+            opcoes=["Parda", "Branca"],
+            div={"raca_cor": "Parda"},
+        )
         assert regras._regra_raca(ctx) == (True, 0)
 
     def test_texto_devolve_cor_do_config(self, regras):
@@ -259,13 +307,11 @@ class TestRegraRaca:
 # ---------------------------------------------------------------------------
 class TestRegraPais:
     def test_radio_por_nome_do_endereco(self, regras):
-        ctx = _ctx(regras, "país de residência", tipo="radio",
-                   opcoes=["Estados Unidos", "Brasil"])
+        ctx = _ctx(regras, "país de residência", tipo="radio", opcoes=["Estados Unidos", "Brasil"])
         assert regras._regra_pais(ctx) == (True, 1)
 
     def test_alias_brazil(self, regras):
-        ctx = _ctx(regras, "nacionalidade", tipo="radio",
-                   opcoes=["Brazil", "USA"])
+        ctx = _ctx(regras, "nacionalidade", tipo="radio", opcoes=["Brazil", "USA"])
         assert regras._regra_pais(ctx) == (True, 0)
 
     def test_sem_correspondencia(self, regras):
@@ -281,8 +327,9 @@ class TestRegraPais:
 # ---------------------------------------------------------------------------
 class TestRegraEstado:
     def test_radio_por_nome_do_endereco(self, regras):
-        ctx = _ctx(regras, "em qual estado você mora?", tipo="radio",
-                   opcoes=["Rio de Janeiro", "Rialdo"])
+        ctx = _ctx(
+            regras, "em qual estado você mora?", tipo="radio", opcoes=["Rio de Janeiro", "Rialdo"]
+        )
         assert regras._regra_estado(ctx) == (True, 1)
 
     def test_uf_sp_padrao(self, regras):
@@ -299,30 +346,33 @@ class TestRegraEstado:
 # ---------------------------------------------------------------------------
 class TestRegraCondicionalOutro:
     def test_especifique_vira_pular(self, regras):
-        assert regras._regra_condicional_outro(
-            _ctx(regras, "especifique")) == (True, "PULAR")
+        assert regras._regra_condicional_outro(_ctx(regras, "especifique")) == (True, "PULAR")
 
     def test_if_yes_vira_pular(self, regras):
-        assert regras._regra_condicional_outro(
-            _ctx(regras, "if yes, please explain")) == (True, "PULAR")
+        assert regras._regra_condicional_outro(_ctx(regras, "if yes, please explain")) == (
+            True,
+            "PULAR",
+        )
 
     def test_tipo_radio_nao_aplica(self, regras):
-        assert regras._regra_condicional_outro(
-            _ctx(regras, "especifique", tipo="radio")) is None
+        assert regras._regra_condicional_outro(_ctx(regras, "especifique", tipo="radio")) is None
 
 
 class TestRegraCondicionalOutra:
     def test_se_marcou_outro_vira_pular(self, regras):
-        assert regras._regra_condicional_outra(
-            _ctx(regras, "se marcou outro, especifique")) == (True, "PULAR")
+        assert regras._regra_condicional_outra(_ctx(regras, "se marcou outro, especifique")) == (
+            True,
+            "PULAR",
+        )
 
     def test_if_other_vira_pular(self, regras):
-        assert regras._regra_condicional_outra(
-            _ctx(regras, "if other, please specify")) == (True, "PULAR")
+        assert regras._regra_condicional_outra(_ctx(regras, "if other, please specify")) == (
+            True,
+            "PULAR",
+        )
 
     def test_tipo_radio_nao_aplica(self, regras):
-        assert regras._regra_condicional_outra(
-            _ctx(regras, "if other", tipo="radio")) is None
+        assert regras._regra_condicional_outra(_ctx(regras, "if other", tipo="radio")) is None
 
 
 # ---------------------------------------------------------------------------
@@ -330,13 +380,16 @@ class TestRegraCondicionalOutra:
 # ---------------------------------------------------------------------------
 class TestRegraSegmento:
     def test_autonomo_tem_prioridade_sobre_tecnologia(self, regras):
-        ctx = _ctx(regras, "qual seu ramo de atuação?", tipo="radio",
-                   opcoes=["Tecnologia", "Autônomo", "Varejo"])
+        ctx = _ctx(
+            regras,
+            "qual seu ramo de atuação?",
+            tipo="radio",
+            opcoes=["Tecnologia", "Autônomo", "Varejo"],
+        )
         assert regras._regra_segmento(ctx) == (True, 1)
 
     def test_tecnologia_quando_sem_autonomo(self, regras):
-        ctx = _ctx(regras, "qual o segmento?", tipo="radio",
-                   opcoes=["Varejo", "Tecnologia"])
+        ctx = _ctx(regras, "qual o segmento?", tipo="radio", opcoes=["Varejo", "Tecnologia"])
         assert regras._regra_segmento(ctx) == (True, 1)
 
     def test_sem_opcao_reconhecida(self, regras):
@@ -346,18 +399,20 @@ class TestRegraSegmento:
 
 class TestRegraUltimoSegmento:
     def test_autonomo(self, regras):
-        ctx = _ctx(regras, "qual o último segmento trabalhado?", tipo="radio",
-                   opcoes=["Varejo", "Autônomo"])
+        ctx = _ctx(
+            regras,
+            "qual o último segmento trabalhado?",
+            tipo="radio",
+            opcoes=["Varejo", "Autônomo"],
+        )
         assert regras._regra_ultimo_segmento(ctx) == (True, 1)
 
     def test_tecnologia(self, regras):
-        ctx = _ctx(regras, "qual o último segmento?", tipo="radio",
-                   opcoes=["Tecnologia", "Varejo"])
+        ctx = _ctx(regras, "qual o último segmento?", tipo="radio", opcoes=["Tecnologia", "Varejo"])
         assert regras._regra_ultimo_segmento(ctx) == (True, 0)
 
     def test_so_primeiro_emprego_nao_responde(self, regras):
-        ctx = _ctx(regras, "último segmento", tipo="radio",
-                   opcoes=["1º Emprego"])
+        ctx = _ctx(regras, "último segmento", tipo="radio", opcoes=["1º Emprego"])
         assert regras._regra_ultimo_segmento(ctx) == (False, None)
 
 
@@ -366,50 +421,50 @@ class TestRegraUltimoSegmento:
 # ---------------------------------------------------------------------------
 class TestRegraOrigem:
     def test_indeed_tem_prioridade(self, regras):
-        ctx = _ctx(regras, "como você chegou até nós?", tipo="radio",
-                   opcoes=["Google", "Indeed", "LinkedIn"])
+        ctx = _ctx(
+            regras,
+            "como você chegou até nós?",
+            tipo="radio",
+            opcoes=["Google", "Indeed", "LinkedIn"],
+        )
         assert regras._regra_origem(ctx) == (True, 1)
 
     def test_linkedin_ao_sem_indeed(self, regras):
-        ctx = _ctx(regras, "como chegou até aqui?", tipo="radio",
-                   opcoes=["LinkedIn", "Google"])
+        ctx = _ctx(regras, "como chegou até aqui?", tipo="radio", opcoes=["LinkedIn", "Google"])
         assert regras._regra_origem(ctx) == (True, 0)
 
     def test_google(self, regras):
-        ctx = _ctx(regras, "como ficou sabendo?", tipo="radio",
-                   opcoes=["Twitter", "Google"])
+        ctx = _ctx(regras, "como ficou sabendo?", tipo="radio", opcoes=["Twitter", "Google"])
         assert regras._regra_origem(ctx) == (True, 1)
 
     def test_site(self, regras):
-        ctx = _ctx(regras, "como conheceu a vaga?", tipo="radio",
-                   opcoes=["Site da empresa", "Outro"])
+        ctx = _ctx(
+            regras, "como conheceu a vaga?", tipo="radio", opcoes=["Site da empresa", "Outro"]
+        )
         assert regras._regra_origem(ctx) == (True, 0)
 
     def test_sem_opcao_reconhecida(self, regras):
-        ctx = _ctx(regras, "canal de indicação?", tipo="radio",
-                   opcoes=["Amigos"])
+        ctx = _ctx(regras, "canal de indicação?", tipo="radio", opcoes=["Amigos"])
         assert regras._regra_origem(ctx) == (False, None)
 
 
 class TestRegraFonte:
     def test_indeed_primeiro(self, regras):
-        ctx = _ctx(regras, "como ficou sabendo desta vaga?", tipo="radio",
-                   opcoes=["LinkedIn", "Indeed"])
+        ctx = _ctx(
+            regras, "como ficou sabendo desta vaga?", tipo="radio", opcoes=["LinkedIn", "Indeed"]
+        )
         assert regras._regra_fonte(ctx) == (True, 1)
 
     def test_google_antes_do_linkedin(self, regras):
-        ctx = _ctx(regras, "fonte da vaga", tipo="radio",
-                   opcoes=["Google", "LinkedIn"])
+        ctx = _ctx(regras, "fonte da vaga", tipo="radio", opcoes=["Google", "LinkedIn"])
         assert regras._regra_fonte(ctx) == (True, 0)
 
     def test_fallback_outro(self, regras):
-        ctx = _ctx(regras, "como conheceu?", tipo="radio",
-                   opcoes=["Facebook", "Outro"])
+        ctx = _ctx(regras, "como conheceu?", tipo="radio", opcoes=["Facebook", "Outro"])
         assert regras._regra_fonte(ctx) == (True, 1)
 
     def test_sem_opcao_reconhecida(self, regras):
-        ctx = _ctx(regras, "fonte da vaga", tipo="radio",
-                   opcoes=["Facebook"])
+        ctx = _ctx(regras, "fonte da vaga", tipo="radio", opcoes=["Facebook"])
         assert regras._regra_fonte(ctx) == (False, None)
 
 
@@ -418,59 +473,62 @@ class TestRegraFonte:
 # ---------------------------------------------------------------------------
 class TestRegraMapaTexto:
     def test_linkedin(self, regras):
-        assert regras._regra_mapa_texto(_ctx(regras, "qual seu linkedin?")) \
-            == (True, "linkedin.com/in/candidato")
+        assert regras._regra_mapa_texto(_ctx(regras, "qual seu linkedin?")) == (
+            True,
+            "linkedin.com/in/candidato",
+        )
 
     def test_github(self, regras):
-        assert regras._regra_mapa_texto(_ctx(regras, "seu github")) \
-            == (True, "github.com/candidato")
+        assert regras._regra_mapa_texto(_ctx(regras, "seu github")) == (
+            True,
+            "github.com/candidato",
+        )
 
     def test_email(self, regras):
-        assert regras._regra_mapa_texto(_ctx(regras, "qual o seu email?")) \
-            == (True, "candidato@exemplo.com")
+        assert regras._regra_mapa_texto(_ctx(regras, "qual o seu email?")) == (
+            True,
+            "candidato@exemplo.com",
+        )
 
     def test_nome_completo(self, regras):
-        assert regras._regra_mapa_texto(_ctx(regras, "qual seu nome completo?")) \
-            == (True, "Candidato Teste")
+        assert regras._regra_mapa_texto(_ctx(regras, "qual seu nome completo?")) == (
+            True,
+            "Candidato Teste",
+        )
 
     def test_cidade_bairro_cep_do_endereco(self, regras):
-        assert regras._regra_mapa_texto(
-            _ctx(regras, "qual sua cidade?")) == (True, "Vila Teste")
-        assert regras._regra_mapa_texto(
-            _ctx(regras, "qual seu bairro?")) == (True, "Centro")
-        assert regras._regra_mapa_texto(
-            _ctx(regras, "qual seu CEP?")) == (True, "14010-000")
+        assert regras._regra_mapa_texto(_ctx(regras, "qual sua cidade?")) == (True, "Vila Teste")
+        assert regras._regra_mapa_texto(_ctx(regras, "qual seu bairro?")) == (True, "Centro")
+        assert regras._regra_mapa_texto(_ctx(regras, "qual seu CEP?")) == (True, "14010-000")
 
     def test_disponibilidade_eh_data_de_hoje(self, regras):
         esperado = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%d/%m/%Y")
-        assert regras._regra_mapa_texto(
-            _ctx(regras, "quando pode começar?")) == (True, esperado)
+        assert regras._regra_mapa_texto(_ctx(regras, "quando pode começar?")) == (True, esperado)
 
     def test_empresa_e_cargo_atual(self, regras):
-        assert regras._regra_mapa_texto(
-            _ctx(regras, "qual sua empresa atual?")) == (True, "Autônomo / Freelancer")
-        assert regras._regra_mapa_texto(
-            _ctx(regras, "qual seu cargo atual?")) == (True, "Desenvolvedor Web Freelancer")
+        assert regras._regra_mapa_texto(_ctx(regras, "qual sua empresa atual?")) == (
+            True,
+            "Autônomo / Freelancer",
+        )
+        assert regras._regra_mapa_texto(_ctx(regras, "qual seu cargo atual?")) == (
+            True,
+            "Desenvolvedor Web Freelancer",
+        )
 
     def test_cargo_pretendido_eh_contextual_a_vaga(self, regras):
-        ctx = _ctx(regras, "cargo pretendido?",
-                   contexto_vaga="Vaga de estágio em dados")
-        assert regras._regra_mapa_texto(ctx) \
-            == (True, "Estagiário em Engenheiro de Dados")
+        ctx = _ctx(regras, "cargo pretendido?", contexto_vaga="Vaga de estágio em dados")
+        assert regras._regra_mapa_texto(ctx) == (True, "Estagiário em Engenheiro de Dados")
 
     def test_cpf_vem_do_env_sensivel(self, regras, monkeypatch):
         monkeypatch.setattr(regras, "_DOC_CPF", "123.456.789-09")
-        assert regras._regra_mapa_texto(
-            _ctx(regras, "informe seu CPF")) == (True, "123.456.789-09")
+        assert regras._regra_mapa_texto(_ctx(regras, "informe seu CPF")) == (True, "123.456.789-09")
 
     def test_cpf_vazio_vira_pular(self, regras, monkeypatch):
         monkeypatch.setattr(regras, "_DOC_CPF", "")
-        assert regras._regra_mapa_texto(
-            _ctx(regras, "informe seu CPF")) == (True, "PULAR")
+        assert regras._regra_mapa_texto(_ctx(regras, "informe seu CPF")) == (True, "PULAR")
 
     def test_pergunta_irrelevante(self, regras):
-        assert regras._regra_mapa_texto(
-            _ctx(regras, "qual a sua comida favorita?")) is None
+        assert regras._regra_mapa_texto(_ctx(regras, "qual a sua comida favorita?")) is None
 
 
 # ---------------------------------------------------------------------------
@@ -478,18 +536,17 @@ class TestRegraMapaTexto:
 # ---------------------------------------------------------------------------
 class TestRegraTipoDoc:
     def test_cpf_tem_prioridade(self, regras):
-        ctx = _ctx(regras, "qual o tipo de documento?", tipo="radio",
-                   opcoes=["RG", "CPF", "Passaporte"])
+        ctx = _ctx(
+            regras, "qual o tipo de documento?", tipo="radio", opcoes=["RG", "CPF", "Passaporte"]
+        )
         assert regras._regra_tipo_doc(ctx) == (True, 1)
 
     def test_fallback_rg(self, regras):
-        ctx = _ctx(regras, "tipo de documento", tipo="radio",
-                   opcoes=["RG", "Passaporte"])
+        ctx = _ctx(regras, "tipo de documento", tipo="radio", opcoes=["RG", "Passaporte"])
         assert regras._regra_tipo_doc(ctx) == (True, 0)
 
     def test_sem_doc_reconhecido(self, regras):
-        ctx = _ctx(regras, "tipo de documento", tipo="radio",
-                   opcoes=["Passaporte", "Título"])
+        ctx = _ctx(regras, "tipo de documento", tipo="radio", opcoes=["Passaporte", "Título"])
         assert regras._regra_tipo_doc(ctx) == (False, None)
 
 
@@ -520,8 +577,7 @@ class TestRegraNumDoc:
         assert regras._regra_num_doc(ctx) == (True, "999.888.777-66")
 
     def test_tipo_radio_nao_aplica(self, regras):
-        assert regras._regra_num_doc(
-            _ctx(regras, "número do RG", tipo="radio")) is None
+        assert regras._regra_num_doc(_ctx(regras, "número do RG", tipo="radio")) is None
 
 
 # ---------------------------------------------------------------------------
@@ -530,17 +586,23 @@ class TestRegraNumDoc:
 class TestRegraCondicoesEspeciais:
     def test_condicoes_especiais(self, regras):
         ctx = _ctx(regras, "condições especiais para trabalhar?")
-        assert regras._regra_condicoes_especiais(ctx) \
-            == (True, "Não possuo necessidades especiais.")
+        assert regras._regra_condicoes_especiais(ctx) == (
+            True,
+            "Não possuo necessidades especiais.",
+        )
 
     def test_acessibilidade(self, regras):
         ctx = _ctx(regras, "você tem necessidades de acessibilidade?")
-        assert regras._regra_condicoes_especiais(ctx) \
-            == (True, "Não possuo necessidades especiais.")
+        assert regras._regra_condicoes_especiais(ctx) == (
+            True,
+            "Não possuo necessidades especiais.",
+        )
 
     def test_tipo_radio_nao_aplica(self, regras):
-        assert regras._regra_condicoes_especiais(
-            _ctx(regras, "condições especiais", tipo="radio")) is None
+        assert (
+            regras._regra_condicoes_especiais(_ctx(regras, "condições especiais", tipo="radio"))
+            is None
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -548,30 +610,40 @@ class TestRegraCondicoesEspeciais:
 # ---------------------------------------------------------------------------
 class TestRegraNivelExperiencia:
     def test_junior_em_vaga_normal(self, regras):
-        ctx = _ctx(regras, "qual seu nível de experiência?", tipo="radio",
-                   opcoes=["Estágio", "Júnior", "Pleno"])
+        ctx = _ctx(
+            regras,
+            "qual seu nível de experiência?",
+            tipo="radio",
+            opcoes=["Estágio", "Júnior", "Pleno"],
+        )
         assert regras._regra_nivel_experiencia(ctx) == (True, 1)
 
     def test_estagio_em_vaga_de_estagio(self, regras):
-        ctx = _ctx(regras, "qual seu nível?", tipo="radio",
-                   opcoes=["Estágio", "Júnior"],
-                   contexto_vaga="Vaga de estágio de desenvolvimento")
+        ctx = _ctx(
+            regras,
+            "qual seu nível?",
+            tipo="radio",
+            opcoes=["Estágio", "Júnior"],
+            contexto_vaga="Vaga de estágio de desenvolvimento",
+        )
         assert regras._regra_nivel_experiencia(ctx) == (True, 0)
 
     def test_estagio_sem_opcao_cai_no_indice_zero(self, regras):
-        ctx = _ctx(regras, "nível de experiência", tipo="radio",
-                   opcoes=["Júnior", "Pleno"],
-                   contexto_vaga="estágio")
+        ctx = _ctx(
+            regras,
+            "nível de experiência",
+            tipo="radio",
+            opcoes=["Júnior", "Pleno"],
+            contexto_vaga="estágio",
+        )
         assert regras._regra_nivel_experiencia(ctx) == (True, 0)
 
     def test_pleno_como_fallback(self, regras):
-        ctx = _ctx(regras, "senioridade?", tipo="radio",
-                   opcoes=["Pleno", "Sênior"])
+        ctx = _ctx(regras, "senioridade?", tipo="radio", opcoes=["Pleno", "Sênior"])
         assert regras._regra_nivel_experiencia(ctx) == (True, 0)
 
     def test_sem_opcao_reconhecida(self, regras):
-        ctx = _ctx(regras, "nível de experiência", tipo="radio",
-                   opcoes=["Sênior"])
+        ctx = _ctx(regras, "nível de experiência", tipo="radio", opcoes=["Sênior"])
         assert regras._regra_nivel_experiencia(ctx) == (False, None)
 
 
@@ -580,18 +652,20 @@ class TestRegraNivelExperiencia:
 # ---------------------------------------------------------------------------
 class TestRegraAreaProfissional:
     def test_tecnologia(self, regras):
-        ctx = _ctx(regras, "qual sua área profissional?", tipo="radio",
-                   opcoes=["Comércio", "Tecnologia da Informação", "Vendas"])
+        ctx = _ctx(
+            regras,
+            "qual sua área profissional?",
+            tipo="radio",
+            opcoes=["Comércio", "Tecnologia da Informação", "Vendas"],
+        )
         assert regras._regra_area_profissional(ctx) == (True, 1)
 
     def test_software(self, regras):
-        ctx = _ctx(regras, "área de atuação?", tipo="radio",
-                   opcoes=["Software", "Varejo"])
+        ctx = _ctx(regras, "área de atuação?", tipo="radio", opcoes=["Software", "Varejo"])
         assert regras._regra_area_profissional(ctx) == (True, 0)
 
     def test_sem_ti_nao_responde(self, regras):
-        ctx = _ctx(regras, "área profissional", tipo="radio",
-                   opcoes=["Vendas", "Construção Civil"])
+        ctx = _ctx(regras, "área profissional", tipo="radio", opcoes=["Vendas", "Construção Civil"])
         assert regras._regra_area_profissional(ctx) == (False, None)
 
 
@@ -612,13 +686,15 @@ class TestRegraPretensaoSalarial:
         assert regras._regra_pretensao_salarial(ctx) == (True, "PULAR")
 
     def test_estagio(self, regras):
-        ctx = _ctx(regras, "qual a pretensão salarial para o estágio?",
-                   c={"pretensao_estagio": "1500"})
+        ctx = _ctx(
+            regras, "qual a pretensão salarial para o estágio?", c={"pretensao_estagio": "1500"}
+        )
         assert regras._regra_pretensao_salarial(ctx) == (True, "1500")
 
     def test_pj_por_hora(self, regras):
-        ctx = _ctx(regras, "pretensão salarial para contrato PJ por hora?",
-                   c={"pretensao_pj_hora": "25"})
+        ctx = _ctx(
+            regras, "pretensão salarial para contrato PJ por hora?", c={"pretensao_pj_hora": "25"}
+        )
         assert regras._regra_pretensao_salarial(ctx) == (True, "25")
 
     def test_pj_mensal(self, regras):
@@ -652,20 +728,22 @@ class TestPerguntaFiliacao:
 # ---------------------------------------------------------------------------
 class TestInferirCargoPretendido:
     def test_estagio_de_dados(self, regras):
-        assert regras._inferir_cargo_pretendido("Vaga de estágio em dados") \
+        assert (
+            regras._inferir_cargo_pretendido("Vaga de estágio em dados")
             == "Estagiário em Engenheiro de Dados"
+        )
 
     def test_frontend(self, regras):
-        assert regras._inferir_cargo_pretendido("Vaga de desenvolvedor React") \
+        assert (
+            regras._inferir_cargo_pretendido("Vaga de desenvolvedor React")
             == "Desenvolvedor Frontend"
+        )
 
     def test_devops(self, regras):
-        assert regras._inferir_cargo_pretendido("DevOps com AWS") \
-            == "Engenheiro DevOps"
+        assert regras._inferir_cargo_pretendido("DevOps com AWS") == "Engenheiro DevOps"
 
     def test_mobile(self, regras):
-        assert regras._inferir_cargo_pretendido("Android developer") \
-            == "Desenvolvedor Mobile"
+        assert regras._inferir_cargo_pretendido("Android developer") == "Desenvolvedor Mobile"
 
     def test_contexto_vazio_usa_padrao(self, regras):
         assert regras._inferir_cargo_pretendido("") == "Desenvolvedor Web Fullstack"
@@ -678,42 +756,52 @@ class TestResolverPorRegra:
     def _isolar(self, regras, monkeypatch):
         """Config sintética — config.yaml/.env reais (PII) ficam de fora."""
         monkeypatch.setattr(regras, "CANDIDATO", CANDIDATO_TESTE)
-        monkeypatch.setattr(regras, "CONFIG", {
-            "candidato": CANDIDATO_TESTE,
-            "endereco": {"estado_nome": "Rialdo", "estado_uf": "RD"},
-            "diversidade": {},
-        })
+        monkeypatch.setattr(
+            regras,
+            "CONFIG",
+            {
+                "candidato": CANDIDATO_TESTE,
+                "endereco": {"estado_nome": "Rialdo", "estado_uf": "RD"},
+                "diversidade": {},
+            },
+        )
         _limpar_end(regras, monkeypatch)
 
     def test_filiacao_levanta_excecao(self, regras):
         with pytest.raises(regras._PerguntaFiliacaoDetectada):
-            regras._resolver_por_regra(
-                {"pergunta": "Qual o nome da sua mãe?", "tipo": "texto"}, "")
+            regras._resolver_por_regra({"pergunta": "Qual o nome da sua mãe?", "tipo": "texto"}, "")
 
     def test_nao_reconhecido_vai_para_ia(self, regras, monkeypatch):
         self._isolar(regras, monkeypatch)
         res = regras._resolver_por_regra(
-            {"pergunta": "Qual a sua comida favorita?", "tipo": "texto"}, "")
+            {"pergunta": "Qual a sua comida favorita?", "tipo": "texto"}, ""
+        )
         assert res == (False, None)
 
     def test_pais_do_endereco_config(self, regras, monkeypatch):
         self._isolar(regras, monkeypatch)
         res = regras._resolver_por_regra(
-            {"pergunta": "Qual o seu país de residência?", "tipo": "texto"}, "")
+            {"pergunta": "Qual o seu país de residência?", "tipo": "texto"}, ""
+        )
         assert res == (True, "Brasil")
 
     def test_estado_radio_pelo_config(self, regras, monkeypatch):
         self._isolar(regras, monkeypatch)
         res = regras._resolver_por_regra(
-            {"pergunta": "Em qual estado você mora?", "tipo": "radio",
-             "opcoes": ["Rio de Janeiro", "Rialdo"]}, "")
+            {
+                "pergunta": "Em qual estado você mora?",
+                "tipo": "radio",
+                "opcoes": ["Rio de Janeiro", "Rialdo"],
+            },
+            "",
+        )
         assert res == (True, 1)
 
     def test_cargo_pretendido_contextual(self, regras, monkeypatch):
         self._isolar(regras, monkeypatch)
         res = regras._resolver_por_regra(
-            {"pergunta": "Qual é o cargo pretendido?", "tipo": "texto"},
-            "Vaga de estágio em dados")
+            {"pergunta": "Qual é o cargo pretendido?", "tipo": "texto"}, "Vaga de estágio em dados"
+        )
         assert res == (True, "Estagiário em Engenheiro de Dados")
 
 
@@ -737,9 +825,15 @@ class TestFiltrarVagaSolides:
 # indeed.py — detecção de campos de data (label)
 # ---------------------------------------------------------------------------
 class TestLabelDataIndeed:
-    @pytest.mark.parametrize("label", [
-        "Data de Nascimento", "Qual a sua data nasc.", "BIRTHDAY", "aniversário",
-    ])
+    @pytest.mark.parametrize(
+        "label",
+        [
+            "Data de Nascimento",
+            "Qual a sua data nasc.",
+            "BIRTHDAY",
+            "aniversário",
+        ],
+    )
     def test_nascimento_positivo(self, indeed, label):
         assert indeed._label_eh_nascimento(label) is True
 
@@ -747,9 +841,15 @@ class TestLabelDataIndeed:
     def test_nascimento_negativo(self, indeed, label):
         assert indeed._label_eh_nascimento(label) is False
 
-    @pytest.mark.parametrize("label", [
-        "Quando pode começar?", "Data de início", "Início do contrato", "start date",
-    ])
+    @pytest.mark.parametrize(
+        "label",
+        [
+            "Quando pode começar?",
+            "Data de início",
+            "Início do contrato",
+            "start date",
+        ],
+    )
     def test_data_inicio_positivo(self, indeed, label):
         assert indeed._label_eh_data_inicio(label) is True
 

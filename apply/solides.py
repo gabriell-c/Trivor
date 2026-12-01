@@ -69,45 +69,45 @@ load_dotenv()
 with open("config.yaml", encoding="utf-8") as _f:
     CONFIG: dict = yaml.safe_load(_f) or {}
 
-TZ               = ZoneInfo("America/Sao_Paulo")
+TZ = ZoneInfo("America/Sao_Paulo")
 if not CONFIG.get("candidato"):
     # Sem a seção 'candidato' o bot não sabe em nome de quem aplica —
     # falha limpa com motivo legível no log, não traceback de import.
     raise SystemExit("config.yaml sem a seção 'candidato' — edite a aba Perfil do Trivor")
-CANDIDATO        = CONFIG["candidato"]
-DIVERSIDADE      = CONFIG.get("diversidade") or {}
-LOCALIZACAO      = CONFIG.get("localizacao") or {}
-_AUTOMACAO       = CONFIG.get("automacao") or {}
-MAX_POR_DIA      = int(_AUTOMACAO.get("max_candidaturas_por_dia", 10))
-DELAY_VAGAS      = float(_AUTOMACAO.get("delay_entre_vagas", 1.5))
-_BUSCA           = CONFIG.get("busca") or {}
+CANDIDATO = CONFIG["candidato"]
+DIVERSIDADE = CONFIG.get("diversidade") or {}
+LOCALIZACAO = CONFIG.get("localizacao") or {}
+_AUTOMACAO = CONFIG.get("automacao") or {}
+MAX_POR_DIA = int(_AUTOMACAO.get("max_candidaturas_por_dia", 10))
+DELAY_VAGAS = float(_AUTOMACAO.get("delay_entre_vagas", 1.5))
+_BUSCA = CONFIG.get("busca") or {}
 # .get() com default em todas as seções: config sem um campo não derruba o
 # bot no import com traceback — a falha (se vier) aparece no fluxo, com
 # mensagem legível no log.
-PALAVRAS_CHAVE   = list(_BUSCA.get("palavras_chave") or [])
+PALAVRAS_CHAVE = list(_BUSCA.get("palavras_chave") or [])
 PALAVRAS_EXCLUIR = [p.lower() for p in _BUSCA.get("palavras_excluir", [])]
-TECNOLOGIAS      = CONFIG.get("tecnologias") or {}
+TECNOLOGIAS = CONFIG.get("tecnologias") or {}
 
-SESSION_FILE  = Path("solides_session.json")
+SESSION_FILE = Path("solides_session.json")
 RELATORIO_DIR = Path("relatorio")
 RELATORIO_DIR.mkdir(exist_ok=True)
 RELATORIO_FILE = RELATORIO_DIR / "candidaturas.json"
 
 
 # Dados sensíveis do .env
-_DOC_CPF        = os.getenv("CANDIDATO_CPF", "")
-_END_CEP        = os.getenv("ENDERECO_CEP", "")
-_END_BAIRRO     = os.getenv("ENDERECO_BAIRRO", "")
+_DOC_CPF = os.getenv("CANDIDATO_CPF", "")
+_END_CEP = os.getenv("ENDERECO_CEP", "")
+_END_BAIRRO = os.getenv("ENDERECO_BAIRRO", "")
 _END_LOGRADOURO = os.getenv("ENDERECO_LOGRADOURO", "")
-_END_NUMERO     = os.getenv("ENDERECO_NUMERO", "")
+_END_NUMERO = os.getenv("ENDERECO_NUMERO", "")
 
 # URLs
 URL_PORTAL = "https://vagas.solides.com.br"
-URL_LOGIN  = "https://auth.vagas.solides.com.br/sign-in"
+URL_LOGIN = "https://auth.vagas.solides.com.br/sign-in"
 # Busca: a Sólides virou SPA — o path antigo /vagas?title=... dá 404 e os
 # cards li.h-full someram. A busca agora é a API JSON do próprio board.
 URL_API_VAGAS = "https://vagas.solides.com.br/api/vacancies"
-URL_DETALHE   = "https://vagas.solides.com.br/vaga/{id}"
+URL_DETALHE = "https://vagas.solides.com.br/vaga/{id}"
 URL_PERFIL = "https://perfil.vagas.solides.com.br"
 
 # Credenciais Sólides (lidas do .env)
@@ -119,22 +119,39 @@ _SOLIDES_SENHA = os.getenv("SOLIDES_SENHA", "")
 #  LOGGING
 # ═══════════════════════════════════════════════════════════════
 
+
 def _now() -> str:
     return datetime.now(TZ).strftime("%H:%M:%S")
+
 
 def log(msg: str, level: str = "INFO") -> None:
     print(f"[{_now()}] [{level}] {msg}")
 
-def log_ok(msg: str)   -> None: log(msg, "✅")
-def log_err(msg: str)  -> None: log(msg, "❌")
-def log_skip(msg: str) -> None: log(msg, "⏭️ ")
-def log_info(msg: str) -> None: log(msg, "ℹ️ ")
-def log_warn(msg: str) -> None: log(msg, "⚠️ ")
+
+def log_ok(msg: str) -> None:
+    log(msg, "✅")
+
+
+def log_err(msg: str) -> None:
+    log(msg, "❌")
+
+
+def log_skip(msg: str) -> None:
+    log(msg, "⏭️ ")
+
+
+def log_info(msg: str) -> None:
+    log(msg, "ℹ️ ")
+
+
+def log_warn(msg: str) -> None:
+    log(msg, "⚠️ ")
 
 
 # ═══════════════════════════════════════════════════════════════
 #  UTILS
 # ═══════════════════════════════════════════════════════════════
+
 
 def esperar(page: Page, segundos: float, variacao: float = 0.3) -> None:
     total = max(0.2, segundos + random.uniform(-variacao * 0.3, variacao))
@@ -151,6 +168,7 @@ def scroll_humano(page: Page) -> None:
 def horario_ok() -> bool:
     return 5 <= datetime.now(TZ).hour <= 23
 
+
 # ═══════════════════════════════════════════════════════════════
 #  IA — LLM GROQ + PERFIL + KILLER QUESTIONS (em solides_ia.py)
 # ═══════════════════════════════════════════════════════════════
@@ -160,6 +178,7 @@ from solides_ia import *  # noqa: F403 — camada de IA (LLM via provedores da U
 # ═══════════════════════════════════════════════════════════════
 #  SESSÃO
 # ═══════════════════════════════════════════════════════════════
+
 
 def salvar_sessao(context: BrowserContext) -> None:
     with suppress(Exception):
@@ -247,12 +266,20 @@ def _fazer_login_automatico(page: Page) -> bool:
 
             with suppress(Exception):
                 src = page.content()
-                if any(e in src.lower() for e in [
-                    "senha incorreta", "email incorreto",
-                    "credenciais inválidas", "invalid credentials",
-                    "usuário não encontrado", "incorrect password",
-                ]):
-                    log_err("  Credenciais inválidas — verifique SOLIDES_EMAIL e SOLIDES_SENHA no .env")
+                if any(
+                    e in src.lower()
+                    for e in [
+                        "senha incorreta",
+                        "email incorreto",
+                        "credenciais inválidas",
+                        "invalid credentials",
+                        "usuário não encontrado",
+                        "incorrect password",
+                    ]
+                ):
+                    log_err(
+                        "  Credenciais inválidas — verifique SOLIDES_EMAIL e SOLIDES_SENHA no .env"
+                    )
                     return False
 
         log_err("  Timeout: não redirecionou após 10s — credenciais podem estar erradas")
@@ -271,6 +298,7 @@ def _aguardar_login_manual(page, limite_minutos: int = 50) -> bool:
     depois que a tela de sign-in sai da URL, para não roubar a navegação
     do usuário no meio da digitação."""
     import time as _time
+
     barra = "═" * 60
     print(barra)
     print("👆 CONCLUA O LOGIN NA JANELA DO BROWSER ABERTA")
@@ -381,31 +409,37 @@ def fazer_login(p) -> tuple:
 #  BUSCA DE VAGAS
 # ═══════════════════════════════════════════════════════════════
 
+
 def _filtrar_vaga(titulo: str, badges: list[str] | None = None) -> bool:
     t = titulo.lower()
     b = [x.lower() for x in (badges or [])]
 
-    SENIORIDADE_BADGE  = {"pleno", "sênior", "senior", "sênior/pleno"}
+    SENIORIDADE_BADGE = {"pleno", "sênior", "senior", "sênior/pleno"}
     SENIORIDADE_TITULO = {"sr", "sr.", " sr ", "(sr)", "- sr", "sênior", "senior"}
 
     EXCLUIR_NIVEL_BADGE = [p for p in PALAVRAS_EXCLUIR if p.lower() in SENIORIDADE_BADGE]
 
     # Fronteira de palavra: "java" não cai em "Javascript" (senioridades saem
     # daqui — elas têm regras próprias nos loops abaixo)
-    excluida_titulo = perfil.titulo_excluido(t, [p for p in PALAVRAS_EXCLUIR
-                                                  if p.lower() not in SENIORIDADE_BADGE | SENIORIDADE_TITULO])
+    excluida_titulo = perfil.titulo_excluido(
+        t, [p for p in PALAVRAS_EXCLUIR if p.lower() not in SENIORIDADE_BADGE | SENIORIDADE_TITULO]
+    )
     if excluida_titulo:
         log_skip(f"Excluída ('{excluida_titulo}' no título): {titulo}")
         return False
 
     for sn in SENIORIDADE_TITULO:
         if sn in t:
-            nivel_baixo_titulo = any(j in t for j in ["júnior", "junior", "jr", "estágio", "estagio"])
+            nivel_baixo_titulo = any(
+                j in t for j in ["júnior", "junior", "jr", "estágio", "estagio"]
+            )
             if not nivel_baixo_titulo:
                 log_skip(f"Excluída ('{sn}' no título): {titulo}")
                 return False
 
-    nivel_baixo = any(j in b for j in ["júnior", "junior", "jr", "estágio", "estagio", "trainee", "aprendiz"])
+    nivel_baixo = any(
+        j in b for j in ["júnior", "junior", "jr", "estágio", "estagio", "trainee", "aprendiz"]
+    )
     for excluir in EXCLUIR_NIVEL_BADGE:
         if any(excluir in badge for badge in b) and not nivel_baixo:
             log_skip(f"Excluída (badge '{excluir}'): {titulo} | badges={b}")
@@ -428,7 +462,9 @@ def _buscar_vagas_api(page: Page, termo: str, pagina: int) -> tuple[list, int]:
         url,
     )
     if not isinstance(corpo, dict) or "data" not in corpo:
-        log_warn(f"  API respondeu inválido (status {corpo.get('erro') if isinstance(corpo, dict) else '?'} — pulei)")
+        log_warn(
+            f"  API respondeu inválido (status {corpo.get('erro') if isinstance(corpo, dict) else '?'} — pulei)"
+        )
         return [], 0
     return corpo.get("data") or [], int(corpo.get("totalPages") or 0)
 
@@ -484,18 +520,24 @@ def buscar_vagas(page: Page) -> tuple[list[dict], Page]:
 
                     cidade = (item.get("city") or {}).get("name", "")
                     estado = (item.get("state") or {}).get("code", "")
-                    local  = f"{cidade} - {estado}" if cidade else ("Remoto" if item.get("homeOffice") else "")
+                    local = (
+                        f"{cidade} - {estado}"
+                        if cidade
+                        else ("Remoto" if item.get("homeOffice") else "")
+                    )
 
                     links_vistos.add(link)
-                    vagas.append({
-                        "titulo": titulo,
-                        "empresa": (item.get("companyName") or "").strip(),
-                        "local": local,
-                        "badges": [],
-                        "link": link,
-                        "termo": termo,
-                        "data_coleta": datetime.now().isoformat(),
-                    })
+                    vagas.append(
+                        {
+                            "titulo": titulo,
+                            "empresa": (item.get("companyName") or "").strip(),
+                            "local": local,
+                            "badges": [],
+                            "link": link,
+                            "termo": termo,
+                            "data_coleta": datetime.now().isoformat(),
+                        }
+                    )
                     novas += 1
                 except Exception:
                     continue
@@ -513,6 +555,7 @@ def buscar_vagas(page: Page) -> tuple[list[dict], Page]:
 # ═══════════════════════════════════════════════════════════════
 #  FECHAR MODAIS / POPUPS
 # ═══════════════════════════════════════════════════════════════
+
 
 def fechar_modal_generico(page: Page) -> bool:
     seletores = [
@@ -590,15 +633,15 @@ def detectar_erro_servidor(page: Page) -> bool:
             "500",
             "ops! desculpa, mas sua página não foi encontrada",
             "página não foi encontrada",
-            "buscar vagas",           # botão da página 404 do Sólides
-            "next/error",             # Next.js error page
+            "buscar vagas",  # botão da página 404 do Sólides
+            "next/error",  # Next.js error page
             "application error: a client-side exception",
         ]
 
         # 404 só é erro de sessão se veio de uma URL do perfil/currículo
-        eh_pagina_solides = any(d in url for d in [
-            "perfil.vagas.solides", "vagas.solides", "solides.com.br"
-        ])
+        eh_pagina_solides = any(
+            d in url for d in ["perfil.vagas.solides", "vagas.solides", "solides.com.br"]
+        )
 
         if eh_pagina_solides and any(s in src for s in sinais_erro):
             return True
@@ -631,6 +674,7 @@ def tentar_reautenticar(page: Page, context) -> bool:
 # ═══════════════════════════════════════════════════════════════
 #  ETAPAS DO FORMULÁRIO DE CURRÍCULO
 # ═══════════════════════════════════════════════════════════════
+
 
 def _clicar_label_radio(page: Page, input_id: str) -> bool:
     with suppress(Exception):
@@ -695,8 +739,13 @@ def preencher_diversidade(page: Page) -> None:
     with suppress(Exception):
         page.select_option("select[name='about.sex']", value="male")
 
-    raca_map = {"pardo": "parda", "branco": "branca", "preto": "preta",
-                "amarelo": "amarela", "indígena": "indígena"}
+    raca_map = {
+        "pardo": "parda",
+        "branco": "branca",
+        "preto": "preta",
+        "amarelo": "amarela",
+        "indígena": "indígena",
+    }
     raca_cfg = DIVERSIDADE.get("raca_cor", "Pardo").lower()
     raca_val = raca_map.get(raca_cfg, "parda")
     with suppress(Exception):
@@ -770,15 +819,19 @@ def preencher_outras_informacoes(page: Page) -> None:
         if campo and not (campo.input_value() or "").strip():
             campo.fill(f"R$ {c.get('pretensao_clt', '3000')},00")
 
-    # Estado civil — Solteiro
+    # Estado civil — lê a chave opcional `candidato.estado_civil` da config;
+    # sem ela, mantém o valor original (comportamento de antes).
     with suppress(Exception):
-        page.select_option("select[name='other.maritalStatus']", value="solteiro")
+        estado_civil = str(c.get("estado_civil") or "solteiro")
+        page.select_option("select[name='other.maritalStatus']", value=estado_civil)
 
-    # Instagram
+    # Instagram — lê a chave opcional `candidato.instagram` da config;
+    # sem ela, mantém a URL original (comportamento de antes).
     with suppress(Exception):
         campo = page.query_selector("input[name='other.instagram']")
         if campo and not (campo.input_value() or "").strip():
-            campo.fill("https://www.instagram.com/gabri3l.cardoso")
+            instagram = str(c.get("instagram") or "https://www.instagram.com/gabri3l.cardoso")
+            campo.fill(instagram)
 
     # Indicação — Não (radio "nao")
     with suppress(Exception):
@@ -958,7 +1011,7 @@ def preencher_killer_questions(page: Page, titulo_vaga: str, descricao: str) -> 
     for i, item in enumerate(itens):
         try:
             textarea = item.query_selector("textarea")
-            radios   = item.query_selector_all("input[type='radio']")
+            radios = item.query_selector_all("input[type='radio']")
 
             # Extrai o texto da pergunta — tenta várias formas
             pergunta = ""
@@ -972,23 +1025,28 @@ def preencher_killer_questions(page: Page, titulo_vaga: str, descricao: str) -> 
 
             if not pergunta:
                 # Fallback JS
-                pergunta = item.evaluate("el => el.querySelector('p,label,span')?.innerText?.trim() || ''")
+                pergunta = item.evaluate(
+                    "el => el.querySelector('p,label,span')?.innerText?.trim() || ''"
+                )
 
             if not pergunta:
-                log_warn(f"    Item {i+1}: não conseguiu extrair texto da pergunta — pulando")
+                log_warn(f"    Item {i + 1}: não conseguiu extrair texto da pergunta — pulando")
                 continue
 
-            log_info(f"    Q{i+1}: {pergunta[:80]}")
+            log_info(f"    Q{i + 1}: {pergunta[:80]}")
 
             # ── Textarea (pergunta aberta) ──────────────────────
             if textarea:
                 resposta = ia_responder_killer_question_texto(pergunta, ctx)
                 ta_name = textarea.get_attribute("name") or ""
-                ta_id   = textarea.get_attribute("id") or ""
-                seletor = f"textarea[name='{ta_name}']" if ta_name else (
-                    f"textarea[id='{ta_id}']" if ta_id else "textarea"
+                ta_id = textarea.get_attribute("id") or ""
+                seletor = (
+                    f"textarea[name='{ta_name}']"
+                    if ta_name
+                    else (f"textarea[id='{ta_id}']" if ta_id else "textarea")
                 )
-                page.evaluate("""
+                page.evaluate(
+                    """
                     ([selector, value]) => {
                         var el = document.querySelector(selector);
                         if (!el) { el = document.querySelector('textarea'); }
@@ -1001,7 +1059,9 @@ def preencher_killer_questions(page: Page, titulo_vaga: str, descricao: str) -> 
                             el.dispatchEvent(new Event(ev, {bubbles: true}));
                         });
                     }
-                """, [seletor, resposta])
+                """,
+                    [seletor, resposta],
+                )
                 log_ok(f"    → {resposta[:60]}")
                 esperar(page, 0.4)
 
@@ -1018,14 +1078,16 @@ def preencher_killer_questions(page: Page, titulo_vaga: str, descricao: str) -> 
                 # query_selector_all() e pegamos o primeiro label que tem texto.
                 opcoes: list[dict] = []
                 for radio in radios:
-                    rid  = radio.get_attribute("id") or ""
+                    rid = radio.get_attribute("id") or ""
                     rval = radio.get_attribute("value") or ""
                     rtxt = ""
                     if rid:
                         todos_labels = page.query_selector_all(f"label[for='{rid}']")
                         for lbl in todos_labels:
                             p_el = lbl.query_selector("p")
-                            candidato_txt = (p_el.inner_text() if p_el else lbl.inner_text()).strip()
+                            candidato_txt = (
+                                p_el.inner_text() if p_el else lbl.inner_text()
+                            ).strip()
                             if candidato_txt:
                                 rtxt = candidato_txt
                                 break
@@ -1035,7 +1097,7 @@ def preencher_killer_questions(page: Page, titulo_vaga: str, descricao: str) -> 
 
                 clicou = False
                 for opcao in opcoes:
-                    rid  = opcao["id"]
+                    rid = opcao["id"]
                     rtxt = opcao["texto"]
 
                     if not rtxt and not rid:
@@ -1046,8 +1108,14 @@ def preencher_killer_questions(page: Page, titulo_vaga: str, descricao: str) -> 
                     # Match por value ("sim" / "nao" / "s" / "n")
                     match_value = (
                         opcao["value"].lower() in [resposta.lower(), resposta[0].lower()]
-                        or (resposta == "Sim" and opcao["value"].lower() in ["sim", "yes", "s", "true", "1"])
-                        or (resposta == "Não" and opcao["value"].lower() in ["nao", "não", "no", "n", "false", "0"])
+                        or (
+                            resposta == "Sim"
+                            and opcao["value"].lower() in ["sim", "yes", "s", "true", "1"]
+                        )
+                        or (
+                            resposta == "Não"
+                            and opcao["value"].lower() in ["nao", "não", "no", "n", "false", "0"]
+                        )
                     )
 
                     if match_texto or match_value:
@@ -1092,7 +1160,7 @@ def preencher_killer_questions(page: Page, titulo_vaga: str, descricao: str) -> 
                     log_warn(f"    ⚠️ Nenhuma opção casou com '{resposta}' | opcoes={opcoes}")
 
         except Exception as exc:
-            log_warn(f"    Erro em killer question item {i+1}: {exc}")
+            log_warn(f"    Erro em killer question item {i + 1}: {exc}")
 
 
 def _preencher_killer_questions_via_js(page: Page, titulo_vaga: str, descricao: str) -> None:
@@ -1153,7 +1221,8 @@ def _preencher_killer_questions_via_js(page: Page, titulo_vaga: str, descricao: 
             resposta = ia_responder_killer_question_texto(pergunta, ctx)
             ta_name = info.get("taName", "")
             seletor = f"textarea[name='{ta_name}']" if ta_name else "textarea"
-            page.evaluate("""
+            page.evaluate(
+                """
                 ([selector, value]) => {
                     var el = document.querySelector(selector);
                     if (!el) return;
@@ -1165,7 +1234,9 @@ def _preencher_killer_questions_via_js(page: Page, titulo_vaga: str, descricao: 
                         el.dispatchEvent(new Event(ev, {bubbles: true}));
                     });
                 }
-            """, [seletor, resposta])
+            """,
+                [seletor, resposta],
+            )
             log_ok(f"    [JS] → {resposta[:60]}")
 
         elif info.get("radios"):
@@ -1174,7 +1245,7 @@ def _preencher_killer_questions_via_js(page: Page, titulo_vaga: str, descricao: 
             log_info(f"    [JS] → '{resposta}' | radios={radios}")
 
             for opcao in radios:
-                rid  = opcao.get("id", "")
+                rid = opcao.get("id", "")
                 rtxt = opcao.get("texto", "")
                 rval = opcao.get("value", "")
 
@@ -1182,7 +1253,10 @@ def _preencher_killer_questions_via_js(page: Page, titulo_vaga: str, descricao: 
                 match_v = (
                     rval.lower() in [resposta.lower(), resposta[0].lower()]
                     or (resposta == "Sim" and rval.lower() in ["sim", "yes", "s", "true", "1"])
-                    or (resposta == "Não" and rval.lower() in ["nao", "não", "no", "n", "false", "0"])
+                    or (
+                        resposta == "Não"
+                        and rval.lower() in ["nao", "não", "no", "n", "false", "0"]
+                    )
                 )
 
                 if (match_t or match_v) and rid:
@@ -1210,6 +1284,7 @@ def _preencher_killer_questions_via_js(page: Page, titulo_vaga: str, descricao: 
 #  MODAL DE INDICAÇÃO
 # ═══════════════════════════════════════════════════════════════
 
+
 def tratar_modal_indicacao(page: Page) -> bool:
     """
     Trata o modal 'Você possui indicação?' — sempre responde Não.
@@ -1217,8 +1292,7 @@ def tratar_modal_indicacao(page: Page) -> bool:
     """
     try:
         modal = page.query_selector(
-            "#headlessui-portal-root [data-testid='modal-body'], "
-            "[data-testid='modal-body']"
+            "#headlessui-portal-root [data-testid='modal-body'], [data-testid='modal-body']"
         )
         if not modal:
             return False
@@ -1349,16 +1423,17 @@ def tratar_modal_indicacao(page: Page) -> bool:
 #  FLUXO PRINCIPAL DE CANDIDATURA
 # ═══════════════════════════════════════════════════════════════
 
+
 def candidatar_vaga(page: Page, vaga: dict) -> dict:
     now = datetime.now(TZ)
     resultado: dict = {
-        "vaga":    vaga["titulo"],
+        "vaga": vaga["titulo"],
         "empresa": vaga.get("empresa", ""),
-        "link":    vaga["link"],
-        "local":   vaga.get("local", ""),
-        "site":    "Solides",
-        "status":  "erro",
-        "data":    now.strftime("%d/%m/%Y"),
+        "link": vaga["link"],
+        "local": vaga.get("local", ""),
+        "site": "Solides",
+        "status": "erro",
+        "data": now.strftime("%d/%m/%Y"),
         "horario": now.strftime("%H:%M:%S"),
     }
 
@@ -1383,7 +1458,8 @@ def candidatar_vaga(page: Page, vaga: dict) -> dict:
         # ── Verificação de nível via badge da página da vaga ─────
         badges_vaga: list[str] = []
         with suppress(Exception):
-            badges_vaga = page.evaluate("""
+            badges_vaga = (
+                page.evaluate("""
                 () => {
                     var result = [];
                     var divs = document.querySelectorAll('div[class*="bg-info-500"]');
@@ -1393,7 +1469,9 @@ def candidatar_vaga(page: Page, vaga: dict) -> dict:
                     });
                     return result;
                 }
-            """) or []
+            """)
+                or []
+            )
 
         if badges_vaga:
             log_info(f"  Badges da vaga: {badges_vaga}")
@@ -1403,27 +1481,42 @@ def candidatar_vaga(page: Page, vaga: dict) -> dict:
                 return resultado
 
         # ── Verificação de tecnologias excluídas na descrição ─────
-        EXCLUIR_SEMPRE = [p for p in PALAVRAS_EXCLUIR
-                          if p.lower() not in {"pleno", "sênior", "senior", "sr", "sr.", "sênior/pleno"}]
+        EXCLUIR_SEMPRE = [
+            p
+            for p in PALAVRAS_EXCLUIR
+            if p.lower() not in {"pleno", "sênior", "senior", "sr", "sr.", "sênior/pleno"}
+        ]
         desc_lower = descricao.lower()
         for excluir in EXCLUIR_SEMPRE:
             if excluir in desc_lower:
                 contexto_obrigatorio = any(
                     excluir in linha.lower()
                     for linha in descricao.split("\n")
-                    if any(req in linha.lower() for req in [
-                        "requisito", "obrigatório", "necessário", "você precisa",
-                        "exigido", "experiência com", "experiência comprovada",
-                        "conhecimento em", "domínio", "required",
-                    ])
+                    if any(
+                        req in linha.lower()
+                        for req in [
+                            "requisito",
+                            "obrigatório",
+                            "necessário",
+                            "você precisa",
+                            "exigido",
+                            "experiência com",
+                            "experiência comprovada",
+                            "conhecimento em",
+                            "domínio",
+                            "required",
+                        ]
+                    )
                 )
                 if contexto_obrigatorio:
-                    log_skip(f"  ⏭️  Vaga descartada ('{excluir}' é requisito obrigatório na descrição)")
+                    log_skip(
+                        f"  ⏭️  Vaga descartada ('{excluir}' é requisito obrigatório na descrição)"
+                    )
                     resultado["status"] = "tecnologia_excluida"
                     return resultado
 
         # ── 2. Clica em "Candidatura rápida" ────────────────────
-        btn_rapida   = page.query_selector("button:has-text('Candidatura rápida')")
+        btn_rapida = page.query_selector("button:has-text('Candidatura rápida')")
         btn_revisada = page.query_selector("button:has-text('Candidatura revisada')")
 
         if not btn_rapida and not btn_revisada:
@@ -1431,10 +1524,15 @@ def candidatar_vaga(page: Page, vaga: dict) -> dict:
 
         if not btn_rapida and not btn_revisada:
             src_lower = page.content().lower()
-            if any(x in src_lower for x in [
-                "excluir candidatura", "sua candidatura foi realizada",
-                "candidatura já realizada", "você já se candidatou",
-            ]):
+            if any(
+                x in src_lower
+                for x in [
+                    "excluir candidatura",
+                    "sua candidatura foi realizada",
+                    "candidatura já realizada",
+                    "você já se candidatou",
+                ]
+            ):
                 log_skip("  Já candidatado anteriormente")
                 resultado["status"] = "ja_candidatado"
             else:
@@ -1444,7 +1542,9 @@ def candidatar_vaga(page: Page, vaga: dict) -> dict:
 
         if dryrun.ativo():
             botao_dry = "Candidatura rápida" if btn_rapida else "Candidatura revisada"
-            log_warn(f"  [dry-run] botão de candidatura detectado ({botao_dry}) — parando ANTES do clique: ele pode enviar direto, sem aba de preenchimento")
+            log_warn(
+                f"  [dry-run] botão de candidatura detectado ({botao_dry}) — parando ANTES do clique: ele pode enviar direto, sem aba de preenchimento"
+            )
             resultado["status"] = dryrun.STATUS
             return resultado
 
@@ -1526,7 +1626,7 @@ def candidatar_vaga(page: Page, vaga: dict) -> dict:
             url_atual = page.url
             src = page.content()
 
-            log_info(f"  Iter {iteracao+1}/{MAX_ITERACOES} — {url_atual.split('?')[0][-50:]}")
+            log_info(f"  Iter {iteracao + 1}/{MAX_ITERACOES} — {url_atual.split('?')[0][-50:]}")
 
             if verificar_sucesso_modal(page):
                 log_ok("  ✅ Candidatura finalizada com sucesso!")
@@ -1565,8 +1665,10 @@ def candidatar_vaga(page: Page, vaga: dict) -> dict:
                 continue
             if bloqueio["detalhe"]:
                 bloqueios_seguidos += 1
-                log_warn(f"  [bloqueio] tela bloqueada ({bloqueios_seguidos} seguidas): "
-                         f"{bloqueio['detalhe'][:80]}")
+                log_warn(
+                    f"  [bloqueio] tela bloqueada ({bloqueios_seguidos} seguidas): "
+                    f"{bloqueio['detalhe'][:80]}"
+                )
                 if bloqueios_seguidos >= 3:
                     log_err("  [bloqueio] modal sem resolução — parando a vaga")
                     resultado["status"] = "modal_nao_resolvido"
@@ -1589,12 +1691,15 @@ def candidatar_vaga(page: Page, vaga: dict) -> dict:
             # (URL sozinha não muda entre iterações de revisão)
             _fp_vazios = ""
             with suppress(Exception):
-                _fp_vazios = page.evaluate(
-                    """() => [...document.querySelectorAll("""
-                    """'input[required],select[required],textarea[required]')]"""
-                    """.filter(el => !el.value)"""
-                    """.map(el => el.name||el.id||'?').join(',') """
-                ) or ""
+                _fp_vazios = (
+                    page.evaluate(
+                        """() => [...document.querySelectorAll("""
+                        """'input[required],select[required],textarea[required]')]"""
+                        """.filter(el => !el.value)"""
+                        """.map(el => el.name||el.id||'?').join(',') """
+                    )
+                    or ""
+                )
             etapa_id = url_atual + "|" + _fp_vazios
             if etapa_id == etapa_anterior:
                 repeticoes += 1
@@ -1609,17 +1714,21 @@ def candidatar_vaga(page: Page, vaga: dict) -> dict:
                         resumo = pagelens.resumo_pagina_pw(page)
                         resp = chamar_llm(
                             pagelens.montar_prompt_enviada(resumo),
-                            max_tokens=150, temperature=0.05,
+                            max_tokens=150,
+                            temperature=0.05,
                         )
                         if pagelens.parse_enviada(resp):
                             log_ok("  ✅ Candidatura enviada (LLM detectou tela de sucesso nova)!")
                             resultado["status"] = "enviado"
                             return resultado
                         el = pagelens.achar_pw(
-                            page, [],
-                            objetivo=("elemento que AVANÇA/CONCLUI a candidatura neste passo "
-                                       "(botão de continuar/salvar/finalizar ou campo pendente "
-                                       "que impede o avanço — NUNCA 'Voltar'/'Cancelar'"),
+                            page,
+                            [],
+                            objetivo=(
+                                "elemento que AVANÇA/CONCLUI a candidatura neste passo "
+                                "(botão de continuar/salvar/finalizar ou campo pendente "
+                                "que impede o avanço — NUNCA 'Voltar'/'Cancelar'"
+                            ),
                             chamar=lambda p, m=260: chamar_llm(p, max_tokens=m, temperature=0.05),
                             log=log_info,
                         )
@@ -1661,7 +1770,8 @@ def candidatar_vaga(page: Page, vaga: dict) -> dict:
                 # ANTES de clicar "Salvar e Finalizar" para não ficar em loop.
                 _diag = {}
                 with suppress(Exception):
-                    _diag = page.evaluate("""
+                    _diag = (
+                        page.evaluate("""
                         () => {
                             var abasErro = [];
                             document.querySelectorAll('button').forEach(function(b) {
@@ -1690,11 +1800,13 @@ def candidatar_vaga(page: Page, vaga: dict) -> dict:
                             });
                             return {abasErro: abasErro, vazios: vazios, kqPend: kqPend};
                         }
-                    """) or {}
+                    """)
+                        or {}
+                    )
 
                 _abas_erro = _diag.get("abasErro", [])
-                _vazios    = _diag.get("vazios", [])
-                _kq_pend   = _diag.get("kqPend", [])
+                _vazios = _diag.get("vazios", [])
+                _kq_pend = _diag.get("kqPend", [])
 
                 if _abas_erro or _vazios or _kq_pend:
                     log_warn(f"  [REVISÃO] Abas c/ erro: {_abas_erro}")
@@ -1721,7 +1833,9 @@ def candidatar_vaga(page: Page, vaga: dict) -> dict:
                                     if "outras" in _aba:
                                         preencher_outras_informacoes(page)
                                         if _detectar_killer_questions(page):
-                                            preencher_killer_questions(page, vaga["titulo"], descricao)
+                                            preencher_killer_questions(
+                                                page, vaga["titulo"], descricao
+                                            )
                                     elif "sobre" in _aba:
                                         preencher_informacoes_pessoais(page)
                                         preencher_diversidade(page)
@@ -1771,7 +1885,9 @@ def candidatar_vaga(page: Page, vaga: dict) -> dict:
                     preencher_informacoes_pessoais(page)
                     preencher_diversidade(page)
 
-                elif aba_ativa and ("habilidade" in aba_ativa.lower() or "skill" in aba_ativa.lower()):
+                elif aba_ativa and (
+                    "habilidade" in aba_ativa.lower() or "skill" in aba_ativa.lower()
+                ):
                     preencher_habilidades_vaga(page, vaga["titulo"], descricao)
 
                 elif aba_ativa and "outras" in aba_ativa.lower():
@@ -1858,10 +1974,12 @@ def _tentar_avancar(page: Page) -> bool:
             }
         """)
         if info:
-            log_info(f"    [debug] Botões: {[b['text'] for b in info.get('btns', []) if b['text']]}")
-            if info.get('erros'):
+            log_info(
+                f"    [debug] Botões: {[b['text'] for b in info.get('btns', []) if b['text']]}"
+            )
+            if info.get("erros"):
                 log_warn(f"    [debug] Campos com erro: {info['erros']}")
-            if info.get('vazios'):
+            if info.get("vazios"):
                 log_warn(f"    [debug] Campos obrigatórios vazios: {info['vazios']}")
 
     return False
@@ -1892,6 +2010,7 @@ candidaturas_hoje = _rel.hoje
 #  MAIN
 # ═══════════════════════════════════════════════════════════════
 
+
 def main() -> None:
     print("""
 ╔══════════════════════════════════════════════════════════════╗
@@ -1914,7 +2033,7 @@ def main() -> None:
         log_info("Fora do horário permitido (06h–23h).")
         return
 
-    rel  = carregar_relatorio()
+    rel = carregar_relatorio()
     hoje = candidaturas_hoje(rel)
     log_info(f"Candidaturas Sólides hoje: {hoje}/{MAX_POR_DIA}")
 
@@ -1952,13 +2071,13 @@ def main() -> None:
             log_info("\n🚀 Iniciando candidaturas...\n")
 
             contadores = {
-                "enviado":          0,
-                "sem_botao":        0,
-                "ja_candidatado":   0,
+                "enviado": 0,
+                "sem_botao": 0,
+                "ja_candidatado": 0,
                 "externo_rhgestor": 0,
-                "nivel_excluido":   0,
-                "sessao_expirada":  0,
-                "erro":             0,
+                "nivel_excluido": 0,
+                "sessao_expirada": 0,
+                "erro": 0,
             }
 
             for i, vaga in enumerate(vagas_unicas, 1):
@@ -1973,9 +2092,13 @@ def main() -> None:
                 resultado = candidatar_vaga(page, vaga)
                 if dryrun.ativo():
                     if resultado["status"] == dryrun.STATUS:
-                        log_info("[dry-run] cheguei na aba de candidatura — parando sem salvar nada")
+                        log_info(
+                            "[dry-run] cheguei na aba de candidatura — parando sem salvar nada"
+                        )
                         break
-                    log_info(f"[dry-run] {resultado['status']} — sem chegar na aba; tentando a próxima vaga")
+                    log_info(
+                        f"[dry-run] {resultado['status']} — sem chegar na aba; tentando a próxima vaga"
+                    )
                     continue
                 registrar_candidatura(resultado)
 
@@ -2015,14 +2138,14 @@ def main() -> None:
 ╔══════════════════════════════════════════════════════════════╗
 ║                    📊 RESUMO SÓLIDES                        ║
 ╠══════════════════════════════════════════════════════════════╣
-║  ✅ Enviadas esta sessão : {contadores['enviado']:<33}║
+║  ✅ Enviadas esta sessão : {contadores["enviado"]:<33}║
 ║  📅 Total hoje           : {total_hoje}/{MAX_POR_DIA:<31}║
-║  ⏭️  RHGestor (externo)   : {contadores['externo_rhgestor']:<33}║
-║  ⏭️  Já candidatado       : {contadores['ja_candidatado']:<33}║
-║  ⏭️  Nível excluído       : {contadores['nivel_excluido']:<33}║
-║  ⏭️  Sem botão            : {contadores['sem_botao']:<33}║
-║  🔑 Sessão expirada      : {contadores['sessao_expirada']:<33}║
-║  ❌ Erros                : {contadores['erro']:<33}║
+║  ⏭️  RHGestor (externo)   : {contadores["externo_rhgestor"]:<33}║
+║  ⏭️  Já candidatado       : {contadores["ja_candidatado"]:<33}║
+║  ⏭️  Nível excluído       : {contadores["nivel_excluido"]:<33}║
+║  ⏭️  Sem botão            : {contadores["sem_botao"]:<33}║
+║  🔑 Sessão expirada      : {contadores["sessao_expirada"]:<33}║
+║  ❌ Erros                : {contadores["erro"]:<33}║
 ╚══════════════════════════════════════════════════════════════╝""")
 
         finally:
