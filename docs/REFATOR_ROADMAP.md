@@ -45,27 +45,41 @@
 
 ## 3. Roadmap em fases
 
-### F1 — Resolver único de credenciais LLM (alto valor / risco baixo)
-- `llm_core` vira o dono: `resolve_credentials(tool, provider_id, form_key, form_url, form_model) -> (client, key, model, base)` com as 2 políticas atuais como parâmetro `estrito: bool` (CV/LinkedIn = estrito 404/400; mercado = permissivo, documentado).
-- `cv_helpers._resolver_credenciais_llm` e os 2 blocos inline **viram delegações** (o nome continua exportado — patch targets dos testes intactos).
-- Novo teste: "mudar a regra em 1 lugar afeta as 4 rotas".
-- Risco: baixo-fácil. ~1h.
+### F1 ✅ — Resolver único de credenciais LLM (alto valor / risco baixo)
+- `llm_core.resolve_llm_credentials(tool, provider_id, form_key, form_url, form_model, strict)`
+  é o dono (commit `a88c521`). As 2 políticas viram o parâmetro `strict`
+  (CV = estrito 404/400; mercado/linkedin = permissivo, documentado).
+- `cv_helpers._resolver_credenciais_llm` + os 2 blocos inline de
+  market/linkedin **viram delegações** (os nomes que os testes patcham
+  seguem exportados — zero mudança de contrato).
+- Teste: `tests/test_llm_seam.py` (10 casos) — "mudar a regra em 1 lugar
+  afeta todas as rotas" (tabela `_BLOCKED_USED_FOR` é a única fonte).
 
-### F2 — Performance do fluxo CV (alto valor / risco baixo)
-- Cache de prompt files por `(caminho, mtime)` (import-level no `cv_prompts`/rotas).
-- Extração de PDF em **1 abertura** (PyMuPDF já dá text+links+páginas; só usa o fallback se o PyMuPDF falhar).
-- cv-fit: cache em disco `market_fit_cache.json` invalidado por `max(extracted_at)` da base + hash do texto do CV (re-request idêntico = 0 recomputos).
-- Risco: baixo (testes de performance novos medem aberturas de arquivo via mock).
+### F2 ✅ — Performance do fluxo CV (alto valor / risco baixo)
+- `llm_core.ler_prompt()` cacheia `knowledge/*.md` por mtime — cada
+  análise de CV re-abria 5 prompt files do disco por request; agora lê
+  1× e invalida só quando o mtime muda (commit `447de7e`).
+- cv-fit: cache em memória `OrderedDict` (teto 16) no `cv_routes`,
+  chave = hash do CV + assinatura da base (`nº de vagas + max
+  extracted_at`); o loop O(vagas × termos) roda só no miss.
+- Teste: `test_cv_fit_cache_hit_and_invalidation` (hit no 2º request +
+  invalidação quando a base muda).
+- Fica para o próximo ciclo: abertura única do PDF (hoje o PyMuPDF é
+  aberto até 5× no happy path) — ganho menor que o cache do ranking.
 
 ### F3 — UI kit único no frontend (valor médio / risco médio)
 - Mover as primitivas de `linkedin.tsx`/`api-settings.tsx` para `components/ui/` (onde `curriculo/ui.tsx` virar a fonte), manter classes Tailwind idênticas; `scoreTone` só onde semântica é a mesma (o front agent documentou 3 variantes de opacidade — preservar).
 - Gate: `test_accessibility.py` + build + diff visual manual (sem regressão de cor/contraste — a11y test cobre o mínimo).
 - Risco: visual. Fazer em PR próprio.
 
-### F4 — Progresso do pipeline de mercado (valor médio / risco baixo)
-- Tabela `market_pipeline_runs` (id, status, estágio, vagas_lidas, vagas_analisadas, atualizado_em) escrita pelo pipeline em cada estágio; endpoint `GET /api/market/progress` (leitura simples); front mostra estágios em vez de spinner cego.
-- Migração idempotente no padrão do projeto (`ALTER TABLE` com guard).
-- Risco: baixo. ~2h.
+### F4 ✅ — Progresso do pipeline de mercado (valor médio / risco baixo)
+- Tabela `market_pipeline_runs` (estágio + contadores por run) criada no
+  `init_market_db` (commit `264365e`); o pipeline atualiza
+  `coleta → precos → analise → agregacao → done` com contadores.
+- `GET /api/market/progress` (leitura; front faz poll a cada 4s) + card
+  ao vivo no `mercado.tsx` (estágio + "IA analisando X/Y vagas").
+- Estado "live" só enquanto running ou finalizado há <2h; progresso é
+  fault-tolerant (falha de escrita nunca derruba a análise).
 
 ### F5 (roadmap, fora desta sessão) — Wizard engine compartilhada dos bots
 - Generalizar pagelens p/ gupy/sólides/infojobs por **porta de seleção** (cada bot mantém seus seletores específicos, a engine é a mesma).
@@ -77,6 +91,12 @@
 - Criptografia de sessões/`config.yaml` (Fernet, key em env) — quebra bots existentes até migrar; planejar migração automática no boot.
 - Docker multi-stage + non-root (o bind-mount de `/app/data` complica; documentar trade-off).
 
-## 4. Ordem de execução desta sessão
-F1 → F2 → (F4 se o tempo permitir) → F3 em PR próprio. Cada fase: suíte
-completa + lint + build + commit + `mark-verified`.
+## 4. Estado de execução
+- **F1 ✅** (a88c521), **F2 ✅** (447de7e — prompts + cache do ranking; abertura
+  única do PDF fica p/ o próximo ciclo), **F4 ✅** (264365e). Cada fase:
+  suíte completa verde + lint + build + commit + `mark-verified`.
+- Regressões descobertas pela CI e corrigidas: `is_process_alive` com
+  zumbio no Linux (7cc8348) + fixture PII-free do apply no job de testes
+  (179fcd2).
+- **F3** (UI kit) segue em PR próprio — risco visual, fora do escopo do
+  refactor de backend/bots.
