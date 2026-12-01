@@ -98,6 +98,18 @@ jobs:
           patchright install chromium
           camoufox fetch
 
+      - name: Provision apply fixtures (PII-free)
+        # O apply/ é um projeto separado cujo config.yaml/.env/relatorio são
+        # gitignored (PII real do dono). Em checkout limpo da CI eles não
+        # existem, e os bots abrem config.yaml no import + o contrato de
+        # dados exige relatorio/candidaturas.json. Provê-se os dois com
+        # conteúdo PII-free (mesmo fluxo do dev local), para a suíte
+        # in-process do apply rodar igual em CI e local.
+        run: |
+          cp apply/config.example.yaml apply/config.yaml
+          mkdir -p apply/relatorio
+          echo '{"candidaturas": [], "ja_candidatado": []}' > apply/relatorio/candidaturas.json
+
       - name: Start backend + run pytest
         # O servidor e o pytest vivem no MESMO step: um processo com `&` morre
         # ao fim do `run:` em que foi iniciado — em steps separados, o pytest
