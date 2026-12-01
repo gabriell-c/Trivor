@@ -83,6 +83,14 @@ interface ToastItem {
 /* ═══════════ Labels ═══════════ */
 const labelCls = 'block text-sm font-medium text-slate-200 mb-2'
 
+/*
+ * F3 — VARIANTES VISUAIS INTENCIONAIS (não unificar sem diff visual).
+ * Esta tela (Configurações de IA) tem um dialeto visual próprio, distinto
+ * do kit do currículo (../components/curriculo/ui) e do barrel
+ * ../components/ui: Input/Select grandes de alto contraste, StatusPill de
+ * CONEXÃO (connected/slow/error, vs ok/atencao/critico do kit), QuotaRing
+ * e Kbd maior. Unificar forçaria mudança de pixels — ver docs/REFATOR_ROADMAP.md.
+ */
 /* ═══════════ Input custom — grande, alto contraste ═══════════ */
 interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   mono?: boolean
@@ -535,6 +543,10 @@ function QuotaRing({ pct, used, total }: { pct: number; used: number; total: num
 }
 
 /* ═══════════ Kbd ═══════════ */
+// Variante intencional (F3): MAIOR que o Kbd do kit (min-w-26/h-6/rounded-md
+// /border-slate-700 + sombra dupla) — combina com a escala de 12px da tela de
+// configurações. NÃO unificar com o Kbd do kit sem diff visual (ver
+// docs em ../components/ui e docs/REFATOR_ROADMAP.md → F3).
 function Kbd({ children }: { children: React.ReactNode }) {
   return (
     <kbd className="inline-flex items-center justify-center min-w-[26px] h-6 px-2 rounded-md border border-slate-700 bg-slate-800 text-slate-200 text-xs font-semibold font-mono shadow-[0_1px_0_rgba(0,0,0,0.4),inset_0_-1px_0_rgba(0,0,0,0.3)]">

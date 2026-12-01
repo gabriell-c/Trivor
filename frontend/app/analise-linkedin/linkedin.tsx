@@ -9,6 +9,10 @@ import {
 import { getBestProvider } from '../hooks/useIaProviders'
 import type { AnalysisResult, SecaoDiagnostico } from '../types/analysis'
 import { API_BASE_URL } from '../lib/api'
+// Kbd é idêntico ao do kit (F3): importa do barrel em vez de redefinir.
+// As demais primitivas deste arquivo (TONE/PrimaryBtn/Card/…) são VARIANTES
+// visuais de propósito (ver docs em ../components/ui) — permanecem locais.
+import { Kbd } from '../components/ui'
 
 const EASE = [0.16, 1, 0.3, 1] as const
 
@@ -967,13 +971,7 @@ export default function LinkedinPage() {
 }
 
 /* ═══════════ Sub-components ═══════════ */
-function Kbd({ children }: { children: React.ReactNode }) {
-  return (
-    <kbd className="inline-flex items-center justify-center min-w-[22px] h-5 px-1.5 rounded border border-slate-600 bg-slate-800 text-slate-200 text-xs font-semibold font-mono shadow-[0_1px_0_rgba(0,0,0,0.4)]">
-      {children}
-    </kbd>
-  )
-}
+// Kbd: importado de ../components/ui (idêntico ao do kit — F3).
 
 function Shimmer() {
   return (

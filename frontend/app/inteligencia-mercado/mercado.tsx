@@ -26,14 +26,13 @@ import {
   UserCheck,
   Upload,
 } from 'lucide-react'
-import { CustomInput } from '../components/CustomInput'
-import { CustomSelect } from '../components/CustomSelect'
-import { CustomButton } from '../components/CustomButton'
-import { TagInput } from '../components/TagInput'
+// Primitivas de UI pelo barrel canônico (F3): 1 import em vez de 5 caminhos
+// diferentes. As variantes locais (Kbd/StatusPill do api-settings, etc.)
+// permanecem fora — ver docs em ../components/ui.
+import { CustomInput, CustomSelect, CustomButton, TagInput, scoreTone } from '../components/ui'
 import { getBestProvider } from '../hooks/useIaProviders'
 import { API_BASE_URL } from '../lib/api'
 import { friendlyError, isAbortError } from '../lib/errors'
-import { scoreTone } from '../lib/score'
 import type { MarketAnalysisResult, MarketJob, MarketCvFitResult, MarketPipelineProgress } from '../types/analysis'
 
 // Moeda → símbolo exibido. Moedas fora do mapeamento mostram o próprio
