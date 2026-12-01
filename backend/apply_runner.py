@@ -95,13 +95,49 @@ def _logfile(bot: str) -> Path | None:
     return d / f"{bot}.log" if d else None
 
 
+def _posix_zombie(pid: int) -> bool | None:
+    """Linux: estado do processo em /proc/<pid>/stat (campo após ')').
+    True=zombie (matou, pai não colheu), False=vivo, None=indisponível
+    (macOS não tem /proc) — o chamador decide o fallback."""
+    try:
+        with open(f"/proc/{pid}/stat", encoding="ascii", errors="ignore") as f:
+            data = f.read()
+        # formato: <pid> (<comm>) <estado> ... — comm pode conter espaço/
+        # parêntese, então corta no ÚLTIMO ')' antes de ler o estado.
+        estado = data.rsplit(")", 1)[1].split()[0]
+        return estado == "Z"
+    except (OSError, IndexError):
+        return None
+
+
+def _posix_kill0(pid: int) -> bool:
+    """kill(pid,0) p/ processo de OUTRO dono (não dá pra reap via waitpid)."""
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True  # processo existe mas de outro dono
+    except OSError:
+        return False
+
+
 def is_process_alive(pid: int) -> bool:
     """Checa se `pid` ainda está vivo.
 
     Windows: os.kill(pid, 0) engana — um PID recém-matado (zumbi não
     colhido) ou reutilizado por outro processo devolve PermissionError,
     que 'rodando'. Então usa OpenProcess + GetExitCodeProcess: só
-    STILL_RUNNING (259) conta como vivo. Posix: kill 0 direto."""
+    STILL_RUNNING (259) conta como vivo.
+
+    Posix: o filho matado via SIGTERM fica ZUMBIE (o pai não colhe) e
+    /proc ainda lista o PID — `os.kill(pid,0)` "aceita" o zumbi, o que
+    antes fazia `stopped`/`running` ficarem errados no Linux. Por isso:
+    1) se somos o pai, `waitpid(WNOHANG)` COLHE o zumbio recém-matado
+       (evita vazamento de zombie e já responde 'morto');
+    2) senão (ou processo de outro dono), consulta /proc e o estado é
+       'Z' → morto; sem /proc (macOS), cai no kill(0)."""
     if os.name == "nt":
         try:
             import ctypes
@@ -119,15 +155,20 @@ def is_process_alive(pid: int) -> bool:
             return code.value == 259  # STILL_RUNNING
         except Exception:
             return True  # sem vereditivo → mantém 'rodando' (próximo poll resolve)
+    # 1) filho nosso: colhe zumbio recém-matado sem bloquear.
+    #    waitpid(WNOHANG) devolve (pid_reaped, status): pid_reaped==0 = ainda
+    #    rodando; !=0 = saiu (zumbio colhido). O status não é confiável p/
+    #    distinguir (exit(0) também dá 0), então a decisão é no pid reaped.
+    #    ChildProcessError = não é nosso filho (ou já colhido) → /proc.
     try:
-        os.kill(pid, 0)
-        return True
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True  # processo existe mas de outro dono
-    except OSError:
-        return False
+        reaped_pid, _status = os.waitpid(pid, os.WNOHANG)
+        return reaped_pid == 0  # 0 → nosso filho segue rodando
+    except ChildProcessError:
+        # Não é nosso filho (ou já foi colhido): estado real em /proc.
+        zombie = _posix_zombie(pid)
+        if zombie is not None:
+            return not zombie
+        return _posix_kill0(pid)
 
 
 def _read_pidfile(bot: str) -> dict | None:
