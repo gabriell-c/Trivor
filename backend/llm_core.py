@@ -12,6 +12,7 @@ e similares).
 import json
 import os
 import re
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -196,6 +197,36 @@ def resolve_llm_credentials(
     return LLMCredentials(
         key=key.strip(), base_url=(url or "").strip(), model=(model or "").strip()
     )
+
+
+# Cache de prompt files por mtime — um dev edita knowledge/*.md raramente;
+# cada request NÃO deve re-abrir e re-lê os 5 arquivos de disco. O mtime
+# invalida, então a edição continua valendo no próximo request.
+_PROMPT_CACHE: dict = {}  # {Path: (mtime_ns, texto)}
+_PROMPT_CACHE_LOCK = threading.Lock()
+
+
+def ler_prompt(caminho, default: str) -> str:
+    """Lê um prompt de knowledge/ com cache por mtime.
+
+    Antes cada request re-abria e re-leu o arquivo do disco (5 prompts por
+    análise de CV — I/O por request, sem motivo: os arquivos só mudam quando
+    o dev edita). O cache invalida quando o mtime muda — editar o prompt
+    continua valendo no próximo request. Arquivo ausente → default embutido
+    (comportamento anterior preservado)."""
+    try:
+        st = caminho.stat()
+    except OSError:
+        return default
+    with _PROMPT_CACHE_LOCK:
+        cached = _PROMPT_CACHE.get(caminho)
+        if cached and cached[0] == st.st_mtime_ns:
+            return cached[1]
+    with open(caminho, encoding="utf-8") as f:
+        texto = f.read()
+    with _PROMPT_CACHE_LOCK:
+        _PROMPT_CACHE[caminho] = (st.st_mtime_ns, texto)
+    return texto
 
 
 def _resolve_key_and_client(

@@ -16,7 +16,7 @@ import sqlite3
 import tempfile
 import time
 import uuid
-from collections import Counter
+from collections import Counter, OrderedDict
 
 import market_db
 from app_log import get_app_logger
@@ -58,6 +58,7 @@ from llm_core import (
     _mask_key_preview,
     _parse_llm_json,
     _resolve_key_and_client,
+    ler_prompt,
 )
 from logging_service import log_request
 from rate_limit import limiter
@@ -357,6 +358,41 @@ def _list_relevant_market_jobs() -> list:
         conn.close()
 
 
+def _market_base_sig() -> tuple:
+    """Assinatura da base para invalidação do cache de cv-fit: (n_relevant,
+    max_extracted_at). Muda quando o pipeline de mercado roda (nova extração),
+    então o ranking antigo é descartado. Consulta leve (COUNT+MAX indexado)."""
+    conn = sqlite3.connect(market_db.DB_FILE)
+    try:
+        n, mx = conn.execute(
+            "SELECT COUNT(*), MAX(extracted_at) FROM market_jobs WHERE is_relevant = 1"
+        ).fetchone()
+    finally:
+        conn.close()
+    return (n, mx)
+
+
+# Cache do RANKING do cv-fit (o caro: O(vagas × termos) a cada request).
+# Chave: (limit, hash do CV, assinatura da base). Base muda → cache some.
+# Teto de 16 entradas (poucas chaves distintas na prática: 1-2 CVs × base).
+_CV_FIT_CACHE: "OrderedDict[tuple, dict]" = OrderedDict()
+_CV_FIT_CACHE_MAX = 16
+
+
+def _cv_fit_cache_lookup(key: tuple) -> dict | None:
+    if key in _CV_FIT_CACHE:
+        _CV_FIT_CACHE.move_to_end(key)
+        return _CV_FIT_CACHE[key]
+    return None
+
+
+def _cv_fit_cache_store(key: tuple, value: dict) -> None:
+    _CV_FIT_CACHE[key] = value
+    _CV_FIT_CACHE.move_to_end(key)
+    while len(_CV_FIT_CACHE) > _CV_FIT_CACHE_MAX:
+        _CV_FIT_CACHE.popitem(last=False)
+
+
 @router.post("/api/market/cv-fit")
 @limiter.limit("10/minute")
 async def market_cv_fit(
@@ -405,40 +441,65 @@ async def market_cv_fit(
         )
 
     cv_norm = _norm_text(cv_text)
-    results = []
-    missing_counter: Counter = Counter()
-    for job_id, title, company, location, modality, source_url, reqs_json, nice_json in rows:
-        try:
-            reqs = json.loads(reqs_json) if reqs_json else []
-            nice = json.loads(nice_json) if nice_json else []
-        except json.JSONDecodeError:
-            reqs, nice = [], []
-        reqs = [r for r in reqs if isinstance(r, str) and r.strip()]
-        nice = [n for n in nice if isinstance(n, str) and n.strip()]
-        total_units = len(reqs) + NICE_TO_HAVE_WEIGHT * len(nice)
-        if total_units <= 0:
-            continue
-        cobertos = [t for t in reqs if _term_in_text(t, cv_norm)]
-        faltantes = [t for t in reqs if not _term_in_text(t, cv_norm)]
-        nice_cobertas = [t for t in nice if _term_in_text(t, cv_norm)]
-        nice_faltantes = [t for t in nice if not _term_in_text(t, cv_norm)]
-        nota = calc_fit_score(cobertos, nice_cobertas, total_units)
-        results.append(
-            {
-                "id": job_id,
-                "titulo": title,
-                "empresa": company,
-                "localizacao": location,
-                "modalidade": modality,
-                "url": source_url or None,
-                "score": nota,
-                "cobertos": cobertos,
-                "faltantes": faltantes,
-                "desejaveis_faltantes": nice_faltantes,
-            }
+    # F2: cache do ranking — o loop O(vagas × termos) é o trecho caro. A chave
+    # junta o hash do CV à assinatura da base (nº de vagas + max extracted_at):
+    # mesmo CV + mesma base = ranking pronto; base mudou (pipeline rodou de
+    # novo) ou CV diferente → recompute. O slicing top-N por `limit` e o
+    # resumo seguem sendo montados a cada request (barato; o log usa `top`).
+    cache_key = (
+        hashlib.md5(cv_text.encode("utf-8", "ignore")).hexdigest(),
+        _market_base_sig(),
+    )
+    cached = _cv_fit_cache_lookup(cache_key)
+    if cached is not None:
+        results, missing_counter, extractor_used = (
+            cached["results"],
+            cached["missing_counter"],
+            cached["extractor_used"],
         )
-        for term in faltantes:
-            missing_counter[term] += 1
+    else:
+        results = []
+        missing_counter: Counter = Counter()
+        for job_id, title, company, location, modality, source_url, reqs_json, nice_json in rows:
+            try:
+                reqs = json.loads(reqs_json) if reqs_json else []
+                nice = json.loads(nice_json) if nice_json else []
+            except json.JSONDecodeError:
+                reqs, nice = [], []
+            reqs = [r for r in reqs if isinstance(r, str) and r.strip()]
+            nice = [n for n in nice if isinstance(n, str) and n.strip()]
+            total_units = len(reqs) + NICE_TO_HAVE_WEIGHT * len(nice)
+            if total_units <= 0:
+                continue
+            cobertos = [t for t in reqs if _term_in_text(t, cv_norm)]
+            faltantes = [t for t in reqs if not _term_in_text(t, cv_norm)]
+            nice_cobertas = [t for t in nice if _term_in_text(t, cv_norm)]
+            nice_faltantes = [t for t in nice if not _term_in_text(t, cv_norm)]
+            nota = calc_fit_score(cobertos, nice_cobertas, total_units)
+            results.append(
+                {
+                    "id": job_id,
+                    "titulo": title,
+                    "empresa": company,
+                    "localizacao": location,
+                    "modalidade": modality,
+                    "url": source_url or None,
+                    "score": nota,
+                    "cobertos": cobertos,
+                    "faltantes": faltantes,
+                    "desejaveis_faltantes": nice_faltantes,
+                }
+            )
+            for term in faltantes:
+                missing_counter[term] += 1
+        _cv_fit_cache_store(
+            cache_key,
+            {
+                "results": results,
+                "missing_counter": missing_counter,
+                "extractor_used": extractor_used,
+            },
+        )
 
     if not results:
         raise HTTPException(
@@ -779,17 +840,17 @@ async def cv_semantic_fit(
         if os.path.exists(temp_path):
             os.remove(temp_path)
 
-    # Carregar prompt de sistema (fallback mínimo se o arquivo sumiu)
-    if CV_FIT_PROMPT_FILE.exists():
-        with open(CV_FIT_PROMPT_FILE, encoding="utf-8") as f:
-            sys_prompt = f.read()
-    else:
-        sys_prompt = (
+    # Carregar prompt de sistema (cache por mtime; fallback embutido se o
+    # arquivo sumiu)
+    sys_prompt = ler_prompt(
+        CV_FIT_PROMPT_FILE,
+        (
             "Você é um consultor sênior de recrutamento. Compare o currículo com a "
             "descrição da vaga e retorne o JSON exato especificado. NUNCA invente "
             "requisitos nem evidências: toda citação do currículo deve existir "
             "literalmente no texto fornecido."
-        )
+        ),
+    )
 
     user_content = f"""DESCRIÇÃO COMPLETA DA VAGA:
 ---
@@ -946,17 +1007,17 @@ async def cv_recruiter_sim(
         if os.path.exists(temp_path):
             os.remove(temp_path)
 
-    # Carregar prompt de sistema (fallback mínimo se o arquivo sumiu)
-    if RECRUITER_PROMPT_FILE.exists():
-        with open(RECRUITER_PROMPT_FILE, encoding="utf-8") as f:
-            sys_prompt = f.read()
-    else:
-        sys_prompt = (
+    # Carregar prompt de sistema (cache por mtime; fallback embutido se o
+    # arquivo sumiu)
+    sys_prompt = ler_prompt(
+        RECRUITER_PROMPT_FILE,
+        (
             "Você é um recrutador experiente. Leia a descrição da vaga e o "
             "currículo e retorne o JSON exato especificado. NUNCA invente "
             "lacunas que não existem no currículo: todo apontamento deve "
             "citar um trecho do texto fornecido."
-        )
+        ),
+    )
 
     user_content = f"""DESCRIÇÃO COMPLETA DA VAGA:
 ---
@@ -1151,17 +1212,17 @@ async def cv_cover_letter(
         if os.path.exists(temp_path):
             os.remove(temp_path)
 
-    # Carregar prompt de sistema (fallback mínimo se o arquivo sumiu)
-    if COVER_LETTER_PROMPT_FILE.exists():
-        with open(COVER_LETTER_PROMPT_FILE, encoding="utf-8") as f:
-            sys_prompt = f.read()
-    else:
-        sys_prompt = (
+    # Carregar prompt de sistema (cache por mtime; fallback embutido se o
+    # arquivo sumiu)
+    sys_prompt = ler_prompt(
+        COVER_LETTER_PROMPT_FILE,
+        (
             "Você escreve cartas de apresentação profissionais, em PT-BR, "
             "com tom simpático. Use SOMENTE fatos do currículo fornecido ou "
             "afirmações genéricas; NUNCA invente empresa, cargo, métrica ou "
             "formação. Retorne o JSON exato especificado."
-        )
+        ),
+    )
 
     user_content = f"""DESCRIÇÃO COMPLETA DA VAGA:
 ---
@@ -1331,17 +1392,17 @@ async def cv_diff(
 
     t0 = time.time()
 
-    # Carregar prompt de sistema (fallback mínimo se o arquivo sumiu)
-    if CV_DIFF_PROMPT_FILE.exists():
-        with open(CV_DIFF_PROMPT_FILE, encoding="utf-8") as f:
-            sys_prompt = f.read()
-    else:
-        sys_prompt = (
+    # Carregar prompt de sistema (cache por mtime; fallback embutido se o
+    # arquivo sumiu)
+    sys_prompt = ler_prompt(
+        CV_DIFF_PROMPT_FILE,
+        (
             "Você compara duas versões do currículo de um candidato, em PT-BR, "
             "e devolve JSON exato. NUNCA invente conteúdo: toda citação deve "
             "existir literalmente na versão referida; evidências que não existem "
             "ficam null."
-        )
+        ),
+    )
 
     user_content = f"""VERSÃO ANTIGUA DO CURRÍCULO (texto extraído, Markdown):
 ---

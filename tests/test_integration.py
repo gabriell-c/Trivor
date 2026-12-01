@@ -533,6 +533,15 @@ class TestCalcFitScore:
 
 
 class TestMarketCvFit:
+    @pytest.fixture(autouse=True)
+    def _clean_cv_fit_cache(self, monkeypatch):
+        """Isola o cache de ranking do cv-fit (é module-level/process-wide):
+        limpa ANTES e DEPOIS de cada teste para não contaminar a classe."""
+        import cv_routes
+
+        monkeypatch.setattr(cv_routes, "_CV_FIT_CACHE", cv_routes.OrderedDict())
+        cv_routes._CV_FIT_CACHE_MAX = 16
+
     @pytest.fixture
     def market_db(self, tmp_path, monkeypatch):
         """Base de market_jobs isolada (tmp) com duas vagas relevantes."""
@@ -623,6 +632,46 @@ class TestMarketCvFit:
             files={"cv_file": ("cv.exe", b"MZ", "application/octet-stream")},
         )
         assert r.status_code == 400
+
+    def test_cv_fit_cache_hit_and_invalidation(self, client, market_db, monkeypatch):
+        """F2: 2º request com MESMO CV + MESMA base não re-roda o loop
+        (cache em memória); base mudada invalida a chave."""
+        import sqlite3
+
+        import cv_routes
+
+        cv = b"Experiencia com Python e FastAPI. Excel basico."
+
+        def post():
+            return client.post(
+                "/api/market/cv-fit", files={"cv_file": ("cv.txt", cv, "text/plain")}
+            )
+
+        before = len(cv_routes._CV_FIT_CACHE)
+        post()  # compute + cache
+        assert len(cv_routes._CV_FIT_CACHE) == before + 1, "primeiro request não cacheou"
+
+        # 2º request, mesmo CV + mesma base: HIT (não cria entrada nova)
+        r2 = post()
+        assert r2.status_code == 200
+        assert len(cv_routes._CV_FIT_CACHE) == before + 1, "segundo request re-computou"
+
+        # Base muda (nova vaga) → assinatura nova → invalida, recompute + nova entrada
+        conn = sqlite3.connect(market_db)
+        conn.execute(
+            """
+            INSERT INTO market_jobs (id, raw_job_id, title, company, location, modality,
+            source, source_url, is_relevant, requirements, nice_to_have)
+            VALUES ('fit-job-3','raw-3','Dev Dados','Initech','Remoto','Remoto','test','',
+            1, ?, ?)""",
+            (json.dumps(["Python", "SQL"]), json.dumps([])),
+        )
+        conn.commit()
+        conn.close()
+        r3 = post()
+        assert r3.status_code == 200
+        assert len(cv_routes._CV_FIT_CACHE) == before + 2, "base mudada não invalidou o cache"
+        assert r3.json()["total_vagas"] == 3  # a nova vaga entra no ranking
 
 
 # ============================================================================

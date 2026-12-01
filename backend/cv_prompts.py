@@ -25,6 +25,7 @@ from cv_checks import (
     _norm_text,
 )
 from cv_extract import _check_pdf_selectable, _count_pdf_pages
+from llm_core import ler_prompt
 
 logger = get_app_logger(__name__)
 
@@ -108,11 +109,8 @@ _FALLBACK_PROMPT_QUAL = (
 
 
 def _carregar_prompt_cv(caminho: Path, fallback: str) -> str:
-    """Lê o prompt de analysis do knowledge/; arquivo ausente → fallback embutido."""
-    if caminho.exists():
-        with open(caminho, encoding="utf-8") as f:
-            return f.read()
-    return fallback
+    """Lê o prompt de analysis do knowledge/ (cache por mtime); ausente → fallback."""
+    return ler_prompt(caminho, fallback)
 
 
 def _montar_checklist_guia(
