@@ -28,9 +28,11 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           # O lock é um `pip freeze` do ambiente Windows do dev: contém
-          # pywin32 (Windows-only, sem wheel p/ o runner Linux) e NADA do
-          # código importa win32 — filtra-se só ele, de forma determinística.
-          grep -v '^pywin32==' backend/requirements.txt > /tmp/requirements-ci.txt
+          # pacotes Windows-only (pywin32, WMI — trazidos pelo camoufox)
+          # que não têm distribuição p/ o runner Linux e que NENHUM código
+          # importa em runtime (são transientes do engine de bot). Remove-se
+          # de forma determinística; os demais ~230 pacotes instalam fine.
+          grep -vE '^(pywin32|WMI)==' backend/requirements.txt > /tmp/requirements-ci.txt
           pip install -r /tmp/requirements-ci.txt
           # PINADO p/ bater com o pre-commit (ruff v0.11.0): versão flutuante
           # instalava o latest (0.16+), que ativa regras novas (RUF059/
@@ -82,9 +84,11 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           # O lock é um `pip freeze` do ambiente Windows do dev: contém
-          # pywin32 (Windows-only, sem wheel p/ o runner Linux) e NADA do
-          # código importa win32 — filtra-se só ele, de forma determinística.
-          grep -v '^pywin32==' backend/requirements.txt > /tmp/requirements-ci.txt
+          # pacotes Windows-only (pywin32, WMI — trazidos pelo camoufox)
+          # que não têm distribuição p/ o runner Linux e que NENHUM código
+          # importa em runtime (são transientes do engine de bot). Remove-se
+          # de forma determinística; os demais ~230 pacotes instalam fine.
+          grep -vE '^(pywin32|WMI)==' backend/requirements.txt > /tmp/requirements-ci.txt
           pip install -r /tmp/requirements-ci.txt
           pip install pytest
 
@@ -176,9 +180,11 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           # O lock é um `pip freeze` do ambiente Windows do dev: contém
-          # pywin32 (Windows-only, sem wheel p/ o runner Linux) e NADA do
-          # código importa win32 — filtra-se só ele, de forma determinística.
-          grep -v '^pywin32==' backend/requirements.txt > /tmp/requirements-ci.txt
+          # pacotes Windows-only (pywin32, WMI — trazidos pelo camoufox)
+          # que não têm distribuição p/ o runner Linux e que NENHUM código
+          # importa em runtime (são transientes do engine de bot). Remove-se
+          # de forma determinística; os demais ~230 pacotes instalam fine.
+          grep -vE '^(pywin32|WMI)==' backend/requirements.txt > /tmp/requirements-ci.txt
           pip install -r /tmp/requirements-ci.txt
           pip install pytest playwright
 
