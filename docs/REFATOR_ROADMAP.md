@@ -67,10 +67,19 @@
 - Fica para o próximo ciclo: abertura única do PDF (hoje o PyMuPDF é
   aberto até 5× no happy path) — ganho menor que o cache do ranking.
 
-### F3 — UI kit único no frontend (valor médio / risco médio)
-- Mover as primitivas de `linkedin.tsx`/`api-settings.tsx` para `components/ui/` (onde `curriculo/ui.tsx` virar a fonte), manter classes Tailwind idênticas; `scoreTone` só onde semântica é a mesma (o front agent documentou 3 variantes de opacidade — preservar).
-- Gate: `test_accessibility.py` + build + diff visual manual (sem regressão de cor/contraste — a11y test cobre o mínimo).
-- Risco: visual. Fazer em PR próprio.
+### F3 ✅ (estrutura) — Kit de UI canônico (commit `11f8f77`)
+- **Diagnóstico**: a premissa "UI kit em fragmentos" era parcialmente
+  falsa — as 3 ferramentas têm dialetos visuais **propósitos** (linkedin:
+  PrimaryBtn azul-600; api-settings: Kbd h-6 + StatusPill de conexão;
+  currículo: indigo-600). Unificar força mudança visual → decisão de
+  produto, não refator.
+- Entregue: barrel `components/ui` (fonte canônica de import; mercado.tsx
+  migrou de 5 imports p/ 1), dedup do Kbd (única primitiva byte-idêntica
+  ao kit, em linkedin.tsx) e documentação das variantes intencionais
+  (comentários nas 2 telas + barrel).
+- **Segue separado** (o item de decisão que restou): *unificação visual*
+  — alinhar os dialetos ao kit com diff visual + a11y. Risco visual;
+  exige revisão de tela aberta, não cabe numa refator cega.
 
 ### F4 ✅ — Progresso do pipeline de mercado (valor médio / risco baixo)
 - Tabela `market_pipeline_runs` (estágio + contadores por run) criada no
@@ -93,10 +102,10 @@
 
 ## 4. Estado de execução
 - **F1 ✅** (a88c521), **F2 ✅** (447de7e — prompts + cache do ranking; abertura
-  única do PDF fica p/ o próximo ciclo), **F4 ✅** (264365e). Cada fase:
+  única do PDF fica p/ o próximo ciclo), **F4 ✅** (264365e), **F3 ✅ estrutura**
+  (11f8f77 — barrel + dedup do Kbd + variantes documentadas; a unificação
+  visual continua como decisão de produto separada). Cada fase:
   suíte completa verde + lint + build + commit + `mark-verified`.
 - Regressões descobertas pela CI e corrigidas: `is_process_alive` com
   zumbio no Linux (7cc8348) + fixture PII-free do apply no job de testes
   (179fcd2).
-- **F3** (UI kit) segue em PR próprio — risco visual, fora do escopo do
-  refactor de backend/bots.
