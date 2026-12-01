@@ -50,7 +50,7 @@ extension/
    - **Edge**: `edge://extensions/`
 2. No canto superior direito, ative o **"Modo do desenvolvedor"** (Developer mode).
 3. Clique em **"Carregar sem compactação"** (Load unpacked).
-4. Selecione a pasta `extension` deste repositório (`python/curriculo/extension`).
+4. Selecione a pasta `extension/` da raiz deste repositório.
 5. A extensão **Trivor Exporter** aparecerá instalada e pronta para uso no menu da barra de ferramentas!
 
 ---

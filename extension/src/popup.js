@@ -77,6 +77,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     btnExtract.innerHTML = '⚡ Exportar Meu Perfil Completo';
     statusText.innerHTML = '❌ Extração cancelada.';
     showToast('Cancelado.', 'error');
+    // Pede ao content script para parar na fronteira do próximo passo —
+    // a resposta em andamento do sendAndWait continua até chegar (timeout
+    // de 120s mantido), mas a extração nova/sequencial é interrompida.
+    chrome.tabs.sendMessage(tab.id, { action: 'ABORT' }, () => {
+      // Última aba pode ter fechado/falhar — lastError é esperado, descarta-se.
+      void chrome.runtime.lastError;
+    });
   }
 
   async function runExtraction() {
@@ -111,7 +118,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         fonte: 'trivor_linkedin_exporter',
         versao: '3.6.0',
         url: tab.url,
-        idioma_detectado: 'pt',
+        idioma_detectado: accumulated.idioma ?? 'pt',
         extraido_em: new Date().toISOString(),
         perfil: {
           nome: accumulated.nome || '',
@@ -134,7 +141,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       const jsonStr = JSON.stringify(extractedData, null, 2);
       jsonOutput.value = jsonStr;
       resultBox.classList.add('active');
-      statusText.innerHTML = `🎉 Perfil de <strong>${extractedData.perfil.nome || 'Usuário'}</strong> exportado!`;
+      statusText.textContent = '🎉 Perfil de ';
+      const nomeEl = document.createElement('strong');
+      // textContent evita injeção de HTML raspado do DOM do LinkedIn
+      nomeEl.textContent = extractedData.perfil.nome || 'Usuário';
+      statusText.appendChild(nomeEl);
+      statusText.append(' exportado!');
       showToast('Exportação concluída!', 'success');
 
     } catch (err) {

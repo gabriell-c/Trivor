@@ -12,6 +12,11 @@ const $ = (sel, ctx = document) => ctx.querySelector(sel);
 const clean = (s = "") => (s || "").replace(/\s+/g, " ").trim();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Abortar extração: definido quando o popup envia { action: "ABORT" } e
+// verificado nas fronteiras de passo (rounds de expansão, seções), de
+// modo que o passo em curso termina e os próximos são pulados.
+let shouldStop = false;
+
 const SKIP_KEYWORDS = [
   "editar",
   "edit",
@@ -84,6 +89,9 @@ async function expandAllTextButtons() {
   if (/\/edit\//i.test(location.href)) return 0;
   let clicked = 0;
   for (let round = 0; round < 10; round++) {
+    // Aborta na fronteira do próximo round: cliques já despachados terminam,
+    // mas novas rodadas de expansão são puladas quando shouldStop está ativo.
+    if (shouldStop) break;
     let found = false;
     $$("button", document)
       .filter((b) => {
@@ -136,45 +144,7 @@ async function expandAllTextButtons() {
 }
 
 // =========================================================================
-// 2. Clicar em "Exibir todos os X itens" / "Exibir tudo"
-// =========================================================================
-async function clickShowAll() {
-  let clicked = 0;
-  // Padrões comuns do LinkedIn
-  const patterns = [
-    /exibir todos os?\s*\d+\s*itens?/i,
-    /exibir todos os?/i,
-    /exibir as?\s*\d+/i,
-    /ver todos os?\s*\d+/i,
-    /view all/i,
-    /show all/i,
-    /exibir tudo/i,
-    /ver tudo/i,
-  ];
-  const candidates = $$('button, a, span[role="button"]', document).filter(
-    (el) => {
-      if (el.disabled || el.offsetParent === null) return false;
-      if (el.closest('[data-testid="dialog"]') !== null) return false;
-      const text = clean(
-        el.innerText || el.getAttribute("aria-label") || "",
-      ).toLowerCase();
-      return patterns.some((p) => p.test(text)) && text.length < 100;
-    },
-  );
-  for (const el of candidates) {
-    try {
-      el.click();
-      clicked++;
-      await sleep(600);
-    } catch (err) {
-      console.warn("[Trivor] Clique em 'Exibir todos' falhou:", err);
-    }
-  }
-  return clicked;
-}
-
-// =========================================================================
-// 3. Scroll para carregar conteúdo lazy
+// 2. Scroll para carregar conteúdo lazy
 // =========================================================================
 async function scrollToLoad(maxScrolls = 15) {
   for (let i = 0; i < maxScrolls; i++) {
@@ -189,7 +159,7 @@ async function scrollToLoad(maxScrolls = 15) {
 }
 
 // =========================================================================
-// 4. Aguardar elemento aparecer
+// 3. Aguardar elemento aparecer
 // =========================================================================
 function waitForSelector(sel, timeout = 10000) {
   return new Promise((resolve) => {
@@ -210,66 +180,7 @@ function waitForSelector(sel, timeout = 10000) {
 }
 
 // =========================================================================
-// 5. Extrair cards de uma seção
-// =========================================================================
-function extractSectionCards() {
-  const items = [];
-  // LinkedIn usa [data-view-name] ou [class*="artdeco-card"] ou [class*="card"]
-  const selectors = [
-    '[data-testid="experience-card"]',
-    '[data-testid="education-card"]',
-    '[data-testid="certification-card"]',
-    '[data-testid="project-card"]',
-    '[data-testid="skill-card"]',
-    '[data-testid="course-card"]',
-    '[data-testid="language-card"]',
-    '[class*="card"]',
-    '[class*="artifact"]',
-    '[class*="base-list"] li',
-    'li[class*="card"]',
-  ];
-
-  for (const sel of selectors) {
-    const found = $$(sel, document);
-    if (found.length > 0) {
-      for (const card of found) {
-        const text = getNodeText(card);
-        if (
-          text.length > 20 &&
-          text.length < 2000 &&
-          !/exibir|ver todos|ler mais|mostrar mais|ver tudo/i.test(text)
-        ) {
-          items.push(text);
-        }
-      }
-      break; // encontrou estrutura válida
-    }
-  }
-
-  // Fallback: busca por qualquer bloco com 2+ linhas
-  if (items.length === 0) {
-    const allBlocks = $$(
-      'div[class*="base"], div[class*="card"], div[class*="item"], section',
-    );
-    for (const block of allBlocks) {
-      const text = getNodeText(block);
-      const lines = text.split("\n").filter((l) => clean(l).length > 2);
-      if (
-        lines.length >= 2 &&
-        text.length > 30 &&
-        text.length < 1500 &&
-        !/exibir|ver todos|ler mais|mostrar mais/i.test(text)
-      ) {
-        items.push(text);
-      }
-    }
-  }
-
-  return items;
-}
-
-// =========================================================================
-// 6. Extrair seção "Sobre"
+// 4. Extrair seção "Sobre"
 // =========================================================================
 function extractAbout() {
   const el = $$("span").find((s) => {
@@ -300,7 +211,7 @@ function extractAbout() {
 }
 
 // =========================================================================
-// 7. Extrair experiências da página principal
+// 5. Extrair experiências da página principal
 // =========================================================================
 function extractExperiences() {
   const items = [];
@@ -335,7 +246,7 @@ function extractExperiences() {
 }
 
 // =========================================================================
-// 8. Extrair atividades (sem navegar — apenas texto visível na home)
+// 6. Extrair atividades (sem navegar — apenas texto visível na home)
 // =========================================================================
 function extractActivities() {
   const items = [];
@@ -361,7 +272,7 @@ function extractActivities() {
 }
 
 // =========================================================================
-// 9. Extração principal — TUDO em uma página só
+// 7. Extração principal — TUDO em uma página só
 // =========================================================================
 async function extractMainPage() {
   const lang = detectLang();
@@ -376,10 +287,15 @@ async function extractMainPage() {
   await scrollToLoad(10);
   await sleep(800);
 
-  // Segunda passada de expansão após scroll
-  const expansions2 = await expandAllTextButtons();
-  await scrollToLoad(5);
-  await sleep(500);
+  let expansions2 = 0;
+  if (!shouldStop) {
+    // Aborta na fronteira do próximo passo: se Stop foi acionado durante a
+    // primeira passada, a segunda (expansão + scroll) é pulada.
+    // Segunda passada de expansão após scroll
+    expansions2 = await expandAllTextButtons();
+    await scrollToLoad(5);
+    await sleep(500);
+  }
 
   const data = {
     nome: nameEl ? clean(nameEl.innerText) : "",
@@ -388,6 +304,7 @@ async function extractMainPage() {
     sobre: extractAbout(),
     experiencias: extractExperiences(),
     atividades: extractActivities(),
+    idioma: lang,
     expansoes: expansions + expansions2,
   };
 
@@ -397,7 +314,7 @@ async function extractMainPage() {
     const t = clean(el.innerText || "").toLowerCase();
     return t === "exibir detalhes" || t === "view details";
   });
-  if (detailsBtn) {
+  if (detailsBtn && !shouldStop) {
     try {
       detailsBtn.click();
       await sleep(1000);
@@ -423,25 +340,22 @@ async function extractMainPage() {
     }
   }
 
-  // Agora extrai cada seção clicando em "Exibir todos" e scrollando
-  // Seção: Formação Acadêmica
-  data.educacao = await extractSectionWithExpand(
-    "formação acadêmica",
-    "education",
-  );
-  // Seção: Licenças e Certificações
-  data.certificacoes = await extractSectionWithExpand(
-    "certificações",
-    "certification",
-  );
-  // Seção: Projetos
-  data.projetos = await extractSectionWithExpand("projetos", "project");
-  // Seção: Habilidades
-  data.habilidades = await extractSectionWithExpand("competências", "skill");
-  // Seção: Cursos
-  data.cursos = await extractSectionWithExpand("cursos", "course");
-  // Seção: Idiomas
-  data.idiomas = await extractSectionWithExpand("idiomas", "language");
+  // Agora extrai cada seção clicando em "Exibir todos" e scrollando.
+  // Ordem: Formação, Certificações, Projetos, Habilidades, Cursos, Idiomas.
+  const sectionSteps = [
+    ["formação acadêmica", "education", "educacao"],
+    ["certificações", "certification", "certificacoes"],
+    ["projetos", "project", "projetos"],
+    ["competências", "skill", "habilidades"],
+    ["cursos", "course", "cursos"],
+    ["idiomas", "language", "idiomas"],
+  ];
+  for (const [titleKeyword, dataTestId, key] of sectionSteps) {
+    // Aborta na fronteira do próximo passo de seção: a seção em curso
+    // termina, mas as seções restantes são puladas quando Stop foi acionado.
+    if (shouldStop) break;
+    data[key] = await extractSectionWithExpand(titleKeyword, dataTestId);
+  }
 
   return data;
 }
@@ -531,7 +445,7 @@ async function extractSectionWithExpand(titleKeyword, dataTestId) {
 }
 
 // =========================================================================
-// 10. Handler principal
+// 8. Handler principal
 // =========================================================================
 async function extractCurrentStep(step) {
   if (/\/edit\//i.test(location.href)) {
@@ -540,6 +454,8 @@ async function extractCurrentStep(step) {
 
   try {
     if (step === "MAIN") {
+      // Nova extração: descarta aborto de execução anterior
+      shouldStop = false;
       const data = await extractMainPage();
       return { success: true, data };
     }
@@ -557,6 +473,13 @@ if (!window.__trivorContentInstalled__) {
   window.__trivorContentInstalled__ = true;
 
   chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+    if (request.action === "ABORT") {
+      // Stop acionado no popup: as fronteiras de passo (expandAllTextButtons,
+      // seções) verificam shouldStop e encerram a extração entre passos.
+      shouldStop = true;
+      sendResponse({ success: true });
+      return;
+    }
     if (request.action === "EXTRACT_STEP") {
       // Proteção: se a URL mudou para fora do perfil, aborta
       const currentUrl = location.href;
