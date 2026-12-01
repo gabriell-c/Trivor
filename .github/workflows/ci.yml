@@ -27,7 +27,11 @@ jobs:
       - name: Install Python deps
         run: |
           python -m pip install --upgrade pip
-          pip install -r backend/requirements.txt
+          # O lock é um `pip freeze` do ambiente Windows do dev: contém
+          # pywin32 (Windows-only, sem wheel p/ o runner Linux) e NADA do
+          # código importa win32 — filtra-se só ele, de forma determinística.
+          grep -v '^pywin32==' backend/requirements.txt > /tmp/requirements-ci.txt
+          pip install -r /tmp/requirements-ci.txt
           # PINADO p/ bater com o pre-commit (ruff v0.11.0): versão flutuante
           # instalava o latest (0.16+), que ativa regras novas (RUF059/
           # RUF100) que o pre-commit não impõe — CI e local divergiam.
@@ -77,7 +81,11 @@ jobs:
       - name: Install deps
         run: |
           python -m pip install --upgrade pip
-          pip install -r backend/requirements.txt
+          # O lock é um `pip freeze` do ambiente Windows do dev: contém
+          # pywin32 (Windows-only, sem wheel p/ o runner Linux) e NADA do
+          # código importa win32 — filtra-se só ele, de forma determinística.
+          grep -v '^pywin32==' backend/requirements.txt > /tmp/requirements-ci.txt
+          pip install -r /tmp/requirements-ci.txt
           pip install pytest
 
       - name: Install apply browser engines (opt-in TRIVOR_BROWSER_TESTS=1)
@@ -167,7 +175,11 @@ jobs:
       - name: Install Python deps
         run: |
           python -m pip install --upgrade pip
-          pip install -r backend/requirements.txt
+          # O lock é um `pip freeze` do ambiente Windows do dev: contém
+          # pywin32 (Windows-only, sem wheel p/ o runner Linux) e NADA do
+          # código importa win32 — filtra-se só ele, de forma determinística.
+          grep -v '^pywin32==' backend/requirements.txt > /tmp/requirements-ci.txt
+          pip install -r /tmp/requirements-ci.txt
           pip install pytest playwright
 
       - name: Install Playwright browsers
