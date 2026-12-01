@@ -1,10 +1,10 @@
 'use client'
 import { useState, useRef } from 'react'
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
 import {
   FileText, Sparkles, CheckCircle2, AlertCircle, RefreshCw, Activity,
   XCircle, RotateCcw, BarChart3, Download, Image as ImageIcon,
-  Link as LinkIcon, Users, ShieldCheck, Clock, Hash, Cpu, Eye,
+  Link as LinkIcon, Users, ShieldCheck, Clock, Hash, Cpu,
 } from 'lucide-react'
 import { getBestProvider } from '../hooks/useIaProviders'
 import type { AnalysisResult, SecaoDiagnostico } from '../types/analysis'
@@ -40,6 +40,11 @@ const TONE = {
   },
 } as const
 
+/* scoreTone LOCAL (intencionalmente não o de lib/score.ts): os limiares
+ * (>=80 bom, >=60 médio) são os mesmos, mas a forma do retorno difere —
+ * aqui devolve um TONE de badge (wrap/glow, classes deste arquivo) para o
+ * ScoreBadge da tela; lib/score devolve text/stroke/bg/border genéricos.
+ * Não mesclar sem unificar o formato dos tons em todo o app. */
 function scoreTone(score: number = 0) {
   if (score >= 80) return TONE.green
   if (score >= 60) return TONE.amber
@@ -460,11 +465,25 @@ export default function LinkedinPage() {
                   <span className="text-slate-500 font-normal">(opcional)</span>
                 </label>
                 <div className="space-y-3">
+                  {/* Dropzone de foto: clique/Enter focam o textarea (onde a
+                   * colagem Ctrl+V é processada) — cursor-pointer exigia um
+                   * comportamento de clique e a região era inacessível por
+                   * teclado. */}
                   <div
+                    role="button"
+                    tabIndex={0}
+                    aria-label="Área da foto de perfil: arraste uma imagem até aqui, ou pressione Enter e cole a foto com Ctrl+V no campo de texto"
                     onDrop={handleDrop}
                     onDragOver={handleDragOver}
                     onDragLeave={handleDragLeave}
-                    className={`flex flex-col items-center justify-center w-full h-28 border-2 border-dashed rounded-xl transition-all cursor-pointer ${
+                    onClick={() => textareaRef.current?.focus()}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        textareaRef.current?.focus()
+                      }
+                    }}
+                    className={`flex flex-col items-center justify-center w-full h-28 border-2 border-dashed rounded-xl transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60 ${
                       dragging
                         ? 'border-blue-400 bg-blue-500/10'
                         : 'border-slate-700 hover:border-blue-400/50 hover:bg-slate-800/40'
@@ -509,7 +528,7 @@ export default function LinkedinPage() {
                         <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-950 border border-slate-700">
                           <img
                             src={imagePreview}
-                            alt="Preview"
+                            alt="Foto de perfil adicionada, enviada junto na análise"
                             className="w-12 h-12 rounded-lg object-cover border border-slate-700"
                           />
                           <div className="flex-1 min-w-0">
@@ -711,12 +730,14 @@ export default function LinkedinPage() {
                           value={`${res.api_info.response_time_ms}ms`}
                           mono
                         />
-                        <MiniStat
-                          icon={<Hash className="w-4 h-4 text-cyan-300" />}
-                          label="Request ID"
-                          value={res.api_info.request_id?.slice(0, 12) + '…'}
-                          mono
-                        />
+                        {res.api_info.request_id && (
+                          <MiniStat
+                            icon={<Hash className="w-4 h-4 text-cyan-300" />}
+                            label="Request ID"
+                            value={res.api_info.request_id.slice(0, 12) + '…'}
+                            mono
+                          />
+                        )}
                       </div>
                     </motion.div>
                   )}

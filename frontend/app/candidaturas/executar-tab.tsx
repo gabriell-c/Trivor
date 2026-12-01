@@ -57,7 +57,10 @@ export default function ExecutarTab() {
         setRuns(d.runs)
         setLog(d.log?.lines ?? [])
         setLogOrigem(d.log?.origem ?? 'execucao')
-        setSesoes(d.sesoes ? Object.fromEntries(d.sesoes.map(s => [s.bot, s])) : null)
+        /* `null` do backend = "sem dados" (ex.: apply dir ausente) — vira
+         * vazio para a linha dos sites mostrar "sem sessão"; null ficaria
+         * presa no skeleton para sempre (carregando || sesoes === null). */
+        setSesoes(d.sesoes ? Object.fromEntries(d.sesoes.map(s => [s.bot, s])) : {})
         setLogins(d.logins ?? {})
       } catch {
         // backend fora no tick — mantém o último estado conhecido e avisa:

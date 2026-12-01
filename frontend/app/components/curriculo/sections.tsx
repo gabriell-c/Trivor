@@ -1270,11 +1270,11 @@ export function CVDiffSection({ area }: { area: string }) {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div>
           <p className="text-sm font-medium text-slate-200 mb-2">Versão anterior</p>
-          <Dropzone accept=".pdf,.docx,.doc,.txt" onFileSelect={(f) => setArquivoAnterior(f || null)} />
+          <Dropzone accept=".pdf,.docx,.doc,.txt" onFileSelect={setArquivoAnterior} />
         </div>
         <div>
           <p className="text-sm font-medium text-slate-200 mb-2">Versão nova</p>
-          <Dropzone accept=".pdf,.docx,.doc,.txt" onFileSelect={(f) => setArquivoNovo(f || null)} />
+          <Dropzone accept=".pdf,.docx,.doc,.txt" onFileSelect={setArquivoNovo} />
         </div>
       </div>
 
@@ -1367,7 +1367,7 @@ export function StepOneForm({
   onAnalyze,
 }: {
   selectedFile: File | null
-  onFileSelect: (file: File) => void
+  onFileSelect: (file: File | null) => void
   area: string
   onArea: (value: string) => void
   jobTitle: string

@@ -33,6 +33,12 @@ export function CustomSelect({ value, onChange, options, placeholder = 'Selecion
         type="button"
         disabled={disabled}
         onClick={() => !disabled && setOpen(!open)}
+        onKeyDown={(e) => {
+          // Escape fecha (mesmo contrato do Select local de config-ias)
+          if (e.key === 'Escape') setOpen(false)
+        }}
+        aria-haspopup="listbox"
+        aria-expanded={open}
         className={`w-full flex items-center justify-between gap-2 px-4 py-3 rounded-2xl text-sm transition-all border ${
           disabled
             ? 'bg-slate-950/40 border-slate-800 text-slate-600 cursor-not-allowed'
@@ -44,15 +50,23 @@ export function CustomSelect({ value, onChange, options, placeholder = 'Selecion
         <span className={`truncate ${!selected ? 'text-slate-500' : 'text-white'}`}>
           {selected ? selected.label : placeholder}
         </span>
-        {open ? <ChevronUp className="w-4 h-4 text-slate-500 flex-shrink-0" /> : <ChevronDown className="w-4 h-4 text-slate-500 flex-shrink-0" />}
+        {open ? <ChevronUp className="w-4 h-4 text-slate-500 flex-shrink-0" aria-hidden /> : <ChevronDown className="w-4 h-4 text-slate-500 flex-shrink-0" aria-hidden />}
       </button>
 
       {open && (
-        <div className="absolute z-[9999] top-full mt-2 w-full bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl shadow-black/50 overflow-hidden">
+        <div
+          role="listbox"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setOpen(false)
+          }}
+          className="absolute z-[9999] top-full mt-2 w-full bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl shadow-black/50 overflow-hidden"
+        >
           <div className="max-h-60 overflow-y-auto py-1">
             {options.map(opt => (
               <button
                 key={opt.value}
+                role="option"
+                aria-selected={value === opt.value}
                 onClick={() => { onChange(opt.value); setOpen(false); }}
                 className={`w-full text-left px-4 py-2.5 text-sm transition-colors ${
                   value === opt.value

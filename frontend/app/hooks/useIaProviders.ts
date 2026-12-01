@@ -60,8 +60,15 @@ export function useIaProviders() {
   const [providers, setProviders] = useState<IAProvider[]>(loadProviders);
 
   useEffect(() => {
-    // Polling otimizado: 5 segundos em vez de 1s
-    const interval = setInterval(() => setProviders(() => loadProviders()), 5000);
+    // Polling otimizado: 5 segundos em vez de 1s. loadProviders() devolve um
+    // array novo a cada tick — sem o gate de igualdade, todo consumer do
+    // hook (ex.: AppShell) re-renderizaria a cada 5s em todas as páginas.
+    const interval = setInterval(() => {
+      const fresh = loadProviders();
+      setProviders((prev) =>
+        JSON.stringify(prev) === JSON.stringify(fresh) ? prev : fresh
+      );
+    }, 5000);
     return () => clearInterval(interval);
   }, []);
 

@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   FileText, Sparkles, CheckCircle2, AlertTriangle, Cpu,
@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 import type { AnalysisResult } from '../types/analysis'
 import { API_BASE_URL } from '../lib/api'
-import { friendlyError } from '../lib/errors'
+import { friendlyError, isAbortError } from '../lib/errors'
 import { scoreTone } from '../lib/score'
 import { CustomSelect } from './CustomSelect'
 import { useExport } from '../hooks/useExport'
@@ -40,6 +40,12 @@ export default function CurriculoTool() {
   const [analysisId, setAnalysisId] = useState(0)
   const [fitAutoRun, setFitAutoRun] = useState(false)
 
+  /* Mesma guarda das seções LLM (sections.tsx): uma corrida de análise em
+   * andamento corta a anterior e é abortada no unmount — resposta atrasada
+   * não sobrescreve a tela (e o fetch órfão não vaza). */
+  const analyzeAbortRef = useRef<AbortController | null>(null)
+  useEffect(() => () => { analyzeAbortRef.current?.abort() }, [])
+
   const { exporting, exportError, exportFormat, setExportFormat, handleExport } = useExport(
     res,
     fileName,
@@ -48,6 +54,7 @@ export default function CurriculoTool() {
   )
 
   const analyzeCV = async (file: File) => {
+    if (loading) return // dupla submissão: já existe análise a caminho
     setLoading(true)
     setError(null)
     setRes(null)
@@ -61,10 +68,15 @@ export default function CurriculoTool() {
     if (jobLevel !== 'Sem nível específico') formData.set('target_role', jobLevel.toLowerCase())
     addLlmProvider(formData, ['curriculo'])
 
+    analyzeAbortRef.current?.abort()
+    const controller = new AbortController()
+    analyzeAbortRef.current = controller
+
     try {
       const response = await fetch(`${API_BASE_URL}/api/cv/analyze`, {
         method: 'POST',
         body: formData,
+        signal: controller.signal,
       })
 
       if (!response.ok) {
@@ -73,12 +85,18 @@ export default function CurriculoTool() {
       }
 
       const data: AnalysisResult = await response.json()
+      /* 200 com payload de erro (ex.: sem chave de API): mostrar o erro em
+       * vez do step 2 com "Score 0.0" — mesmo tratamento do linkedin.tsx. */
+      if (data.error) throw new Error(data.error)
+      if (analyzeAbortRef.current !== controller) return // corrida suplantada
       setRes(data)
       setActiveStep(2)
     } catch (err) {
+      if (isAbortError(err)) return
+      if (analyzeAbortRef.current !== controller) return
       setError(friendlyError(err, 'Falha na análise do currículo.'))
     } finally {
-      setLoading(false)
+      if (analyzeAbortRef.current === controller) setLoading(false)
     }
   }
 

@@ -354,7 +354,9 @@ export interface MarketReportStatistics {
 
 export interface MarketReport {
   summary: MarketReportSummary
-  statistics: MarketReportStatistics
+  /* ausente quando nenhuma vaga passou pela análise da IA (ex.: busca sem
+   * resultados) — a UI tem empty state para esse caso */
+  statistics?: MarketReportStatistics | null
   vagas: MarketJob[]
   sample_jobs?: MarketJob[]
 }

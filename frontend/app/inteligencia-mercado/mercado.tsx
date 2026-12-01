@@ -21,7 +21,6 @@ import {
   ChevronDown,
   ChevronUp,
   MapPin as MapPinIcon,
-  Link as LinkIcon,
   ExternalLink,
   Globe,
   UserCheck,
@@ -35,7 +34,7 @@ import { getBestProvider } from '../hooks/useIaProviders'
 import { API_BASE_URL } from '../lib/api'
 import { friendlyError, isAbortError } from '../lib/errors'
 import { scoreTone } from '../lib/score'
-import type { MarketAnalysisResult, MarketReport, MarketJob, MarketCvFitResult } from '../types/analysis'
+import type { MarketAnalysisResult, MarketJob, MarketCvFitResult } from '../types/analysis'
 
 // Moeda → símbolo exibido. Moedas fora do mapeamento mostram o próprio
 // código (evita "R$" para EUR/GBP/etc.); vazia → padrão real (Brasil).
@@ -59,7 +58,11 @@ export default function MarketIntelligencePage() {
   const [exportFormat, setExportFormat] = useState<'pdf' | 'docx' | 'md'>('pdf')
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<MarketAnalysisResult | null>(null)
-  const [expandedJob, setExpandedJob] = useState<number | null>(null)
+  /* Expansão de vaga-chave por ID estável da vaga (URL, ou composição
+   * source+título+empresa quando não há URL) — não por índice posicional.
+   * Assim trocar os filtros não faz a vaga expandida "pular" para outro
+   * item nem reabrir de surpresa: o estado acompanha a identidade da vaga. */
+  const [expandedJob, setExpandedJob] = useState<string | null>(null)
   const [jobFilter, setJobFilter] = useState<'all' | 'relevant' | 'discarded'>('all')
   const [jobSourceFilter, setJobSourceFilter] = useState('all')
   const [jobSearchText, setJobSearchText] = useState('')
@@ -110,18 +113,13 @@ export default function MarketIntelligencePage() {
   // Location: simples Nacional/Internacional
   const [isInternational, setIsInternational] = useState(false)
 
-  const getLocationValue = (): string => {
-    return isInternational ? 'Remoto Internacional' : 'Remoto Nacional'
-  }
-
   const runAnalysis = async () => {
     if (!jobTitle.trim()) { setError('Preencha o título da vaga.')
       return
     }
-    const loc = getLocationValue()
-    if (!loc.trim()) { setError('Selecione o escopo geográfico.')
-      return
-    }
+    /* Escopo sempre tem valor (Nacional/Internacional) — não há guard
+     * "selecione o escopo": o valor vem do par de botões, nunca fica vazio. */
+    const loc = isInternational ? 'Remoto Internacional' : 'Remoto Nacional'
 
     setLoading(true)
     setError(null)
@@ -222,6 +220,13 @@ export default function MarketIntelligencePage() {
         return true
       })
   }, [R, jobFilter, jobSourceFilter, jobSearchText])
+  /* ID estável da vaga p/ o estado de expansão: URL quando existe (mesma
+   * vaga nas várias análises = mesma expansão), senão composição
+   * source+título+empresa+índice (o índice só entra quando não há URL, o
+   * que limita a instabilidade ao cenário em que não há identidade forte).
+   * O DOM continua usando o idx (único por render). */
+  const keyJob = (job: MarketJob, idx: number) =>
+    job.source_url || `job:${job.source}::${job.title}::${job.company}::${idx}`
   const jobTotalPages = Math.max(1, Math.ceil(jobList.length / JOB_PAGE_SIZE))
   const jobPaginated = jobList.slice(jobPage * JOB_PAGE_SIZE, (jobPage + 1) * JOB_PAGE_SIZE)
 
@@ -664,7 +669,7 @@ export default function MarketIntelligencePage() {
           <div className="flex items-center gap-3 flex-wrap">
             <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-800/80 border border-slate-700/60">
               {(['all', 'relevant', 'discarded'] as const).map(f => (
-                <button key={f} onClick={() => { setJobFilter(f); setJobPage(0); }}
+                <button key={f} onClick={() => { setJobFilter(f); setJobPage(0); setExpandedJob(null); }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                     jobFilter === f ? 'bg-purple-600 text-white' : 'text-slate-400 hover:text-slate-200'
                   }`}>
@@ -674,7 +679,7 @@ export default function MarketIntelligencePage() {
             </div>
             <CustomSelect
               value={jobSourceFilter}
-              onChange={v => { setJobSourceFilter(v); setJobPage(0) }}
+              onChange={v => { setJobSourceFilter(v); setJobPage(0); setExpandedJob(null); }}
               options={[
                 { value: 'all', label: 'Todas as fontes' },
                 { value: 'LinkedIn', label: 'LinkedIn' },
@@ -688,6 +693,7 @@ export default function MarketIntelligencePage() {
             <div className="flex-1 relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" />
               <input type="text" placeholder="Buscar por título ou empresa..."
+                aria-label="Buscar por título ou empresa"
                 className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700/60 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
                 value={jobSearchText}
                 onChange={e => { setJobSearchText(e.target.value); setJobPage(0); }}
@@ -700,12 +706,15 @@ export default function MarketIntelligencePage() {
             <div className="text-center py-8 text-slate-500 text-sm">Nenhuma vaga corresponde aos filtros.</div>
           ) : (
             <div className="space-y-2">
-              {jobPaginated.map(({ job, idx }) => (
+              {jobPaginated.map(({ job, idx }) => {
+                const jk = keyJob(job, idx)
+                const isExpanded = expandedJob === jk
+                return (
                 <div key={idx} className="rounded-2xl bg-slate-950/60 border border-slate-800 overflow-hidden">
                   <div className="p-4">
                     <button
-                      onClick={() => setExpandedJob(expandedJob === idx ? null : idx)}
-                      aria-expanded={expandedJob === idx}
+                      onClick={() => setExpandedJob(isExpanded ? null : jk)}
+                      aria-expanded={isExpanded}
                       aria-controls={`job-details-${idx}`}
                       className="w-full flex items-start justify-between gap-3 text-left rounded-lg hover:bg-slate-800/30 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50"
                     >
@@ -738,7 +747,7 @@ export default function MarketIntelligencePage() {
                         </div>
                       </div>
                       <div className="flex-shrink-0">
-                        {expandedJob === idx
+                        {isExpanded
                           ? <ChevronUp className="w-4 h-4 text-slate-400" />
                           : <ChevronDown className="w-4 h-4 text-slate-400" />
                         }
@@ -753,7 +762,7 @@ export default function MarketIntelligencePage() {
                   </div>
 
                   <AnimatePresence>
-                    {expandedJob === idx && (
+                    {isExpanded && (
                       <motion.div
                         id={`job-details-${idx}`}
                         initial={{ height: 0, opacity: 0 }}
@@ -859,7 +868,8 @@ export default function MarketIntelligencePage() {
                           )}
                         </AnimatePresence>
                       </div>
-                    ))}
+                    )
+                  })}
 
                     {/* Pagination */}
                     {jobTotalPages > 1 && (
@@ -880,6 +890,20 @@ export default function MarketIntelligencePage() {
                     )}
                   </div>
                 )}
+        </div>
+      )}
+
+      {/* Empty state: relatório existe mas sem estatísticas (nenhuma vaga
+          analisada pela IA) — antes a aba de resultados ficava em branco. */}
+      {activeTab === 'results' && R && !R.statistics && (
+        <div className="rounded-3xl bg-slate-900/60 backdrop-blur-xl border border-slate-800 p-10 text-center space-y-4">
+          <div className="w-16 h-16 rounded-2xl bg-slate-800/80 border border-slate-700/60 flex items-center justify-center mx-auto">
+            <AlertCircle className="w-8 h-8 text-slate-500" />
+          </div>
+          <div>
+            <p className="text-slate-300 font-semibold text-sm">Análise concluída sem estatísticas</p>
+            <p className="text-slate-500 text-xs mt-1">Nenhuma vaga foi analisada pela IA. Verifique as chaves da JSearch, amplie a janela temporal ou remova filtros e rode a análise de novo.</p>
+          </div>
         </div>
       )}
 

@@ -6,7 +6,6 @@ import {
   Plus, Trash2, CheckCircle2, XCircle, Loader2, Eye, EyeOff,
   AlertCircle, AlertTriangle, RefreshCw, Pencil, X, Check, Copy, ChevronDown,
   ExternalLink, Bot, Zap, Globe, Save, Server, KeyRound, Link2,
-  Sparkles, Briefcase,
 } from 'lucide-react'
 import { useIaProviders, IAProvider } from '../hooks/useIaProviders'
 import { API_BASE_URL } from '../lib/api'
@@ -428,9 +427,13 @@ function CopyableCode({ value, display }: { value: string; display?: string }) {
   const [copied, setCopied] = useState(false)
   const copy = (e: React.MouseEvent) => {
     e.stopPropagation()
+    // clipboard pode rejeitar (permissão/sem suporte) — nesse caso o
+    // "Copiado" simplesmente não aparece; não crasha nem spama erro
     navigator.clipboard?.writeText(value).then(() => {
       setCopied(true)
       setTimeout(() => setCopied(false), 1400)
+    }).catch(() => {
+      /* falha de cópia aceita em silêncio */
     })
   }
   return (
@@ -758,13 +761,13 @@ export default function ApiSettingsPage() {
     form.set('description', '')
     try {
       const res = await fetch(`${API_BASE_URL}/api/jsearch/save-key`, { method: 'POST', body: form })
-      const data = await res.json()
-      if (data.success) {
+      const data = await res.json().catch(() => null)
+      if (data?.success) {
         setNewKey('')
         setRevealKey(false)
         await loadKeys()
         pushToast('success', 'Chave salva')
-      } else pushToast('error', data.detail || 'Falha ao salvar')
+      } else pushToast('error', data?.detail || 'Falha ao salvar')
     } catch {
       pushToast('error', 'Erro de conexão')
     }

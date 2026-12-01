@@ -1,7 +1,7 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { Children, cloneElement, isValidElement, useEffect, useId, useState } from 'react'
 import {
-  Plus, Trash2, Pencil, Star, Loader2, Zap, Check, X,
+  Trash2, Pencil, Star, Loader2, Zap, Check, X,
 } from 'lucide-react'
 import {
   applyFetch, applyMethod,
@@ -301,10 +301,27 @@ export default function IATab() {
 }
 
 function Campo({ label, children }: { label: string; children: React.ReactNode }) {
+  const id = useId()
+  /* Acessibilidade: associa label↔controle injetando id no primeiro
+   * input/select/textarea que for child direto (o datalist, quando há,
+   * não é o controle e não recebe id). */
+  const kids = Children.toArray(children)
+  let first: React.ReactElement<{ id?: string }> | undefined
+  for (const k of kids) {
+    if (!isValidElement(k)) continue
+    if (typeof k.type === 'string' && ['input', 'select', 'textarea'].includes(k.type)) {
+      first = k as React.ReactElement<{ id?: string }>
+      break
+    }
+  }
+  const controlId = first?.props.id || id
+  const content = first
+    ? kids.map(k => (k === first ? cloneElement(first, { id: controlId }) : k))
+    : children
   return (
     <div>
-      <label className={labelCls}>{label}</label>
-      <div className="mt-1">{children}</div>
+      <label {...(controlId ? { htmlFor: controlId } : {})} className={labelCls}>{label}</label>
+      <div className="mt-1">{content}</div>
     </div>
   )
 }

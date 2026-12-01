@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useId, useState } from 'react'
 import {
   FileText, UploadCloud, Trash2, Pencil, Loader2, Check, File,
 } from 'lucide-react'
@@ -27,6 +27,13 @@ export default function ResumesTab() {
   const [edDesc, setEdDesc] = useState('')
   const [excluindo, setExcluindo] = useState<ResumeItem | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  /* ids para associar label↔input (htmlFor) — os campos de metadados
+   * e de edição renderizam como irmãos sem associação */
+  const idPerfil = useId()
+  const idNome = useId()
+  const idDescricao = useId()
+  const idEdNome = useId()
+  const idEdDesc = useId()
 
   const recarregar = () =>
     applyFetch<{ resumes?: ResumeItem[] }>('/api/apply/resumes')
@@ -144,18 +151,18 @@ export default function ResumesTab() {
           </div>
           <div className="mt-3 grid sm:grid-cols-3 gap-3">
             <div className="sm:col-span-1">
-              <label className={labelCls}>Perfil</label>
-              <input className={`${inputCls} mt-1`} value={perfil} onChange={e => setPerfil(e.target.value)}
+              <label htmlFor={idPerfil} className={labelCls}>Perfil</label>
+              <input id={idPerfil} className={`${inputCls} mt-1`} value={perfil} onChange={e => setPerfil(e.target.value)}
                 placeholder="ex.: backend_python, frontend, dados…" />
             </div>
             <div>
-              <label className={labelCls}>Nome</label>
-              <input className={`${inputCls} mt-1`} value={nome} onChange={e => setNome(e.target.value)}
+              <label htmlFor={idNome} className={labelCls}>Nome</label>
+              <input id={idNome} className={`${inputCls} mt-1`} value={nome} onChange={e => setNome(e.target.value)}
                 placeholder={arquivo.name} />
             </div>
             <div>
-              <label className={labelCls}>Descrição</label>
-              <input className={`${inputCls} mt-1`} value={descricao} onChange={e => setDescricao(e.target.value)}
+              <label htmlFor={idDescricao} className={labelCls}>Descrição</label>
+              <input id={idDescricao} className={`${inputCls} mt-1`} value={descricao} onChange={e => setDescricao(e.target.value)}
                 placeholder="ex.: focado em Python/FastAPI, 3 anos" />
             </div>
           </div>
@@ -209,12 +216,12 @@ export default function ResumesTab() {
                 {ed ? (
                   <div className="mt-2 grid sm:grid-cols-2 gap-2">
                     <div>
-                      <label className={labelCls}>Nome</label>
-                      <input className={`${inputCls} mt-1`} value={edNome} onChange={e => setEdNome(e.target.value)} />
+                      <label htmlFor={idEdNome} className={labelCls}>Nome</label>
+                      <input id={idEdNome} className={`${inputCls} mt-1`} value={edNome} onChange={e => setEdNome(e.target.value)} />
                     </div>
                     <div>
-                      <label className={labelCls}>Descrição</label>
-                      <input className={`${inputCls} mt-1`} value={edDesc} onChange={e => setEdDesc(e.target.value)} />
+                      <label htmlFor={idEdDesc} className={labelCls}>Descrição</label>
+                      <input id={idEdDesc} className={`${inputCls} mt-1`} value={edDesc} onChange={e => setEdDesc(e.target.value)} />
                     </div>
                     <div className="flex gap-2 sm:col-span-2">
                       <button onClick={salvarEdicao} className={btnPrimary}>

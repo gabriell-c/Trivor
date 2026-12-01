@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { Children, cloneElement, isValidElement, useEffect, useId, useState } from 'react'
 import { Check, Loader2 } from 'lucide-react'
 import { applyFetch, applyMethod, cardCls, btnPrimary, inputCls, labelCls, type ApplyConfig } from './apply-api'
 import { ConfirmDialog } from '../components/ConfirmDialog'
@@ -175,6 +175,7 @@ export default function PerfilTab() {
     if (!cfg || !p) return
     setSalvando(true)
     setSalvo(false)
+    setErro(null)
 
     // Monta um novo objeto em vez de mutar o cfg (valor de estado).
     const novoCfg: ApplyConfig = {
@@ -225,20 +226,36 @@ export default function PerfilTab() {
       tecnologias: paraTecnologias(p.tecnologias),
     }
 
+    /* Salvamento por parte: config.yaml e .env são dois PUTs separados —
+     * cada um reflete o próprio estado (sujo/envSujo), e a mensagem diz
+     * exatamente o que persistiu quando um dos dois falha. */
+    let okCfg = false
     try {
       await applyMethod<unknown>("/api/apply/config", "PUT", novoCfg)
+      okCfg = true
+    } catch (e) {
+      /* config não persistiu: nada muda, o bloco inteiro segue "não salvo" */
+      setErro(e instanceof Error ? e.message : "Falha ao salvar a config.")
+    }
+    if (okCfg) setSujo(false)
+
+    let okEnv = true
+    if (okCfg && envSujo && env) {
       // .env só é reescrito se a UI mexeu nele (evita sobrescrever chave
       // que o usuário editou manualmente entre o load e o save).
-      if (envSujo && env) await applyMethod<unknown>("/api/apply/env", "PUT", env)
+      try {
+        await applyMethod<unknown>("/api/apply/env", "PUT", env)
+      } catch (e) {
+        okEnv = false
+        setErro(`Config salva, mas o .env falhou: ${e instanceof Error ? e.message : "falha ao salvar segredos"} — o config.yaml já usará os novos dados; corrija e salve de novo para persistir o .env.`)
+      }
+    }
+    if (okCfg && okEnv) {
       setSalvo(true)
-      setSujo(false)
       setEnvSujo(false)
       setErro(null)
-    } catch (e) {
-      setErro(e instanceof Error ? e.message : "Falha ao salvar.")
-    } finally {
-      setSalvando(false)
     }
+    setSalvando(false)
   }
 
   if (erro && !p) {
@@ -574,10 +591,28 @@ export default function PerfilTab() {
 }
 
 function Campo({ label, children }: { label: string; children: React.ReactNode }) {
+  const id = useId()
+  /* Acessibilidade: associa label↔controle injetando id no primeiro
+   * input/select/textarea. Se a child for um <label> (linha de checkbox),
+   * ela já envolve o input — não há controle separado para apontar e o
+   * label do campo fica sem htmlFor. */
+  const kids = Children.toArray(children)
+  let first: React.ReactElement<{ id?: string }> | undefined
+  for (const k of kids) {
+    if (!isValidElement(k)) continue
+    if (typeof k.type === 'string' && ['input', 'select', 'textarea'].includes(k.type)) {
+      first = k as React.ReactElement<{ id?: string }>
+      break
+    }
+  }
+  const controlId = first?.props.id || id
+  const content = first
+    ? kids.map(k => (k === first ? cloneElement(first, { id: controlId }) : k))
+    : children
   return (
     <div>
-      <label className={labelCls}>{label}</label>
-      <div className="mt-1">{children}</div>
+      <label {...(controlId ? { htmlFor: controlId } : {})} className={labelCls}>{label}</label>
+      <div className="mt-1">{content}</div>
     </div>
   )
 }

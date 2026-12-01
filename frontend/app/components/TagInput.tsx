@@ -40,7 +40,11 @@ export function TagInput({ value, onChange, placeholder = 'Digite e pressione En
         {value.map(tag => (
           <span key={tag} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-medium bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
             {tag}
-            <button onClick={() => removeTag(tag)} className="rounded hover:bg-indigo-500/30 transition">
+            <button
+              onClick={() => removeTag(tag)}
+              aria-label={`Remover ${tag}`}
+              className="rounded hover:bg-indigo-500/30 transition"
+            >
               <X className="w-3 h-3" />
             </button>
           </span>
@@ -53,6 +57,8 @@ export function TagInput({ value, onChange, placeholder = 'Digite e pressione En
           onKeyDown={handleKeyDown}
           onBlur={() => inputValue.trim() && addTag(inputValue)}
           placeholder={value.length === 0 ? placeholder : ''}
+          /* nome estável: o placeholder visível some quando há tags */
+          aria-label={placeholder}
           className="flex-1 min-w-24 bg-transparent text-sm text-white placeholder-slate-600 focus:outline-none"
         />
       </div>

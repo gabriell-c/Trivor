@@ -5,7 +5,6 @@ import {
   AlertCircle,
   CheckCircle,
   Clock,
-  Filter,
   RefreshCw,
   Trash2,
   Eye,
@@ -21,6 +20,7 @@ import {
   Copy,
   Check,
   Search,
+  ChevronDown,
 } from 'lucide-react'
 import type { LogEntry, LogStats } from '../types/analysis'
 import { ConfirmDialog } from '../components/ConfirmDialog'
@@ -76,6 +76,7 @@ function SearchInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
+        aria-label={placeholder}
         className="w-full h-12 pl-10 pr-4 rounded-xl bg-slate-900 border border-slate-700 text-base font-medium text-white placeholder:text-slate-500 outline-none transition-all duration-200 hover:border-slate-600 focus:border-purple-400 focus:ring-4 focus:ring-purple-500/25"
       />
     </div>
@@ -86,9 +87,13 @@ function SearchInput({
 function CopyBtn({ text, label = 'Copiar' }: { text: string; label?: string }) {
   const [copied, setCopied] = useState(false)
   const copy = () => {
+    // clipboard pode rejeitar (permissão/sem suporte) — no máximo o
+    // "Copiado" não aparece; não crasha nem spama erro
     navigator.clipboard?.writeText(text).then(() => {
       setCopied(true)
       setTimeout(() => setCopied(false), 1400)
+    }).catch(() => {
+      /* falha de cópia aceita em silêncio */
     })
   }
   return (
@@ -143,6 +148,9 @@ export default function LogsPage() {
    * banner com "Tentar de novo" — não vira empty-state de sucesso. */
   const [erro, setErro] = useState<string | null>(null)
   const [erroClear, setErroClear] = useState<string | null>(null)
+  /* a página atual devolveu um lot cheio → ainda pode haver mais
+   * (o endpoint não traz total; só dá para saber pela contagem) */
+  const [hasMore, setHasMore] = useState(false)
   const LIMIT = 100
 
   const debouncedFilter = useDebounce(filter, 300)
@@ -161,7 +169,11 @@ export default function LogsPage() {
       const res = await fetch(`${API_BASE_URL}/api/logs?${params}`)
       if (!res.ok) throw new Error(`Erro HTTP ${res.status} ao carregar os logs.`)
       const data = await res.json()
-      setLogs(data.logs || [])
+      const entries = data.logs || []
+      /* offset 0 = recomeço (primeiro load/troca de filtro) → substitui;
+       * "Carregar mais" avança o offset → acrescenta ao que já tem */
+      setLogs(prev => (offset === 0 ? entries : [...prev, ...entries]))
+      setHasMore(entries.length === LIMIT)
       setStats(data.stats || null)
     } catch (e) {
       /* Mantém a última lista/stats conhecidas e expõe o erro no banner. */
@@ -291,7 +303,12 @@ export default function LogsPage() {
           <motion.button
             whileHover={{ scale: 1.03, y: -1 }}
             whileTap={{ scale: 0.97 }}
-            onClick={fetchLogs}
+            onClick={() => {
+              // "Atualizar" recomeça da primeira página (offset 0 → substitui
+              // a lista); se já estava no início, só refaz o fetch
+              if (offset !== 0) setOffset(0)
+              else fetchLogs()
+            }}
             disabled={loading}
             className="inline-flex items-center gap-2 h-12 px-4 text-sm font-semibold text-white bg-purple-600 hover:bg-purple-500 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-purple-500/30 hover:shadow-purple-500/50"
           >
@@ -335,7 +352,12 @@ export default function LogsPage() {
             <p className="text-sm font-semibold text-rose-200">Não foi possível carregar os logs</p>
             <p className="text-sm text-rose-300/90 mt-0.5">{erro}</p>
             <button
-              onClick={fetchLogs}
+              onClick={() => {
+                // retry recomeça da primeira página — com offset > 0 a lista
+                // anterior (já carregada) seria duplicada no append
+                if (offset !== 0) setOffset(0)
+                else fetchLogs()
+              }}
               className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-semibold text-rose-200 hover:text-white transition-colors"
             >
               <RefreshCw className="w-3.5 h-3.5" />
@@ -459,6 +481,23 @@ export default function LogsPage() {
             </table>
           </div>
         </motion.div>
+      )}
+
+      {/* Carregar mais: avança o offset e acrescenta (a troca de filtro
+          volta para o offset 0 e substitui — ver fetchLogs) */}
+      {hasMore && logs.length > 0 && !erro && (
+        <div className="flex justify-center">
+          <motion.button
+            whileHover={{ scale: 1.03, y: -1 }}
+            whileTap={{ scale: 0.97 }}
+            onClick={() => setOffset((o) => o + LIMIT)}
+            disabled={loading}
+            className="inline-flex items-center gap-2 h-12 px-5 text-sm font-semibold text-purple-200 bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/30 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <ChevronDown className={`w-4 h-4 ${loading ? 'animate-pulse' : ''}`} />
+            Carregar mais
+          </motion.button>
+        </div>
       )}
 
       <AnimatePresence>

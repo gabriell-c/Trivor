@@ -1,11 +1,12 @@
 'use client'
 import { useState, useRef, useCallback, useId } from 'react'
-import { Upload, CheckCircle2, FileText, X } from 'lucide-react'
+import { Upload, CheckCircle2, X } from 'lucide-react'
 
 interface DropzoneProps {
   accept?: string
   maxSizeMB?: number
-  onFileSelect: (file: File) => void
+  /* null = o arquivo foi removido (botão X) — o chamador decide o que fazer */
+  onFileSelect: (file: File | null) => void
   children?: React.ReactNode
 }
 
@@ -60,7 +61,7 @@ export function Dropzone({ accept = '.pdf,.docx,.doc', maxSizeMB = 10, onFileSel
     setFile(null)
     setError(null)
     if (inputRef.current) inputRef.current.value = ''
-    onFileSelect(null as unknown as File)
+    onFileSelect(null)
   }, [onFileSelect])
 
   // Acessibilidade: o wrapper é "apenas visual" para o DOM — sem role/tabIndex/

@@ -14,12 +14,11 @@ import {
   Copy,
   Check,
   ArrowUpDown,
-  Timer,
-  BarChart3,
   ListChecks,
 } from 'lucide-react'
 import type { LogEntry, LogStats } from '../types/analysis'
 import { API_BASE_URL } from '../lib/api'
+import { useDebounce } from '../hooks/useDebounce'
 
 const EASE = [0.16, 1, 0.3, 1] as const
 /* O backend /api/logs não tem teto em `limit` (SQL LIMIT direto) — 500 dá
@@ -434,11 +433,23 @@ function LogsTable({
   const [sort, setSort] = useState<SortKey>('recent')
   const [expanded, setExpanded] = useState<string | null>(null)
   const [copied, setCopied] = useState<string | null>(null)
+  /* Busca filtra com debounce (mesmo padrão da página de logs): cada
+   * tecla não re-sorteia/re-filtra a tabela inteira de 500 linhas. */
+  const searchDebounced = useDebounce(search, 300)
+  /* Stagger só na chegada dos primeiros dados; refetches (auto 30s)
+   * entram sem delay por linha e não reanimam as existentes.
+   * Estado (não ref) porque a regra react-hooks/refs veta leitura de ref
+   * durante o render — e a leitura precisa acontecer no JSX. */
+  const [stagger, setStagger] = useState(true)
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (logs.length > 0) setStagger(false)
+  }, [logs.length])
 
   const filtered = useMemo(() => {
     let arr = logs
-    if (search.trim()) {
-      const q = search.toLowerCase()
+    if (searchDebounced.trim()) {
+      const q = searchDebounced.toLowerCase()
       arr = arr.filter((l) => l.endpoint.toLowerCase().includes(q))
     }
     const sorted = [...arr]
@@ -456,13 +467,20 @@ function LogsTable({
         sorted.sort((a, b) => +new Date(b.timestamp) - +new Date(a.timestamp))
     }
     return sorted
-  }, [logs, search, sort])
+  }, [logs, searchDebounced, sort])
 
   const copy = (endpoint: string, id: string) => {
-    navigator.clipboard?.writeText(endpoint).then(() => {
-      setCopied(id)
-      setTimeout(() => setCopied((c) => (c === id ? null : c)), 1600)
-    })
+    // cópia pode falhar (permissão/sem clipboard) — só não mostrar o
+    // feedback; não crasha nem spama erro
+    navigator.clipboard
+      ?.writeText(endpoint)
+      .then(() => {
+        setCopied(id)
+        setTimeout(() => setCopied((c) => (c === id ? null : c)), 1600)
+      })
+      .catch(() => {
+        /* falha de clipboard aceita em silêncio — não havia o que copiar */
+      })
   }
 
   const sortOptions: { key: SortKey; label: string }[] = [
@@ -479,7 +497,7 @@ function LogsTable({
           <h2 className="text-base font-semibold text-white">Registro de requisições</h2>
           <p className="text-sm text-slate-400 mt-0.5">
             {filtered.length.toLocaleString('pt-BR')} registros
-            {search && ` · filtrando por "${search}"`}
+            {searchDebounced && ` · filtrando por "${searchDebounced}"`}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -489,6 +507,7 @@ function LogsTable({
               value={search}
               onChange={(e) => onSearch(e.target.value)}
               placeholder="Buscar endpoint..."
+              aria-label="Buscar endpoint"
               className="pl-9 pr-3 py-2 text-sm bg-slate-950 border border-slate-800 rounded-lg text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-slate-700 w-full sm:w-56"
             />
           </div>
@@ -496,6 +515,7 @@ function LogsTable({
             <select
               value={sort}
               onChange={(e) => setSort(e.target.value as SortKey)}
+              aria-label="Ordenar registros"
               className="appearance-none pl-9 pr-8 py-2 text-sm bg-slate-950 border border-slate-800 rounded-lg text-slate-200 focus:outline-none focus:border-slate-700 cursor-pointer"
             >
               {sortOptions.map((o) => (
@@ -515,10 +535,10 @@ function LogsTable({
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <ListChecks className="w-6 h-6 text-slate-500 mb-3" />
             <p className="text-base text-slate-300 font-medium">
-              {search ? 'Nenhum resultado encontrado' : 'Nenhuma requisição registrada'}
+              {searchDebounced ? 'Nenhum resultado encontrado' : 'Nenhuma requisição registrada'}
             </p>
             <p className="text-sm text-slate-400 mt-1">
-              {search
+              {searchDebounced
                 ? 'Tente outro termo de busca.'
                 : 'A atividade aparecerá aqui em tempo real.'}
             </p>
@@ -555,7 +575,11 @@ function LogsTable({
                   <motion.button
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    transition={{ duration: 0.25, delay: Math.min(i * 0.02, 0.4) }}
+                    transition={
+                      stagger
+                        ? { duration: 0.25, delay: Math.min(i * 0.02, 0.4) }
+                        : { duration: 0.25 }
+                    }
                     onClick={() => setExpanded(isOpen ? null : id)}
                     className="w-full flex items-center gap-4 py-3 text-left hover:bg-slate-800/40 rounded-lg px-2 -mx-2 transition-colors"
                   >
@@ -667,8 +691,12 @@ export default function DashboardPage() {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const [autoRefresh, setAutoRefresh] = useState(false)
   const [search, setSearch] = useState('')
+  /* token de sequência: corrida nova (manual/auto) supera as antigas —
+   * resposta atrasada não sobrescreve o estado mais recente */
+  const fetchSeq = useRef(0)
 
   const fetchData = useCallback(async (isInitial = false) => {
+    const seq = ++fetchSeq.current
     if (isInitial) setInitialLoading(true)
     else setRefreshing(true)
     setError(null)
@@ -681,14 +709,18 @@ export default function DashboardPage() {
       if (!statsRes.ok || !logsRes.ok) throw new Error('Bad response')
 
       const [statsData, logsData] = await Promise.all([statsRes.json(), logsRes.json()])
+      if (seq !== fetchSeq.current) return // corrida superada
       if (statsData?.stats) setStats(statsData.stats)
       if (Array.isArray(logsData?.logs)) setLogs(logsData.logs)
       setLastUpdated(new Date())
     } catch {
+      if (seq !== fetchSeq.current) return
       setError('Não foi possível carregar os dados. Verifique a conexão com o backend.')
     } finally {
-      setInitialLoading(false)
-      setRefreshing(false)
+      if (seq === fetchSeq.current) {
+        setInitialLoading(false)
+        setRefreshing(false)
+      }
     }
   }, [])
 

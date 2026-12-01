@@ -170,6 +170,11 @@ export function GhostBtn({
 }
 
 /* ═══════════ Score badge ═══════════ */
+/* Limiares (>=80 bom / >=60 médio) iguais aos de lib/score.ts, mas a forma
+ * das classes difere: aqui o badge usa wrap/text/glow específicos desta UI
+ * (text-*-300, glow de 24px), enquanto scoreTone() devolve text/stroke/bg/
+ * border genéricos (text-*-400, hex p/ SVG). Manter local é de propósito —
+ * trocar por lib/score mudaria cor/visual do badge. */
 export function ScoreBadge({
   score,
   label,

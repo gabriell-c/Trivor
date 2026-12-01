@@ -1,11 +1,10 @@
 'use client'
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import {
   Send, RefreshCw, ExternalLink, Search, Inbox,
   History, Play, Sparkles, User, FileText,
 } from 'lucide-react'
-import { friendlyError } from '../lib/errors'
 import { applyFetch, inputCls } from './apply-api'
 import ExecutarTab from './executar-tab'
 import IATab from './ia-tab'
@@ -138,6 +137,7 @@ export default function CandidaturasPage() {
   const [qDebounced, setQDebounced] = useState('')
   const [limit, setLimit] = useState(30)
   const [reloadKey, setReloadKey] = useState(0)
+  const loadSeq = useRef(0)
   const reduce = useReducedMotion()
 
   // debounce simples da busca (mesmo padrão dos demais painéis, 300ms)
@@ -147,6 +147,9 @@ export default function CandidaturasPage() {
   }, [q])
 
   const load = useCallback(async () => {
+    // token de sequência: filtro novo a caminho → a resposta da corrida
+    // anterior (mais lenta) não pode sobrescrever o estado mais novo
+    const seq = ++loadSeq.current
     setLoading(true)
     setErr(null)
     try {
@@ -156,14 +159,16 @@ export default function CandidaturasPage() {
           `/api/apply/applications?limit=${limit}&site=${encodeURIComponent(site)}&bucket=${encodeURIComponent(bucket)}&q=${encodeURIComponent(qDebounced)}`
         ),
       ])
+      if (seq !== loadSeq.current) return // corrida superada
       setOverview(ov)
       if (ov.available) {
         setPage(list)
       }
     } catch (e) {
+      if (seq !== loadSeq.current) return
       setErr(e instanceof Error ? e.message : 'Falha ao carregar')
     } finally {
-      setLoading(false)
+      if (seq === loadSeq.current) setLoading(false)
     }
   }, [limit, site, bucket, qDebounced, reloadKey])
 
@@ -260,9 +265,11 @@ export default function CandidaturasPage() {
                 <div className="relative flex-1">
                   <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar por nome da vaga…"
+                    aria-label="Buscar por nome da vaga"
                     className={`${inputCls} pl-10`} />
                 </div>
                 <select value={bucket} onChange={e => setBucket(e.target.value)}
+                  aria-label="Filtrar por status"
                   className={`px-3 py-2.5 rounded-xl bg-slate-900/70 border border-slate-800 text-sm text-slate-300 focus:outline-none focus:border-indigo-500/50 w-full sm:w-auto`}>
                   <option value="">Todos os status</option>
                   <option value="sucesso">Enviadas</option>
