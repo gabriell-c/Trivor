@@ -12,6 +12,7 @@ e similares).
 import json
 import os
 import re
+from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
@@ -104,6 +105,99 @@ _LLM_FALLBACK_MODEL = "auto/best-coding"
 _LLM_FALLBACK_BASE_URL = "http://localhost:20128/v1"
 
 
+# ── Seam ÚNICO de credenciais LLM (F1 do roadmap de refator) ──────────────
+# Antes havia 4 cópias desta cadeia (llm_core, cv_helpers, market_routes,
+# linkedin_routes) com semânticas divergentes. Agora o `tool` nomeia as
+# tabelas abaixo — mudar uma regra (novo usedFor, novo fallback) é editar 1
+# lugar, e os 5 endpoints CV + market + linkedin + ia mudam junto.
+
+# Provider DEDICADO a outra ferramenta nunca é usado implicitamente:
+# usedFor em `_BLOCKED_USED_FOR[tool]` não entra na cadeia de `tool`.
+_BLOCKED_USED_FOR: dict[str, tuple[str, ...]] = {
+    "curriculo": ("none", "market"),
+    "linkedin": ("none", "market"),
+    "market": ("none", "curriculo", "linkedin"),
+}
+# Qual pool de providers salvos é o fallback de cada tool (um provider
+# dedicado a 'curriculo' é fallback do LinkedIn, mas NUNCA do mercado).
+_FALLBACK_TOOL: dict[str, str] = {
+    "curriculo": "curriculo",
+    "linkedin": "curriculo",
+    "market": "market",
+}
+
+
+@dataclass(frozen=True)
+class LLMCredentials:
+    """Resultado de resolve_llm_credentials — SEM client: quem consome
+    constrói o OpenAI no próprio namespace (preserva os patch targets
+    cv_helpers.OpenAI / llm_core.OpenAI que os testes usam)."""
+
+    key: str
+    base_url: str
+    model: str
+
+
+def resolve_llm_credentials(
+    tool: str,
+    provider_id: str | None = None,
+    form_key: str | None = None,
+    form_url: str | None = None,
+    form_model: str | None = None,
+    strict: bool = False,
+) -> LLMCredentials | None:
+    """Cadeia ÚNICA de credenciais: provider_id (escolha explícita da UI) →
+    chave do form → OPENAI_API_KEY (env) → provider salvo do pool de `tool`.
+
+    strict=True (rotas CV): provider_id ausente em TRIVOR_IAS → 404;
+    encontrado mas desabilitado/sem chave → 400 (a escolha explícita NUNCA
+    é redirecionada silenciosamente). strict=False (market/linkedin,
+    legado documentado): problema no provider_id cai no próximo elo.
+    None quando nenhum elo tem chave.
+
+    Deliberadamente NÃO aplica default de model/base_url: isso é decisão de
+    produto por tool (CV cai no router local; market/linkedin caem na
+    OpenAI oficial). O consumidor aplica o seu default nos campos vazios."""
+    key, url, model = form_key, form_url, form_model
+    blocked = _BLOCKED_USED_FOR.get(tool, ("none",))
+    if provider_id:
+        prov = _find_provider_by_id(provider_id)
+        if prov is not None and prov.get("usedFor") not in blocked and prov.get("apiKey"):
+            key = prov["apiKey"]
+            url = prov.get("apiUrl") or url
+            model = prov.get("modelName") or model
+        elif strict:
+            if prov is None:
+                raise HTTPException(status_code=404, detail="Provider não encontrado.")
+            if prov.get("usedFor") in blocked:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Este provider não está habilitado para esta ferramenta.",
+                )
+            raise HTTPException(
+                status_code=400,
+                detail="O provider selecionado não tem chave de API configurada.",
+            )
+        else:
+            logger.warning(
+                f"[LLM] provider_id={provider_id} não resolveu para '{tool}' "
+                "(ausente/desabilitado/sem chave); seguindo a cadeia de fallback."
+            )
+    if not key or key.strip() == "":
+        key = os.getenv("OPENAI_API_KEY", "")
+    if not key or key.strip() == "":
+        prov = _get_provider_for_tool(_FALLBACK_TOOL.get(tool, tool))
+        if prov:
+            key = prov["apiKey"]
+            url = prov.get("apiUrl") or url
+            model = prov.get("modelName") or model
+    if not key or key.strip() == "":
+        return None
+    return LLMCredentials(
+        key=key.strip(), base_url=(url or "").strip(), model=(model or "").strip()
+    )
+
+
 def _resolve_key_and_client(
     provider_id: str | None, api_key: str | None, api_url: str | None, model_name: str | None
 ):
@@ -113,48 +207,18 @@ def _resolve_key_and_client(
 
     Retorna (client, key, model, base_url). Sem chave em nenhum nível,
     client vem None — o endpoint levanta 400. provider_id inexistente
-    levanta 404 na hora (não pode silenciosamente virar outra chave)."""
-    resolved_key = api_key
-    resolved_url = api_url
-    resolved_model = model_name
-
-    if provider_id:
-        prov = _find_provider_by_id(provider_id)
-        if prov is None:
-            # Escolha explícita da UI que não bate com nenhum provider salvo:
-            # 404 honesto, nunca fallback para uma chave diferente
-            raise HTTPException(status_code=404, detail="Provider não encontrado.")
-        if prov.get("usedFor") in ("none", "market"):
-            raise HTTPException(
-                status_code=400, detail="Este provider não está habilitado para esta ferramenta."
-            )
-        if not prov.get("apiKey"):
-            raise HTTPException(
-                status_code=400, detail="O provider selecionado não tem chave de API configurada."
-            )
-        resolved_key = prov["apiKey"]
-        resolved_url = prov.get("apiUrl") or api_url
-        resolved_model = prov.get("modelName") or model_name
-
-    key = resolved_key or os.getenv("OPENAI_API_KEY", "")
-    if not key or key.strip() == "":
-        prov = _get_provider_for_tool("curriculo")
-        if prov:
-            key = prov["apiKey"]
-            resolved_url = prov.get("apiUrl") or resolved_url
-            resolved_model = prov.get("modelName") or resolved_model
-
-    if not key or key.strip() == "":
+    levanta 404 na hora (não pode silenciosamente virar outra chave).
+    Implementação delega para a seam única resolve_llm_credentials (F1);
+    o default de model/base do CV (router local) é aplicado aqui, não no
+    core — market/linkedin usam defaults diferentes."""
+    resolved = resolve_llm_credentials(
+        "curriculo", provider_id, api_key, api_url, model_name, strict=True
+    )
+    if resolved is None:
         return None, None, None, None
-
-    selected_model = (
-        resolved_model if (resolved_model and resolved_model.strip()) else _LLM_FALLBACK_MODEL
-    )
     base_url = (
-        resolved_url if (resolved_url and resolved_url.strip()) else os.getenv("OPENAI_BASE_URL")
+        resolved.base_url or os.getenv("OPENAI_BASE_URL", "").strip() or _LLM_FALLBACK_BASE_URL
     )
-    if not base_url:
-        base_url = _LLM_FALLBACK_BASE_URL
-
-    client = OpenAI(api_key=key, base_url=base_url, timeout=_LLM_TIMEOUT)
-    return client, key, selected_model, base_url
+    selected_model = resolved.model or _LLM_FALLBACK_MODEL
+    client = OpenAI(api_key=resolved.key, base_url=base_url, timeout=_LLM_TIMEOUT)
+    return client, resolved.key, selected_model, base_url

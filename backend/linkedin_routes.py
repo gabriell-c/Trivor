@@ -11,7 +11,12 @@ import uuid
 from app_log import get_app_logger
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import JSONResponse
-from llm_core import _LLM_TIMEOUT, LINKEDIN_PROMPT_FILE, _get_provider_for_tool, _mask_key_preview
+from llm_core import (
+    _LLM_TIMEOUT,
+    LINKEDIN_PROMPT_FILE,
+    _mask_key_preview,
+    resolve_llm_credentials,
+)
 from logging_service import log_request
 from openai import OpenAI
 from rate_limit import limiter
@@ -66,34 +71,18 @@ async def analyze_linkedin(
             message="O texto do perfil excede 100.000 caracteres — encurte e tente novamente.",
             status_code=400,
         )
-    # Se provider_id fornecido, buscar credenciais salvas
-    if provider_id:
-        try:
-            providers = json.loads(os.environ.get("TRIVOR_IAS", "[]"))
-            prov = next((p for p in providers if p.get("id") == provider_id), None)
-            if prov and prov.get("usedFor") not in ("none", "market"):
-                api_key = prov["apiKey"]
-                api_url = prov.get("apiUrl") or api_url
-                model_name = prov.get("modelName") or model_name
-        except Exception:
-            logger.warning(
-                f"[LINKEDIN] provider_id={provider_id} não resolvido (TRIVOR_IAS inválida ou ausente); segue com fallback de chave."
-            )
-
-    # Auto-select provider for linkedin if not provided
-    if not api_key or not api_key.strip():
-        prov = _get_provider_for_tool("curriculo")
-        if prov:
-            api_key = prov["apiKey"]
-            api_url = prov.get("apiUrl") or api_url
-            model_name = prov.get("modelName") or model_name
-
-    key = api_key or os.getenv("OPENAI_API_KEY")
-    if not key or key.strip() == "":
+    # Seam única de credenciais (F1): tool "linkedin" — legado permissivo e
+    # pool de fallback 'curriculo' (o LinkedIn reusa provider dedicado ao CV).
+    # A ordem unificada é provider_id → form → OPENAI_API_KEY → pool salvo;
+    # o legado ligava pool-salvo ANTES do env (diferença só em chamadas sem
+    # chave no form, raras — a UI sempre anexa a chave do provider melhor).
+    resolved = resolve_llm_credentials(
+        "linkedin", provider_id, api_key, api_url, model_name, strict=False
+    )
+    if resolved is None:
         raise HTTPException(status_code=400, detail="Chave de API de IA não fornecida.")
-
-    selected_model = model_name if (model_name and model_name.strip()) else "gpt-4o"
-    base_url = api_url if (api_url and api_url.strip()) else os.getenv("OPENAI_BASE_URL") or None
+    selected_model = resolved.model or "gpt-4o"
+    base_url = resolved.base_url or os.getenv("OPENAI_BASE_URL") or None
 
     # Carregar prompt de sistema
     if LINKEDIN_PROMPT_FILE.exists():
@@ -147,9 +136,9 @@ async def analyze_linkedin(
 
     try:
         if not base_url or "openai.com" in base_url:
-            client = OpenAI(api_key=key, timeout=_LLM_TIMEOUT)
+            client = OpenAI(api_key=resolved.key, timeout=_LLM_TIMEOUT)
         else:
-            client = OpenAI(api_key=key, base_url=base_url, timeout=_LLM_TIMEOUT)
+            client = OpenAI(api_key=resolved.key, base_url=base_url, timeout=_LLM_TIMEOUT)
 
         start_time = time.time()
         comp = await run_in_threadpool(client.chat.completions.create, **create_kwargs)
@@ -205,7 +194,7 @@ async def analyze_linkedin(
             status_code=200,
             duration_ms=int(response_time_ms),
             model=selected_model,
-            api_key_preview=_mask_key_preview(key),
+            api_key_preview=_mask_key_preview(resolved.key),
         )
 
         return data
@@ -220,7 +209,7 @@ async def analyze_linkedin(
             status_code=500,
             duration_ms=0,
             model=selected_model,
-            api_key_preview=_mask_key_preview(key),
+            api_key_preview=_mask_key_preview(resolved.key),
         )
         return error_response(
             code="ANALYSIS_ERROR", message="Erro na análise do LinkedIn", status_code=500

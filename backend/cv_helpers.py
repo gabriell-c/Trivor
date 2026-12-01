@@ -58,7 +58,14 @@ from cv_prompts import (  # noqa: F401
     _validar_citacoes,
 )
 from fastapi import HTTPException
-from llm_core import _LLM_TIMEOUT, _find_provider_by_id, _get_provider_for_tool
+from llm_core import (  # noqa: F401  (reexporte de propósito: patch target histórico dos testes)
+    _LLM_FALLBACK_BASE_URL,
+    _LLM_FALLBACK_MODEL,
+    _LLM_TIMEOUT,
+    _find_provider_by_id,
+    _get_provider_for_tool,
+    resolve_llm_credentials,
+)
 from openai import OpenAI
 
 
@@ -69,38 +76,18 @@ def _resolver_credenciais_llm(
     sem chave nenhuma → HTTP 400. Devolve (key, client pronto, selected_model).
 
     L7: provider_id (quando vem do form) é usado EXATAMENTE — inexistente
-    → 404; não habilitado para a ferramenta → 400. O fallback implícito
-    para outro provider nunca mais tapa a escolha do usuário."""
-    if provider_id:
-        prov = _find_provider_by_id(provider_id)
-        if prov is None:
-            raise HTTPException(status_code=404, detail="Provider não encontrado.")
-        if prov.get("usedFor") in ("none", "market"):
-            raise HTTPException(
-                status_code=400, detail="Este provider não está habilitado para esta ferramenta."
-            )
-        if not prov.get("apiKey"):
-            raise HTTPException(
-                status_code=400, detail="O provider selecionado não tem chave de API configurada."
-            )
-        api_key = prov["apiKey"]
-        api_url = prov.get("apiUrl") or api_url
-        model_name = prov.get("modelName") or model_name
-
-    key = api_key or os.getenv("OPENAI_API_KEY", "")
-    if not key or key.strip() == "":
-        prov = _get_provider_for_tool("curriculo")
-        if prov:
-            api_key = prov["apiKey"]
-            api_url = prov.get("apiUrl") or api_url
-            model_name = prov.get("modelName") or model_name
-            key = api_key
-    if not key or key.strip() == "":
+    → 404; não habilitado para a ferramenta → 400. A cadeia é a seam única
+    resolve_llm_credentials do llm_core (F1); só o default de model/base do
+    CV é aplicado aqui — e o client continua em cv_helpers.OpenAI (patch)."""
+    resolved = resolve_llm_credentials(
+        "curriculo", provider_id, api_key, api_url, model_name, strict=True
+    )
+    if resolved is None:
         raise HTTPException(status_code=400, detail="Chave de API não fornecida.")
-
-    selected_model = model_name if (model_name and model_name.strip()) else "auto/best-coding"
-    base_url = api_url if (api_url and api_url.strip()) else os.getenv("OPENAI_BASE_URL")
-    if not base_url:
-        base_url = "http://localhost:20128/v1"  # omniroute local
-
-    return key, OpenAI(api_key=key, base_url=base_url, timeout=_LLM_TIMEOUT), selected_model
+    base_url = resolved.base_url or os.getenv("OPENAI_BASE_URL") or _LLM_FALLBACK_BASE_URL
+    selected_model = resolved.model or _LLM_FALLBACK_MODEL
+    return (
+        resolved.key,
+        OpenAI(api_key=resolved.key, base_url=base_url, timeout=_LLM_TIMEOUT),
+        selected_model,
+    )

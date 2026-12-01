@@ -7,7 +7,6 @@ apontar o DB via monkeypatch.
 """
 
 import json
-import os
 import re
 import time
 import uuid
@@ -16,7 +15,7 @@ import market_db
 from app_log import get_app_logger
 from export_utils import generate_docx_export, generate_markdown_export, generate_pdf_export
 from fastapi import APIRouter, Form, HTTPException, Request, Response
-from llm_core import _LLM_TIMEOUT, _get_provider_for_tool
+from llm_core import _LLM_TIMEOUT, resolve_llm_credentials
 from market_export import (
     generate_market_docx_export,
     generate_market_markdown_export,
@@ -57,47 +56,22 @@ async def analyze_market(
     time_window: str = Form("90 dias"),
     negative_keywords: str = Form(""),
 ):
-    # Se provider_id fornecido, buscar credenciais salvas. Providers
-    # DEDICADOS a outra ferramenta não valem aqui (linkedin/curriculo/none):
-    # antes, um provider 'linkedin' passava porque só none/curriculo eram
-    # rejeitados — escolha explícita da UI respeita a restrição de uso.
-    if provider_id:
-        try:
-            providers = json.loads(os.environ.get("TRIVOR_IAS", "[]"))
-            prov = next((p for p in providers if p.get("id") == provider_id), None)
-            if prov and prov.get("usedFor") not in ("none", "curriculo", "linkedin"):
-                api_key = prov["apiKey"]
-                api_url = prov.get("apiUrl") or api_url
-                model_name = prov.get("modelName") or model_name
-        except Exception:
-            logger.warning(
-                f"[MARKET/ANALYZE] provider_id={provider_id} não resolvido (TRIVOR_IAS inválida ou ausente); segue com fallback de chave."
-            )
-
-    # Use system-level OPENAI_API_KEY as primary fallback before checking stored providers
-    key = api_key or os.getenv("OPENAI_API_KEY", "")
-
-    # Only use TRIVOR_IAS provider if no system key was found and no explicit api_key was sent
-    if not key or not key.strip():
-        prov = _get_provider_for_tool("market")
-        if prov:
-            api_key = prov["apiKey"]
-            api_url = prov.get("apiUrl") or api_url
-            model_name = prov.get("modelName") or model_name
-            key = api_key
-
-    if not key or key.strip() == "":
+    # Seam única de credenciais (F1): tool "market" — legado permissivo
+    # (provider_id inválido cai na cadeia em vez de 4xx) e pool "market"
+    # (provider dedicado a CV/LinkedIn nunca alimenta o mercado). Defaults
+    # de model/base são os do mercado (OpenAI oficial), não os do CV.
+    resolved = resolve_llm_credentials(
+        "market", provider_id, api_key, api_url, model_name, strict=False
+    )
+    if resolved is None:
         raise HTTPException(status_code=400, detail="Chave de API não fornecida.")
-
-    selected_model = model_name if (model_name and model_name.strip()) else "gpt-4o"
-    base_url = api_url
-    if not base_url or base_url.strip() == "":
-        base_url = "https://api.openai.com/v1"
+    selected_model = resolved.model or "gpt-4o"
+    base_url = resolved.base_url or "https://api.openai.com/v1"
 
     start_time = time.time()
 
     try:
-        client = OpenAI(api_key=key, base_url=base_url, timeout=_LLM_TIMEOUT)
+        client = OpenAI(api_key=resolved.key, base_url=base_url, timeout=_LLM_TIMEOUT)
         report = await run_in_threadpool(
             run_market_analysis,
             db_file=market_db.DB_FILE,
