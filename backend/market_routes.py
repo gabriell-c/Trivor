@@ -114,6 +114,24 @@ async def analyze_market(
 
 
 # ---------------------------------------------------------------------------
+# Progresso ao vivo do pipeline (F4): a UI faz poll durante os minutos de
+# análise; lê o estado durável gravado pelo pipeline em market_db.
+# ---------------------------------------------------------------------------
+
+
+@router.get("/api/market/progress")
+async def market_progress():
+    """Último pipeline de mercado em andamento (ou finalizado há <2h).
+
+    GET de leitura — a front faz poll a cada ~5s durante a análise.
+    `null` quando não há nada para mostrar."""
+    progress = await run_in_threadpool(market_db.get_pipeline_progress, market_db.DB_FILE)
+    if progress is None:
+        return {"progress": None}
+    return {"progress": progress}
+
+
+# ---------------------------------------------------------------------------
 # Endpoints de Exportação
 # ---------------------------------------------------------------------------
 

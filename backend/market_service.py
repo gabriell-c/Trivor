@@ -39,6 +39,37 @@ class MarketPipelineRunningError(Exception):
     converte para HTTP 409."""
 
 
+# ── Progresso durável do pipeline (F4) ────────────────────────────────────
+# A UI lê /api/market/progress durante os minutos de execução. O estado é
+# persistido em market_db (sobrevive a restart, diferente do flag em
+# memória). run_id = None (o executor legado/testes) silencia o progresso
+# sem quebrar nada: os helpers viram no-op.
+def _progress_create(db_file, run_id, job_title):
+    # Progresso é conveniência da UI: falha de escrita NUNCA pode derrubar a
+    # análise (o resultado é o relatório, não o acompanhamento dele).
+    if run_id:
+        try:
+            create_pipeline_run(db_file, run_id, job_title)
+        except Exception as e:
+            logger.warning(f"[PIPELINE] progresso: não criou {run_id}: {e}")
+
+
+def _progress_update(db_file, run_id, stage, message="", jobs_loaded=None, jobs_analyzed=None):
+    if run_id:
+        try:
+            update_pipeline_run(db_file, run_id, stage, message, jobs_loaded, jobs_analyzed)
+        except Exception as e:
+            logger.warning(f"[PIPELINE] progresso: não atualizou {run_id} em '{stage}': {e}")
+
+
+def _progress_finish(db_file, run_id, status, jobs_analyzed=None):
+    if run_id:
+        try:
+            finish_pipeline_run(db_file, run_id, status, jobs_analyzed)
+        except Exception as e:
+            logger.warning(f"[PIPELINE] progresso: não finalizou {run_id}: {e}")
+
+
 # Import logging service for AI call tracking
 from logging_service import log_request as log_ai_call
 from market_db import (
@@ -46,7 +77,10 @@ from market_db import (
 )
 from market_db import (
     _connect_market_db,
+    create_pipeline_run,
+    finish_pipeline_run,
     init_market_db,
+    update_pipeline_run,
 )
 from market_jsearch import (
     _build_jobs_from_raw,  # noqa: F401 (facade de compat — testes/main importam daqui)
@@ -1069,6 +1103,12 @@ def run_market_analysis(
             "Já existe uma análise de mercado em andamento. Tente novamente em instantes."
         )
     _pipeline_em_andamento = True
+    # F4: progresso durável — a UI lê /api/market/progress durante os
+    # minutos de execução (o flag em memória some num restart; a tabela,
+    # não). run_id = uuid do request; erros de escrita de progresso são
+    # logados e nunca derrubam a análise.
+    run_id = str(uuid.uuid4())
+    _progress_create(db_file, run_id, job_title)
     try:
         return _executar_pipeline_mercado(
             db_file,
@@ -1081,7 +1121,11 @@ def run_market_analysis(
             time_window,
             negative_keywords,
             jsearch_api_keys,
+            run_id,
         )
+    except Exception:
+        _progress_finish(db_file, run_id, "failed")
+        raise
     finally:
         # try/finally: o flag e a lock sempre liberam, mesmo em erro
         _pipeline_em_andamento = False
@@ -1099,10 +1143,12 @@ def _executar_pipeline_mercado(
     time_window: str,
     negative_keywords: str = "",
     jsearch_api_keys: list[str] | None = None,
+    run_id: str | None = None,
 ) -> dict[str, Any]:
     """Corpo do pipeline (sempre chamado sob a guarda single-flight)."""
 
     # 1. Garante vagas de amostragem no DB (limpa buscas anteriores para evitar dados de outra área)
+    _progress_update(db_file, run_id, "coleta", "Buscando vagas (JSearch)…")
     init_market_db(db_file)
     conn = _connect_market_db(db_file)
     conn.execute("DELETE FROM market_raw_jobs")
@@ -1132,6 +1178,7 @@ def _executar_pipeline_mercado(
     total_jobs = len(raw_jobs)
     if total_jobs == 0:
         conn.close()
+        _progress_finish(db_file, run_id, "done", 0)
         return {
             "summary": {
                 "job_title": job_title,
@@ -1160,6 +1207,13 @@ def _executar_pipeline_mercado(
     total_scanned = len(raw_jobs)
     logger.info(
         f"[MARKET] Pré-filtro: {total_scanned} vagas → {len(pending)} vagas para análise IA"
+    )
+    _progress_update(
+        db_file,
+        run_id,
+        "precos",
+        f"{total_scanned} vagas coletadas; {len(pending)} vão para a IA",
+        jobs_loaded=total_scanned,
     )
 
     # Processa em lotes
@@ -1291,6 +1345,17 @@ def _executar_pipeline_mercado(
             )
             conn.commit()
 
+        # Progresso ao vivo (F4): a UI mostra "IA analisando X/Y" — o
+        # contador é a fronteira do lote atual; falha de escrita não derruba.
+        _progress_update(
+            db_file,
+            run_id,
+            "analise",
+            f"IA analisando {min(batch_start + len(batch), len(pending))}/{len(pending)} vagas",
+            jobs_loaded=total_scanned,
+            jobs_analyzed=min(batch_start + len(batch), len(pending)),
+        )
+
     conn.close()
 
     elapsed_analysis = time.time() - analysis_start
@@ -1299,6 +1364,13 @@ def _executar_pipeline_mercado(
     )
 
     # 4. Agregação de métricas
+    _progress_update(
+        db_file,
+        run_id,
+        "agregacao",
+        f"Agregando {relevant_count} vagas relevantes",
+        jobs_analyzed=len(pending),
+    )
     conn = _connect_market_db(db_file)
     cursor = conn.cursor()
     rel_total = max(relevant_count, 1)
@@ -1487,4 +1559,6 @@ def _executar_pipeline_mercado(
             f"[MARKET] log de conclusão da análise falhou (relatório já retornado): {exc}"
         )
 
+    # F4: progresso → done (a UI para de mostrar o pipeline vivo).
+    _progress_finish(db_file, run_id, "done", relevant_count)
     return report_result

@@ -34,7 +34,7 @@ import { getBestProvider } from '../hooks/useIaProviders'
 import { API_BASE_URL } from '../lib/api'
 import { friendlyError, isAbortError } from '../lib/errors'
 import { scoreTone } from '../lib/score'
-import type { MarketAnalysisResult, MarketJob, MarketCvFitResult } from '../types/analysis'
+import type { MarketAnalysisResult, MarketJob, MarketCvFitResult, MarketPipelineProgress } from '../types/analysis'
 
 // Moeda → símbolo exibido. Moedas fora do mapeamento mostram o próprio
 // código (evita "R$" para EUR/GBP/etc.); vazia → padrão real (Brasil).
@@ -86,6 +86,30 @@ export default function MarketIntelligencePage() {
   const analysisAbortRef = useRef<AbortController | null>(null)
   useEffect(() => () => { analysisAbortRef.current?.abort() }, [])
 
+  // Progresso ao vivo do pipeline (F4): a análise dura minutos; a UI faz
+  // poll em /api/market/progress enquanto `loading` mostra estágio +
+  // contadores em vez de um "analisando…" cego. O card é gateado em
+  // `loading`, então o progresso de um run anterior nunca aparece — o
+  // reset acontece no início de runAnalysis (evento, contexto legítimo),
+  // nunca no corpo do effect (regra do Next 16: sem setState síncrono).
+  const [progress, setProgress] = useState<MarketPipelineProgress | null>(null)
+  useEffect(() => {
+    if (!loading) return
+    let ativo = true
+    const tick = async () => {
+      try {
+        const r = await fetch(`${API_BASE_URL}/api/market/progress`)
+        const data = await r.json().catch(() => null)
+        if (ativo) setProgress((data?.progress as MarketPipelineProgress | null) ?? null)
+      } catch {
+        /* progresso é conveniência — falha de rede não bloqueia a análise */
+      }
+    }
+    tick()
+    const id = window.setInterval(tick, 4000)
+    return () => { ativo = false; window.clearInterval(id) }
+  }, [loading])
+
   const runCvFit = async () => {
     if (!fitFile) { setFitError('Selecione o arquivo do seu CV (.pdf, .docx ou .txt).')
       return
@@ -124,6 +148,7 @@ export default function MarketIntelligencePage() {
     setLoading(true)
     setError(null)
     setResult(null)
+    setProgress(null) // zera o progresso do run anterior (evento, não effect)
 
     // Aborte a corrida anterior (se o usuário re-rodou rápido) para a
     // resposta atrasada não sobrescrever a nova.
@@ -346,6 +371,28 @@ export default function MarketIntelligencePage() {
             <TrendingUp className="w-4 h-4" />
             {loading ? 'Analisando Mercado...' : 'Analisar Mercado'}
           </CustomButton>
+        </div>
+      )}
+
+      {/* Progresso ao vivo do pipeline (F4): estágio + contadores enquanto
+       * a análise de minutos roda; a UI faz poll em /api/market/progress. */}
+      {loading && (
+        <div className="rounded-3xl bg-indigo-500/5 backdrop-blur-xl border border-indigo-500/20 p-5 md:p-6 space-y-3" aria-live="polite">
+          <div className="flex items-center gap-3">
+            <Activity className="w-5 h-5 text-indigo-400 animate-pulse flex-shrink-0" />
+            <div className="text-sm font-semibold text-indigo-200">
+              {progress ? progress.stage_message : 'Preparando a análise…'}
+            </div>
+          </div>
+          {progress && (progress.jobs_analyzed != null || progress.jobs_loaded != null) && (
+            <div className="text-xs text-indigo-300/80">
+              {progress.jobs_analyzed != null && progress.jobs_loaded != null
+                ? `IA analisando ${progress.jobs_analyzed}/${progress.jobs_loaded} vagas`
+                : progress.jobs_loaded != null
+                  ? `${progress.jobs_loaded} vagas coletadas`
+                  : 'Coletando vagas…'}
+            </div>
+          )}
         </div>
       )}
 

@@ -80,6 +80,24 @@ CREATE TABLE IF NOT EXISTS jsearch_keys (
     last_tested TEXT,
     created_at TEXT
 );
+
+-- Progresso durável do pipeline de mercado (F4): o run de minutos é um
+-- black box para a UI; a tabela permite "estágio atual + contadores" que
+-- sobrevivem a restart (o estado em memória single-flight some se o
+-- processo cair). Uma linha por análise; `status` vira done/failed/aborted
+-- no final e os contadores ficam p/ auditoria.
+CREATE TABLE IF NOT EXISTS market_pipeline_runs (
+    id TEXT PRIMARY KEY,
+    job_title TEXT,
+    status TEXT,
+    stage TEXT,
+    stage_message TEXT,
+    jobs_loaded INTEGER,
+    jobs_analyzed INTEGER,
+    started_at TEXT,
+    updated_at TEXT,
+    finished_at TEXT
+);
 """
 
 
@@ -264,3 +282,128 @@ def _apply_reports_retention(cursor, keep: int | None = None) -> None:
         "(SELECT rowid FROM market_reports ORDER BY rowid DESC LIMIT ?)",
         (keep,),
     )
+
+
+# ── Progresso do pipeline (F4) ────────────────────────────────────────────
+# Estado durável do run de mercado: sobrevive a restart (o flag em memória
+# do single-flight não). Cada estágio do pipeline atualiza a linha; a UI
+# lê em /api/market/progress. Falha de escrita de progresso NUNCA derruba
+# a análise — só loga (progresso é conveniência, não parte do resultado).
+
+
+def create_pipeline_run(db_file: Path, run_id: str, job_title: str) -> None:
+    from datetime import datetime
+
+    conn = _connect_market_db(db_file)
+    try:
+        now = datetime.now().isoformat()
+        conn.execute(
+            "INSERT INTO market_pipeline_runs "
+            "(id, job_title, status, stage, stage_message, jobs_loaded, jobs_analyzed, started_at, updated_at) "
+            "VALUES (?, ?, 'running', 'inicio', 'Análise iniciada', 0, 0, ?, ?)",
+            (run_id, job_title, now, now),
+        )
+        conn.commit()
+    except sqlite3.Error as e:
+        logger.warning(f"[PIPELINE] não criou run de progresso {run_id}: {e}")
+    finally:
+        conn.close()
+
+
+def update_pipeline_run(
+    db_file: Path,
+    run_id: str,
+    stage: str,
+    stage_message: str = "",
+    jobs_loaded: int | None = None,
+    jobs_analyzed: int | None = None,
+) -> None:
+    from datetime import datetime
+
+    conn = _connect_market_db(db_file)
+    try:
+        now = datetime.now().isoformat()
+        conn.execute(
+            "UPDATE market_pipeline_runs SET stage=?, stage_message=?, "
+            "jobs_loaded=COALESCE(?, jobs_loaded), jobs_analyzed=COALESCE(?, jobs_analyzed), "
+            "updated_at=? WHERE id=?",
+            (stage, stage_message, jobs_loaded, jobs_analyzed, now, run_id),
+        )
+        conn.commit()
+    except sqlite3.Error as e:
+        logger.warning(f"[PIPELINE] não atualizou progresso {run_id} em '{stage}': {e}")
+    finally:
+        conn.close()
+
+
+def finish_pipeline_run(
+    db_file: Path, run_id: str, status: str, jobs_analyzed: int | None = None
+) -> None:
+    from datetime import datetime
+
+    conn = _connect_market_db(db_file)
+    try:
+        now = datetime.now().isoformat()
+        conn.execute(
+            "UPDATE market_pipeline_runs SET status=?, stage=?, stage_message=?, "
+            "jobs_analyzed=COALESCE(?, jobs_analyzed), updated_at=?, finished_at=? WHERE id=?",
+            (
+                status,
+                "finalizado" if status == "done" else status,
+                status,
+                jobs_analyzed,
+                now,
+                now,
+                run_id,
+            ),
+        )
+        conn.commit()
+    except sqlite3.Error as e:
+        logger.warning(f"[PIPELINE] não finalizou progresso {run_id}: {e}")
+    finally:
+        conn.close()
+
+
+def get_pipeline_progress(db_file: Path) -> dict | None:
+    """Último run em andamento (ou o mais recente finalizado há <2h) —
+    None quando não há nada p/ a UI mostrar."""
+    from datetime import datetime, timedelta
+
+    conn = _connect_market_db(db_file)
+    try:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute(
+            "SELECT * FROM market_pipeline_runs ORDER BY updated_at DESC LIMIT 1"
+        ).fetchone()
+    except sqlite3.Error:
+        conn.close()
+        return None
+    conn.close()
+    if row is None:
+        return None
+    d = dict(row)
+    # Só expõe "live" se for running OU finalizado há menos de 2h; senão
+    # a UI trataria um run de 2024 como "em andamento" — volta None.
+    if d.get("status") != "running":
+        try:
+            updated = datetime.fromisoformat(d.get("updated_at") or "")
+        except ValueError:
+            updated = None
+        if updated is None or datetime.now() - updated > timedelta(hours=2):
+            return None
+    return d
+
+
+def last_pipeline_run(db_file: Path) -> dict | None:
+    """O mais recente run (qualquer status) — p/ diagnóstico na UI."""
+    conn = _connect_market_db(db_file)
+    try:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute(
+            "SELECT * FROM market_pipeline_runs ORDER BY updated_at DESC LIMIT 1"
+        ).fetchone()
+        return dict(row) if row else None
+    except sqlite3.Error:
+        return None
+    finally:
+        conn.close()

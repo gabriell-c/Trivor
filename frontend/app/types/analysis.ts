@@ -375,3 +375,22 @@ export interface MarketAnalysisResult {
     response_time_ms: number
   }
 }
+
+/**
+ * Progresso ao vivo do pipeline de mercado (F4): o backend persiste o
+ * estágio atual em `market_pipeline_runs` enquanto a análise (minutos)
+ * roda; a UI faz poll em `GET /api/market/progress`. `null` quando não há
+ * nada para mostrar (não iniciado ou finalizado há mais de 2h).
+ */
+export interface MarketPipelineProgress {
+  id: string
+  job_title: string
+  status: 'running' | 'done' | 'failed'
+  stage: string
+  stage_message: string
+  jobs_loaded: number | null
+  jobs_analyzed: number | null
+  started_at: string | null
+  updated_at: string | null
+  finished_at: string | null
+}
