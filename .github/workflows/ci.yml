@@ -30,6 +30,11 @@ jobs:
       - name: Ruff (Python)
         run: ruff check backend/ tests/
 
+      - name: Ruff format check
+        # Alinha o CI com o pre-commit (hook ruff-format): confere que os
+        # arquivos Python já estão formatados, sem alterar nada.
+        run: ruff format --check backend/ tests/
+
       - name: Set up Node
         uses: actions/setup-node@v4
         with:

@@ -28,7 +28,9 @@ test: test-backend test-frontend ## Roda todos os testes
 test-backend: ## Roda testes do backend
 	@echo "🧪 Rodando testes do backend..."
 	@echo "   (pasta tests/ fica na raiz do projeto)"
-	python -m pytest tests/ -v
+	@echo "   (test_load.py espera o backend rodando na porta 8000)"
+	@echo "   (e2e fica no alvo test-frontend — alinhado ao CI)"
+	python -m pytest tests/ -v --ignore=tests/test_e2e.py
 
 test-frontend: ## Roda testes de frontend (E2E Playwright + acessibilidade)
 	@echo "🧪 Rodando testes de frontend (pytest + Playwright)..."

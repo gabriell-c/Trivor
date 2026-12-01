@@ -22,11 +22,11 @@ ignore = [
 
 [lint.per-file-ignores]
 "__init__.py" = ["F401"]
-"tests/**/*" = ["S101", "PLR2004"]
-# Handlers de rota têm 5+ parâmetros de form (api_key/api_url/model_name/
-# provider_id + campos de negócio); o limite de 5 é regra, não estilo.
-"**/main.py" = ["PLR0913"]
-"**/*_routes.py" = ["PLR0913"]
+# Nota: S (bandit) e PLR (pylint) não estão em `select` — ignores antigos de
+# S101/PLR2004 (tests/**) e PLR0913 (**/main.py, **/*_routes.py) eram inertes
+# e foram removidos. Se um dia PLR for habilitado: route handlers de API
+# (api_key/api_url/model_name/provider_id + campos de negócio) precisam de
+# PLR0913, e tests/** de S101 (assert) e PLR2004 (literals numéricos).
 # Bots re-importam módulos extraídos via star import (ex.: indeed_regras,
 # indeed_ia, solides_ia) para manter os call sites intactos — o
 # "may be undefined" é falso positivo.

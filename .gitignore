@@ -79,6 +79,8 @@ desktop.ini
 
 # Screenshots/relatórios locais do Playwright MCP (contém PII — nunca commitar)
 .playwright-mcp/
+# Relatórios HTML do Playwright (gerados em falhas de e2e; ver ci.yml → e2e-screenshots)
+playwright-report/
 
 # Estado local do runner/dry-run e screenshots com PII
 apply/downloaded_files/

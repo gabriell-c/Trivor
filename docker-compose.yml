@@ -33,9 +33,15 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.frontend
+      # NEXT_PUBLIC_* é assada no BUILD do Next.js (inlining no bundle do
+      # cliente): a ARG abaixo é lida em tempo de build, não em runtime.
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
     ports:
       - "3000:3000"
     environment:
+      # Build-time-baked via ARG no Dockerfile (ver acima) — o bundle do
+      # cliente não lê variável de runtime; mantém a linha documentando a intenção.
       - NEXT_PUBLIC_API_URL=http://localhost:8000
     depends_on:
       backend:
