@@ -33,15 +33,13 @@ def _format_exts(exts: set[str]) -> str:
 _SUPPORTED_EXTS_MSG = _format_exts(_ALLOWED_EXTS)
 
 
-def _extract_pdf_text_pymupdf(pdf_path: str) -> str:
-    """Extrai texto de PDF usando PyMuPDF — preserva ordem correta em layouts de colunas."""
-    try:
-        import pymupdf
+def _texto_pymupdf_doc(doc) -> str:
+    """Algoritmo de texto do PyMuPDF sobre um documento JÁ ABERTO.
 
-        doc = pymupdf.open(pdf_path)
-    except Exception as e:
-        logger.warning(f"[PYMUPDF] Falhou ao abrir: {e}")
-        return ""
+    Preserva a ordem correta em layouts de colunas. É o corpo de
+    `_extract_pdf_text_pymupdf` extraído para poder rodar 1× num documento
+    único (F2 — abertura única do PDF): o bundle `extrair_cv_completo`
+    chama isto + links + páginas + selecionável numa única `pymupdf.open`."""
     all_text = []
     try:
         for page in doc:
@@ -94,6 +92,19 @@ def _extract_pdf_text_pymupdf(pdf_path: str) -> str:
     except Exception as e:
         logger.warning(f"[PYMUPDF] Falhou: {e}")
         return ""
+
+
+def _extract_pdf_text_pymupdf(pdf_path: str) -> str:
+    """Extrai texto de PDF usando PyMuPDF (abre e fecha o doc por conta)."""
+    try:
+        import pymupdf
+
+        doc = pymupdf.open(pdf_path)
+    except Exception as e:
+        logger.warning(f"[PYMUPDF] Falhou ao abrir: {e}")
+        return ""
+    try:
+        return _texto_pymupdf_doc(doc)
     finally:
         doc.close()
 
@@ -268,6 +279,78 @@ def _count_pdf_pages(pdf_path: str) -> int:
     except Exception as e:
         logger.warning(f"[PAGES] Falhou: {e}")
         return 1
+
+
+def extrair_cv_completo(pdf_path: str) -> dict:
+    """F2 (abertura única do PDF): texto + links + páginas + selecionável
+    em UMA única `pymupdf.open` — no happy path o arquivo é aberto 1 vez.
+
+    Antes, o analyze_cv abria o MESMO PDF até 5× (texto, links, páginas,
+    selecionável — cada função com seu `pymupdf.open`). Agora o happy path
+    lê os 4 do documento único. Só quando o texto via PyMuPDF sai vazio
+    (PDF escaneado/imagem — caso raro) os fallbacks reabrem o arquivo
+    (pypdfium/docling/pdfplumber + links/páginas/selecionável antigos),
+    preservando o comportamento exato desse ramo.
+
+    Devolve: texto, extrator, fallback, links, paginas, selecionavel."""
+    import pymupdf
+
+    try:
+        doc = pymupdf.open(pdf_path)
+    except Exception as e:
+        logger.warning(f"[CV FULL] PyMuPDF não abriu: {e}")
+        doc = None
+
+    if doc is not None:
+        texto = ""
+        links: list[str] = []
+        paginas = 1
+        selecionavel = {"selecionavel": True, "problema": None}
+        try:
+            texto = _texto_pymupdf_doc(doc)
+            if texto and texto.strip():
+                # MESMO doc, sem reabrir
+                for page in doc:
+                    for link in page.get_links():
+                        uri = link.get("uri", "")
+                        if uri and str(uri) not in links:
+                            links.append(str(uri))
+                paginas = len(doc)
+                p1 = doc[0].get_text("text")
+                if not p1 or len(p1.strip()) < 50:
+                    selecionavel = {
+                        "selecionavel": False,
+                        "problema": "PDF parece ser imagem escaneada (pouco texto extraído)",
+                    }
+                if links:
+                    logger.info(f"[LINKS] {len(links)} via PyMuPDF (bundle)")
+                return {
+                    "texto": texto,
+                    "extrator": "pymupdf",
+                    "fallback": False,
+                    "links": links,
+                    "paginas": paginas,
+                    "selecionavel": selecionavel,
+                }
+        except Exception as e:
+            # doc abriu mas a leitura falhou — segue p/ a cadeia completa
+            logger.warning(f"[CV FULL] leitura no bundle falhou: {e}")
+        finally:
+            doc.close()
+
+    # Fallback (caso raro): cadeia original — reabre o arquivo nos extractors
+    texto, extrator, fallback = _extract_cv_text(pdf_path, ".pdf")
+    links = _extract_pdf_links(pdf_path)
+    paginas = _count_pdf_pages(pdf_path)
+    selecionavel = _check_pdf_selectable(pdf_path)
+    return {
+        "texto": texto,
+        "extrator": extrator,
+        "fallback": fallback,
+        "links": links,
+        "paginas": paginas,
+        "selecionavel": selecionavel,
+    }
 
 
 def _extract_cv_text(temp_path: str, ext: str) -> tuple:

@@ -114,16 +114,31 @@ def _carregar_prompt_cv(caminho: Path, fallback: str) -> str:
 
 
 def _montar_checklist_guia(
-    temp_path: str, ext: str, filename: str, markdown_text: str, links_info: list, logger
+    temp_path: str,
+    ext: str,
+    filename: str,
+    markdown_text: str,
+    links_info: list,
+    logger,
+    pdf_info: dict | None = None,
 ) -> dict:
     """As 12 verificações do guia (checklist). Corpo íntegro do analyze_cv
-    original — só saiu da rota para reduzir a complexidade dela."""
+    original — só saiu da rota para reduzir a complexidade dela.
+
+    `pdf_info` (F2): quando a rota já abriu o PDF 1× (bundle
+    `extrair_cv_completo`), repassa `{paginas, selecionavel}` e o checklist
+    NÃO reabre o arquivo. Sem o parâmetro, reabre (comportamento antigo —
+    usado por testes e pelos outros endpoints que ainda chamam direto)."""
     checklist_validacao: dict = {}
 
     # 1. Verificar se PDF é selecionável
     if ext == ".pdf":
-        checklist_validacao["pdf_selecionavel"] = _check_pdf_selectable(temp_path)
-        checklist_validacao["numero_paginas"] = _count_pdf_pages(temp_path)
+        if pdf_info:
+            checklist_validacao["pdf_selecionavel"] = pdf_info.get("selecionavel")
+            checklist_validacao["numero_paginas"] = pdf_info.get("paginas")
+        else:
+            checklist_validacao["pdf_selecionavel"] = _check_pdf_selectable(temp_path)
+            checklist_validacao["numero_paginas"] = _count_pdf_pages(temp_path)
         logger.info(f"[CHECKLIST] Páginas: {checklist_validacao['numero_paginas']}")
 
     # 2. Verificar nome do arquivo

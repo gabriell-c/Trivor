@@ -34,7 +34,6 @@ from cv_helpers import (
     _dedupe_keep_order,
     _detect_hyperlinks,
     _extract_cv_text,
-    _extract_pdf_links,
     _filtrar_ortografia_grounding,
     _md_cache,
     _montar_checklist_guia,
@@ -46,6 +45,7 @@ from cv_helpers import (
     _text_to_markdown,
     _validar_citacoes,
     calc_fit_score,
+    extrair_cv_completo,
 )
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
@@ -121,9 +121,18 @@ async def analyze_cv(
             # ("Erro ao extrair texto do documento.") alimentava 2 chamadas de
             # análise inventada — agora é 400 direto (o fit_com_vaga de :218
             # continua tratando o sentinela por defensividade).
-            markdown_text, extractor_used, _ = await run_in_threadpool(
-                _extract_cv_text, temp_path, ext
-            )
+            # F2: PDF abre 1× (bundle texto+links+páginas+selecionável);
+            # docx/txt segue no caminho antigo (docling).
+            if ext == ".pdf":
+                bundle = await run_in_threadpool(extrair_cv_completo, temp_path)
+                markdown_text = bundle["texto"]
+                extractor_used = bundle["extrator"]
+                pdf_info = bundle
+            else:
+                markdown_text, extractor_used, _ = await run_in_threadpool(
+                    _extract_cv_text, temp_path, ext
+                )
+                pdf_info = None
             if not markdown_text or not markdown_text.strip():
                 raise HTTPException(
                     status_code=400,
@@ -148,11 +157,11 @@ async def analyze_cv(
                     while len(_md_cache) > 64:
                         _md_cache.pop(next(iter(_md_cache)))
 
-            # Detectar hyperlinks
+            # Detectar hyperlinks (os links nativos do PDF já vieram do bundle
+            # F2 — 1 abertura; não reabre o arquivo para extraí-los)
             links_info = _detect_hyperlinks(markdown_text)
             if ext == ".pdf":
-                pdf_links = await run_in_threadpool(_extract_pdf_links, temp_path)
-                for url in pdf_links:
+                for url in pdf_info["links"]:
                     already = any(link["url"] == url for link in links_info)
                     if not already:
                         links_info.append({"url": url, "valid": True})
@@ -162,7 +171,13 @@ async def analyze_cv(
             # VALIDAÇÕES DO GUIA (CHECKLIST COMPLETO)
             # ====================================================================
             checklist_validacao = _montar_checklist_guia(
-                temp_path, ext, cv_file.filename or "", markdown_text, links_info, logger
+                temp_path,
+                ext,
+                cv_file.filename or "",
+                markdown_text,
+                links_info,
+                logger,
+                pdf_info=pdf_info,
             )
 
             # Configurar cliente LLM (provider_id exato → chave do form →

@@ -45,6 +45,7 @@ from cv_extract import (  # noqa: F401
     _extract_pdf_text_pymupdf,
     _extract_pdf_text_pypdfium,
     _format_exts,
+    extrair_cv_completo,
 )
 from cv_prompts import (  # noqa: F401
     _FALLBACK_PROMPT_ESTRUT,
