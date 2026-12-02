@@ -323,6 +323,8 @@ def clicar_botao(
         chamar=chamar,
         log=log,
         nome=objetivo or "clicar_botao",
+        # Espera humana do Gupy (jitter anti-bot) — a engine não redefine.
+        aguardar_ao_pós=lambda p: esperar(p, 0.3),
     )
     resultado = wizard.executar_passo(page, passo, "click")
     return resultado.found

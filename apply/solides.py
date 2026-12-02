@@ -1938,23 +1938,47 @@ def candidatar_vaga(page: Page, vaga: dict) -> dict:
 
 
 def _tentar_avancar(page: Page) -> bool:
-    seletores = [
-        "button:has-text('Avançar')",
-        "button:has-text('Próximo')",
-        "button:has-text('Continuar')",
-        "button:has-text('Salvar e revisar')",
-        "button:has-text('Salvar e Finalizar')",
-        "button:has-text('Salvar e finalizar')",
-    ]
-    for sel in seletores:
-        with suppress(Exception):
-            btn = page.query_selector(sel)
-            if btn and btn.is_visible() and btn.is_enabled():
-                btn.scroll_into_view_if_needed()
-                btn.click()
-                esperar(page, 2)
-                return True
+    """Avança o passo (F5: porta de seleção compartilhada).
 
+    Os seletores são o happy path (botões que o Sólides conhece hoje);
+    `precisa_enabled` preserva a semântica de sempre (botão desabilitado
+    na validação NÃO avança — tenta o próximo); `delay_pós_segundos=2`
+    preserva a espera humana entre passos. O LLM (`chamar_llm` do
+    solides_ia) só entra quando TODOS os seletores falham — resgate
+    semântico (site mudou o rótulo). Sem provider cadastrado, o resgate
+    é no-op: o comportamento final é o de antes (`False` + debug de
+    botões)."""
+    from common import wizard
+
+    r = wizard.executar_passo(
+        page,
+        wizard.WizardStep(
+            [
+                "button:has-text('Avançar')",
+                "button:has-text('Próximo')",
+                "button:has-text('Continuar')",
+                "button:has-text('Salvar e revisar')",
+                "button:has-text('Salvar e Finalizar')",
+                "button:has-text('Salvar e finalizar')",
+            ],
+            objetivo=(
+                "botão que AVANÇA/SALVA o passo atual da candidatura "
+                "('Avançar', 'Próximo', 'Continuar', 'Salvar e...')"
+            ),
+            chamar=chamar_llm,
+            log=log_info,
+            nome="avançar",
+            precisa_enabled=True,
+            # Espera humana do Sólides (2s ± jitter, wait_for_timeout) —
+            # o hook usa o SEU `esperar`, não um sleep fixo da engine.
+            aguardar_ao_pós=lambda p: esperar(p, 2),
+        ),
+        "click",
+    )
+    if r.found:
+        return True
+
+    # Diagnóstico de botões/campos quando nada avançou (mantido do fluxo antigo)
     with suppress(Exception):
         info = page.evaluate("""
             () => {

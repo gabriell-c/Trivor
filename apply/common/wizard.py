@@ -55,6 +55,17 @@ class WizardStep:
       elemento foi encontrado — dá chance a um operador humano de intervir
       (ou o bot só loga).
     - `log`: opcional; recebe os passos do resgate para o log do bot.
+    - `precisa_enabled`: quando True, o caminho NATIVO só aceita o
+      seletor se o elemento está visível E habilitado (o Sólides tem
+      botões disabled durante a validação; clicar num disabled não
+      avança — o próximo seletor da lista é a tentativa correta).
+    - `delay_pós_segundos`: espera fixa APÓS a ação (default 0.3s).
+      Ignorado se `aguardar_ao_pós` está definido.
+    - `aguardar_ao_pós`: hook `(página) -> None` chamado APÓS a ação,
+      em vez do sleep fixo. É onde o bot injeta o SEU `esperar`
+      (com jitter anti-bot / escala de config): o Sólides dorme ~2s com
+      variação, o Nerdin ~3s pela config — preservar a timing humana
+      exata de cada bot, que a engine não deve redefinir.
     """
 
     seletores: list
@@ -64,6 +75,9 @@ class WizardStep:
     pausar: Callable[[], None] | None = None
     log: Callable[[str], None] | None = None
     nome: str = ""
+    precisa_enabled: bool = False
+    delay_pós_segundos: float = 0.3
+    aguardar_ao_pós: Callable | None = None
 
 
 @dataclass
@@ -81,15 +95,27 @@ class WizardResult:
 # ═══════════════════════ Engine (Playwright) ═══════════════════
 
 
-def _encontrar_nativo(page, seletores: list, espera_ms: int = 300):
+def _encontrar_nativo(page, seletores: list, espera_ms: int = 0, precisa_enabled: bool = False):
     """Procura o 1º seletor visível (query_selector + is_visible + scroll),
     na ordem. Mesma semântica do clicar_botao dos bots — devolve o
-    ElementHandle pronto para agir ou None. Espera curta entre cada seletor
-    (o DOM pode montar o passo ainda)."""
+    ElementHandle pronto para agir ou None. O caminho NATIVO é imediato
+    (`espera_ms=0` por padrão): o pacing humano é dono do BOT, via
+    `aguardar_ao_pós`/`delay_pós_segundos` — a engine não adiciona espera
+    própria. Com `precisa_enabled`, um elemento desabilitado NÃO vence
+    (o próximo seletor da lista é a tentativa certa — é o caso do Sólides,
+    cujo botão de avanço fica disabled na validação)."""
     for sel in seletores or []:
         try:
             el = page.query_selector(sel)
-            if el and el.is_visible():
+            if (
+                el
+                and el.is_visible()
+                and (
+                    not precisa_enabled
+                    or getattr(el, "is_enabled", None) is None
+                    or el.is_enabled()
+                )
+            ):
                 el.scroll_into_view_if_needed()
                 if espera_ms:
                     time.sleep(espera_ms / 1000.0)
@@ -105,11 +131,13 @@ def executar_passo(
     acao: str = "click",
     *,
     resgatar: Callable | None = None,
-    espera_ms: int = 300,
+    espera_ms: int = 0,
 ) -> WizardResult:
     """Executa um `WizardStep` na página Playwright. NUNCA levanta.
 
-    1. Seletores nativos (query_selector; 1º visível vence).
+    1. Seletores nativos (query_selector; 1º visível vence). O caminho
+       nativo é imediato (`espera_ms=0`): o pacing é do bot (via
+       `aguardar_ao_pós`), não da engine.
     2. Sem nativo e `passo.chamar` → resgate LLM (delegado a `resgatar`,
        padrão `pagelens.achar_pw`). O resgate é try/except: falhou, segue.
     3. Encontrei → `pausar()` (se houver) → executo `acao` ('click',
@@ -124,7 +152,9 @@ def executar_passo(
             passo.log(msg)
 
     # 1. native
-    el = _encontrar_nativo(page, passo.seletores, espera_ms=espera_ms)
+    el = _encontrar_nativo(
+        page, passo.seletores, espera_ms=espera_ms, precisa_enabled=passo.precisa_enabled
+    )
     via = "native" if el else ""
 
     # 2. resgate LLM (só se ainda não achou, e se o bot tem LLM)
@@ -163,6 +193,12 @@ def executar_passo(
             el.select_option(getattr(passo, "valor", ""))
         else:
             raise ValueError(f"wizard: ação desconhecida '{acao}'")
+        # Espera pós-ação: o HOOK do bot (seu próprio `esperar`, com jitter
+        # anti-bot / escala de config) tem prioridade; senão, o sleep fixo.
+        if passo.aguardar_ao_pós is not None:
+            passo.aguardar_ao_pós(page)
+        elif passo.delay_pós_segundos:
+            time.sleep(passo.delay_pós_segundos)
     except Exception as exc:
         diz(f"    [wizard] ação '{acao}' falhou no step {passo.nome}: {exc}")
         return WizardResult(False, "none", None, f"ação '{acao}' falhou: {exc}")
@@ -196,7 +232,9 @@ def executar_passo_selenium(
         )
         try:
             el = driver.find_element(by=por, value=valor)
-            if el and el.is_displayed():
+            visivel = el and el.is_displayed()
+            habilitado = not passo.precisa_enabled or getattr(el, "is_enabled", lambda: True)()
+            if visivel and habilitado:
                 break
             el = None
         except Exception:
@@ -230,6 +268,8 @@ def executar_passo_selenium(
         if passo.pausar:
             passo.pausar()
         el.click()
+        if passo.delay_pós_segundos:
+            time.sleep(passo.delay_pós_segundos)
     except Exception as exc:
         return WizardResult(False, "none", None, f"click falhou: {exc}")
     return WizardResult(True, via, el)

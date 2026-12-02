@@ -1291,9 +1291,29 @@ def candidatar_vaga_infojobs(page: Page, vaga: dict, config: dict) -> dict:
             )
             esperar(page, 10)
 
-        btn_concluir = page.query_selector("#btnKillerQuestionsAccept")
-        if btn_concluir and btn_concluir.is_visible():
-            btn_concluir.click()
+        # F5: porta de seleção compartilhada p/ o botão de concluir os KQ.
+        # Nativo (#btnKillerQuestionsAccept) é o happy path; se o site
+        # renomeou o id, o resgate do próprio bot (mesmo _chamar_resgate do
+        # supervisor de overlay) lê a tela e acha o botão que CONFIRMA.
+        from common import wizard
+
+        wizard.executar_passo(
+            page,
+            wizard.WizardStep(
+                ["#btnKillerQuestionsAccept"],
+                objetivo=(
+                    "botão que CONFIRMA/CONCLUI as perguntas killer e continua "
+                    "o fluxo de candidatura (NUNCA 'Voltar'/'Cancelar')"
+                ),
+                chamar=_chamar_resgate,
+                log=log,
+                nome="concluir-kq",
+                # O fluxo original não tinha espera pós-clique aqui — o poll
+                # de confirmação logo abaixo fornece o pacing (preservado).
+                delay_pós_segundos=0,
+            ),
+            "click",
+        )
 
         # "enviado" exige a tela de confirmação do site — ter clicado no
         # botão não prova envio (o formulário pode fechar sem enviar). A

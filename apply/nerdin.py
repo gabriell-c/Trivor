@@ -837,54 +837,47 @@ def candidatar_vaga_nerdin(page: Page, vaga: dict, config: dict) -> dict:
 
         esperar(page, 0.5)
         try:
-            btn_enviar = page.query_selector("#btn-enviar-candidatura")
-            if btn_enviar:
-                btn_enviar.click()
-                esperar(page, 3)
-                # "enviado" exige evidência na tela — ter clicado no botão
-                # não prova envio. Julgamento semântico pelo LLM (mesmo
-                # mecanismo do resgate abaixo) lê a tela viva e decide.
-                com_envio = False
-                with contextlib.suppress(Exception):
-                    resumo = pagelens.resumo_pagina_pw(page)
-                    resp = _chamar_resgate(pagelens.montar_prompt_enviada(resumo), 150)
-                    com_envio = pagelens.parse_enviada(resp)
-                if com_envio:
-                    log("  ✅ Candidatura enviada!")
-                    resultado["status"] = "enviado"
-                else:
-                    log("  ⚠️  Botão de envio clicado mas sem confirmação na tela")
-                    resultado["status"] = "preenchido_sem_confirmacao"
-            else:
-                # Resgate semântico: o site trocou o id do botão de envio —
-                # o LLM lê a tela viva e acha o botão que ENVIA/CONFIRMA.
-                btn_ia = pagelens.achar_pw(
-                    page,
-                    [],
+            from common import wizard
+
+            # F5: porta de seleção compartilhada para o botão de envio. O
+            # seletor nativo é o happy path (#btn-enviar-candidatura); se o
+            # site trocou o id, o LLM do bot resgata (objetivo "Enviar/
+            # Confirmar, NUNCA Voltar/Cancelar"). A espera pós-clique é o
+            # `esperar` do próprio Nerdin (escala pela config) — hook, não
+            # sleep fixo da engine.
+            achou = wizard.executar_passo(
+                page,
+                wizard.WizardStep(
+                    ["#btn-enviar-candidatura"],
                     objetivo=(
                         "botão que ENVIA/CONFIRMA a candidatura ('Enviar', "
                         "'Confirmar', 'Finalizar' — NUNCA 'Voltar'/'Cancelar')"
                     ),
                     chamar=_chamar_resgate,
                     log=log,
-                )
-                if btn_ia:
-                    with contextlib.suppress(Exception):
-                        btn_ia.click()
-                    esperar(page, 3)
-                # Julgamento semântico: a tela de sucesso pode ter mudado de
-                # layout — `verificar_enviada` clássica não existe aqui.
-                com_envio = False
-                with contextlib.suppress(Exception):
-                    resumo = pagelens.resumo_pagina_pw(page)
-                    resp = _chamar_resgate(pagelens.montar_prompt_enviada(resumo), 150)
-                    com_envio = pagelens.parse_enviada(resp)
-                if com_envio:
-                    log("  ✅ Candidatura enviada (detecida na tela pelo LLM)!")
-                    resultado["status"] = "enviado"
-                else:
-                    log("  ⚠️  Botão de envio não encontrado e envio não confirmado")
-                    resultado["status"] = "preenchido_sem_confirmacao"
+                    nome="enviar",
+                    aguardar_ao_pós=lambda p: esperar(p, 3),
+                ),
+                "click",
+            )
+            if achou.found:
+                log(f"  → Botão de envio via {achou.via}")
+            else:
+                log("  ⚠️  Botão de envio não encontrado (nem nativo nem resgate)")
+
+            # Julgamento semântico (1×): a tela de sucesso pode ter mudado de
+            # layout — `verificar_enviada` clássica não existe aqui.
+            com_envio = False
+            with contextlib.suppress(Exception):
+                resumo = pagelens.resumo_pagina_pw(page)
+                resp = _chamar_resgate(pagelens.montar_prompt_enviada(resumo), 150)
+                com_envio = pagelens.parse_enviada(resp)
+            if com_envio:
+                log("  ✅ Candidatura enviada!")
+                resultado["status"] = "enviado"
+            else:
+                log("  ⚠️  Envio não confirmado na tela")
+                resultado["status"] = "preenchido_sem_confirmacao"
         except Exception as e:
             log(f"  ⚠️  Erro ao enviar: {e}")
             resultado["status"] = f"erro_envio: {e}"
