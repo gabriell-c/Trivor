@@ -1,4 +1,5 @@
 'use client'
+import { EASE } from '../components/ui'
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
@@ -10,7 +11,6 @@ import {
 import { useIaProviders, IAProvider } from '../hooks/useIaProviders'
 import { API_BASE_URL, apiFetch } from '../lib/api'
 
-const EASE = [0.16, 1, 0.3, 1] as const
 
 // SLA do teste de conexão: ping abaixo de 3s = "Conectado" (verde);
 // acima disso o provedor responde, mas a pílula vira "Lento" (âmbar).

@@ -56,8 +56,7 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-import yaml
-from common import dryrun, loginonly, pagelens, perfil
+from common import dryrun, loginonly, pagelens, perfil, segredo
 from common.relatorio import Relatorio
 from dotenv import load_dotenv
 from selenium.common.exceptions import (
@@ -80,8 +79,10 @@ from seleniumbase import Driver
 
 load_dotenv()
 
-with open("config.yaml", encoding="utf-8") as _f:
-    CONFIG: dict = yaml.safe_load(_f) or {}
+# F6c: lê o config.yaml cifrado quando TRIVOR_FERNET_KEY está ativo;
+# sem a chave, é o plain `yaml.safe_load` de sempre (no-op). O load_dotenv()
+# acima já garante que a chave do .env esteja no ambiente antes da leitura.
+CONFIG: dict = segredo.ler_yaml_secreto("config.yaml") or {}
 
 TZ = ZoneInfo("America/Sao_Paulo")
 if not CONFIG.get("candidato"):
@@ -257,7 +258,7 @@ def salvar_sessao(driver: Driver) -> None:
     # Cookies do Indeed
     with suppress(Exception):
         cookies_indeed = driver.get_cookies()
-        SESSION_FILE.write_bytes(pickle.dumps(cookies_indeed))
+        segredo.gravar_bin_secreto(SESSION_FILE, pickle.dumps(cookies_indeed))
         log_ok(f"  {len(cookies_indeed)} cookies Indeed salvos")
 
     # Cookies do Google (navega lá, coleta e volta)
@@ -266,7 +267,7 @@ def salvar_sessao(driver: Driver) -> None:
         driver.uc_open_with_reconnect("https://accounts.google.com/", reconnect_time=2)
         esperar(2)
         cookies_google = driver.get_cookies()
-        GOOGLE_SESSION_FILE.write_bytes(pickle.dumps(cookies_google))
+        segredo.gravar_bin_secreto(GOOGLE_SESSION_FILE, pickle.dumps(cookies_google))
         log_ok(f"  {len(cookies_google)} cookies Google salvos")
         # Volta pra onde estava
         with suppress(Exception):
@@ -297,7 +298,7 @@ def _carregar_sessao_completa(driver: Driver) -> bool:
     # 1. Injeta cookies do Google
     if GOOGLE_SESSION_FILE.exists():
         with suppress(Exception):
-            cookies_google = pickle.loads(GOOGLE_SESSION_FILE.read_bytes())
+            cookies_google = pickle.loads(segredo.ler_bin_secreto(GOOGLE_SESSION_FILE))
             if cookies_google:
                 log_info("  Injetando cookies Google...")
                 _injetar_cookies(driver, "https://accounts.google.com/", cookies_google)
@@ -307,7 +308,7 @@ def _carregar_sessao_completa(driver: Driver) -> bool:
     # 2. Injeta cookies do Indeed
     if SESSION_FILE.exists():
         with suppress(Exception):
-            cookies_indeed = pickle.loads(SESSION_FILE.read_bytes())
+            cookies_indeed = pickle.loads(segredo.ler_bin_secreto(SESSION_FILE))
             if cookies_indeed:
                 log_info("  Injetando cookies Indeed...")
                 _injetar_cookies(driver, "https://br.indeed.com/", cookies_indeed)

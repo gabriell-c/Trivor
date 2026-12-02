@@ -27,8 +27,7 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-import yaml
-from common import dryrun, loginonly, pagelens, perfil
+from common import dryrun, loginonly, pagelens, perfil, segredo
 from common import llm as _llm_lib
 from common.browser import aba_morta, reabrir_aba
 from dotenv import load_dotenv
@@ -55,8 +54,8 @@ def _perfil_ctx(config: dict) -> str:
 
 
 def carregar_config() -> dict:
-    with open("config.yaml", encoding="utf-8") as f:
-        return yaml.safe_load(f)
+    # F6c: lê cifrado se TRIVOR_FERNET_KEY ativo; sem chave, plain (no-op).
+    return segredo.ler_yaml_secreto("config.yaml")
 
 
 def log(msg: str):

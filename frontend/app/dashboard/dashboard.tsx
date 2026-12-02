@@ -1,4 +1,5 @@
 'use client'
+import { EASE } from '../components/ui'
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
@@ -20,7 +21,6 @@ import type { LogEntry, LogStats } from '../types/analysis'
 import { API_BASE_URL, apiFetch } from '../lib/api'
 import { useDebounce } from '../hooks/useDebounce'
 
-const EASE = [0.16, 1, 0.3, 1] as const
 /* O backend /api/logs não tem teto em `limit` (SQL LIMIT direto) — 500 dá
  * amostra maior p/ os gráficos sem pesar a rota. Os StatCards seguem usando
  * o stats global; só os gráficos rodam sobre esta amostra (rotulado abaixo). */

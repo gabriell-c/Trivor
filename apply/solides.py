@@ -53,8 +53,7 @@ from pathlib import Path
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
-import yaml
-from common import dryrun, loginonly, pagelens, perfil
+from common import dryrun, loginonly, pagelens, perfil, segredo
 from common.browser import aba_morta, reabrir_aba
 from common.relatorio import Relatorio
 from dotenv import load_dotenv
@@ -66,8 +65,9 @@ load_dotenv()
 #  CONFIG
 # ═══════════════════════════════════════════════════════════════
 
-with open("config.yaml", encoding="utf-8") as _f:
-    CONFIG: dict = yaml.safe_load(_f) or {}
+# F6c: lê o config.yaml cifrado quando TRIVOR_FERNET_KEY está ativo;
+# sem a chave, é o plain `yaml.safe_load` de sempre (no-op).
+CONFIG: dict = segredo.ler_yaml_secreto("config.yaml") or {}
 
 TZ = ZoneInfo("America/Sao_Paulo")
 if not CONFIG.get("candidato"):
@@ -183,6 +183,9 @@ from solides_ia import *  # noqa: F403 — camada de IA (LLM via provedores da U
 def salvar_sessao(context: BrowserContext) -> None:
     with suppress(Exception):
         context.storage_state(path=str(SESSION_FILE))
+        # F6c: Playwright escreveu o JSON plaintext; re-cifra in-place
+        # (sem efeito quando TRIVOR_FERNET_KEY não está ativa).
+        segredo.recifrar_storage_state(SESSION_FILE)
         log_ok(f"  Sessão salva em {SESSION_FILE}")
 
 
@@ -333,8 +336,11 @@ def fazer_login(p) -> tuple:
 
     if SESSION_FILE.exists():
         log_info("🔑 Sessão encontrada, carregando...")
+        # F6c: se a sessão está cifrada, hidrata um tmp 0600 em plaintext
+        # para o Playwright (que exige JSON); sem chave, devolve o próprio
+        # arquivo (zero mudança do fluxo de hoje).
         context = browser.new_context(
-            storage_state=str(SESSION_FILE),
+            storage_state=segredo.hidratar_storage_state(SESSION_FILE),
             no_viewport=True,
             locale="pt-BR",
             timezone_id="America/Sao_Paulo",

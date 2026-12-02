@@ -17,16 +17,16 @@ import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-import yaml
 from common import llm as _llm_lib
-from common import perfil
+from common import perfil, segredo
 from dotenv import load_dotenv
 
 # ── Bootstrap autossuficiente (mesmo processo → mesmos valores do bot) ──
 load_dotenv()
 
-with open("config.yaml", encoding="utf-8") as _f:
-    CONFIG: dict = yaml.safe_load(_f)
+# F6c: lê o config.yaml cifrado quando TRIVOR_FERNET_KEY está ativo;
+# sem a chave, é o plain `yaml.safe_load` de sempre (no-op).
+CONFIG: dict = segredo.ler_yaml_secreto("config.yaml")
 
 TZ = ZoneInfo("America/Sao_Paulo")
 CANDIDATO = CONFIG["candidato"]

@@ -202,11 +202,16 @@ def _carregar_indeed_ia(monkeypatch, tmp_path):
     - `indeed_regras`, `yaml` e `dotenv` stubs — import-time só.
     """
     perfil = _carregar_caminho(APPLY / "common" / "perfil.py", "apply_perfil_teste")
+    # segredo.py é standalone (só stdlib + cryptography tardio): lê o config
+    # cifrado quando TRIVOR_FERNET_KEY está ativa; sem chave, devolve o plain
+    # yaml.safe_load (aqui, o stub). Carregado por path como o perfil.
+    segredo = _carregar_caminho(APPLY / "common" / "segredo.py", "apply_segredo_teste")
 
     fake_common = types.ModuleType("common")
     fake_common.llm = llm
     fake_common.perfil = perfil
     fake_common.pagelens = types.ModuleType("common.pagelens")
+    fake_common.segredo = segredo
 
     stub_regras = types.ModuleType("indeed_regras")
     stub_regras._contem_pergunta_filiacao = lambda *a, **k: False

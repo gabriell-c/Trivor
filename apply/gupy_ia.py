@@ -19,9 +19,8 @@ import os
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-import yaml
 from common import llm as _llm_lib
-from common import perfil
+from common import perfil, segredo
 from dotenv import load_dotenv
 
 load_dotenv()  # idempotente — garante o .env antes de DADOS_PESSOAIS
@@ -88,8 +87,9 @@ def _perfil_ctx(config: dict) -> str:
 
 
 def carregar_config() -> dict:
-    with open("config.yaml", encoding="utf-8") as f:
-        return yaml.safe_load(f)
+    # F6c: lê o config.yaml cifrado quando TRIVOR_FERNET_KEY está ativo;
+    # sem a chave, é o plain `yaml.safe_load` de sempre (no-op).
+    return segredo.ler_yaml_secreto("config.yaml")
 
 
 def log(msg: str):

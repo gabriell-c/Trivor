@@ -53,19 +53,23 @@ def load_config() -> dict:
     p = _config_path()
     if not p.is_file():
         return {}
-    data = yaml.safe_load(p.read_text(encoding="utf-8"))
+    # F6c: lê cifrado quando TRIVOR_FERNET_KEY está ativa; sem a chave, é o
+    # plain yaml.safe_load de sempre (no-op) — nunca quebra quem não ativou.
+    data = _segredo_module().ler_yaml_secreto(p)
     return data or {}
 
 
 def save_config(cfg: dict) -> dict:
-    """Grava config.yaml inteiro de forma atômica. Só dicts bem formados."""
+    """Grava config.yaml inteiro de forma atômica. Só dicts bem formados.
+
+    F6c: a escrita vai por `segredo.gravar_yaml_secreto` — cifrado com
+    TRIVOR_FERNET_KEY ativa, plaintext sem ela. A escrita é atômica
+    (tmp + rename) dentro do próprio módulo."""
     if not isinstance(cfg, dict):
         raise ApplyAdminError("Config inválida: esperado um objeto (dict).")
     p = _config_path()
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".yaml.tmp")
-    tmp.write_text(yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False), encoding="utf-8")
-    tmp.replace(p)
+    _segredo_module().gravar_yaml_secreto(p, cfg)
     return cfg
 
 
@@ -193,6 +197,36 @@ def _perfil_module():
     spec = importlib.util.spec_from_file_location(
         "apply_perfil", _apply_dir() / "common" / "perfil.py"
     )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _segredo_module():
+    """Carrega apply/common/segredo.py direto do arquivo (mesmo padrão do
+    perfil/llm). `segredo` é standalone (não puxa browser) e só lê/gravar
+    o config.yaml cifrado quando TRIVOR_FERNET_KEY está ativa no ambiente —
+    sem a chave, `ler_yaml_secreto`/`gravar_yaml_secreto` são o plain
+    yaml.safe_load/dump de sempre (no-op).
+
+    Se o módulo NÃO existe nesse dir do apply (copia parcial, fixture de
+    teste, deploy antigo), volta num shim de plain yaml: é exatamente o que
+    o `segredo` sem chave faz, então o comportamento se degrada de forma
+    fiel. (Um deploy com TRIVOR_FERNET_KEY ativa sempre shipa segredo.py.)"""
+    caminho = _apply_dir() / "common" / "segredo.py"
+    if not caminho.is_file():
+
+        class _PlainYaml:  # shim: mesma interface, sem cifra
+            def ler_yaml_secreto(self, p):
+                dados = Path(p).read_text(encoding="utf-8")
+                return yaml.safe_load(dados) if dados.strip() else None
+
+            def gravar_yaml_secreto(self, p, dados: dict) -> None:
+                texto = yaml.safe_dump(dados, allow_unicode=True, sort_keys=False)
+                Path(p).write_text(texto, encoding="utf-8")
+
+        return _PlainYaml()
+    spec = importlib.util.spec_from_file_location("apply_segredo", caminho)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod

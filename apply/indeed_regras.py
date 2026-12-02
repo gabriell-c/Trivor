@@ -21,8 +21,24 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-with open("config.yaml", encoding="utf-8") as _f:
-    CONFIG: dict = yaml.safe_load(_f)
+
+# F6c: lê o config.yaml cifrado quando TRIVOR_FERNET_KEY está ativo; sem a
+# chave, é o plain `yaml.safe_load` de sempre (no-op). O `common` pacote tem
+# __init__ pesado (browser) para importar no import — mas `segredo` é
+# standalone e leve; import por path mantém este módulo autossuficiente.
+def _leer_config_yaml() -> dict:
+    try:
+        from common import segredo
+
+        cfg = segredo.ler_yaml_secreto("config.yaml")
+        return cfg or {}
+    except Exception:
+        # fallback (ex.: rodar de fora do apply/ sem o common): leitura crua
+        with open("config.yaml", encoding="utf-8") as _f:
+            return yaml.safe_load(_f)
+
+
+CONFIG: dict = _leer_config_yaml()
 CANDIDATO = CONFIG["candidato"]
 TZ = ZoneInfo("America/Sao_Paulo")
 

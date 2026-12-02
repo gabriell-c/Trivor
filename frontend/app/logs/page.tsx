@@ -1,4 +1,5 @@
 'use client'
+import { EASE } from '../components/ui'
 import { useState, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import {
@@ -28,7 +29,6 @@ import { useDebounce } from '../hooks/useDebounce'
 import { CustomCheckbox } from '../components/CustomCheckbox'
 import { API_BASE_URL, apiFetch } from '../lib/api'
 
-const EASE = [0.16, 1, 0.3, 1] as const
 
 /* ═══════════ Cores semânticas (sólidas + glow) ═══════════ */
 const TONE = {

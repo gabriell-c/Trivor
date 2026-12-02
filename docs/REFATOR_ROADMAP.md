@@ -140,10 +140,32 @@
   bot e o fallback é o fluxo clássico exato. Precisa de dry-run
   massivo + validação real do usuário.
 
-### F6 (roadmap, fora desta sessão) — Endurecimento
-- Auth opcional por token (modo `TRIVOR_AUTH_TOKEN`): muda o modelo de ameaça (hoje: só localhost confiado).
-- Criptografia de sessões/`config.yaml` (Fernet, key em env) — quebra bots existentes até migrar; planejar migração automática no boot.
-- Docker multi-stage + non-root (o bind-mount de `/app/data` complica; documentar trade-off).
+### F6 — Endurecimento (entregue em 3 blocos opt-in, off por padrão)
+- **F6a ✅ Auth opcional por token**: `TRIVOR_AUTH_TOKEN` ativa Bearer/
+  `X-Trivor-Token` em todas as rotas (allowlist health/docs/assets);
+  sem a variável, no-op total. Backend: `backend/auth.py` + middleware
+  antes do CORS (401 carrega o header de CORS; preflight nunca exige
+  token). Front: `lib/api.ts` expõe `apiFetch` (injeta `X-Trivor-Token`
+  a partir de `NEXT_PUBLIC_TRIVOR_TOKEN` em build) e os 25 fetches do
+  app usam. Wiring em `.env.example` + docker-compose + Dockerfile.
+- **F6b ✅ Docker multi-stage + non-root**: backend (build gcc/g++ →
+  runtime enxuto, `USER appuser` uid 1000) e frontend (build → runtime
+  s/ fonte, `USER node`). Verificado: `docker build` + `docker run` →
+  `uid=1000`, `/health` 200, os 2 `.db` criados/escritos como appuser
+  no `/app/data`. Trade-off do bind-mount documentado no Dockerfile
+  (host expõe `./data` com uid 1000, ou usa volume nomeado).
+- **F6c ✅ Criptografia Fernet opt-in**: `apply/common/segredo.py`
+  (standalone, cryptography tardia). Sem `TRIVOR_FERNET_KEY` → no-op
+  (plaintext, zero mudança); com → `config.yaml` e sessões dos bots
+  (indeed pkl, solides json) cifram em disco (`TRIV1:` prefixo,
+  migração gradual: plaintext antigo lê ok, re-cifra na gravação;
+  cifrado + chave ausente = erro claro, não lixo). 8 leituras de
+  config.yaml nos bots + writer da UI (`apply_admin`) + sessões
+  (write/leitura do Indeed pickle + save/hydrate do storage_state do
+  Sólides). **Documentado**: o `apply/.env` continua em plaintext
+  (o mecanismo de carga dos bots lê via python-dotenv; criptografá-lo
+  exigiria hidratação no boot de cada processo — próximo passo,
+  modelagem de ameaça a decidir).
 
 ## 4. Estado de execução
 - **F1 ✅** (a88c521), **F2 ✅** (447de7e — prompts + cache do ranking; abertura
