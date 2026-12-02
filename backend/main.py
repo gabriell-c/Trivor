@@ -80,7 +80,9 @@ async def _autenticar_por_token(request, call_next):
     ):
         return JSONResponse(
             status_code=401,
-            content={"detail": "Não autenticado. Envie o header X-Trivor-Token (ou Authorization: Bearer)."},
+            content={
+                "detail": "Não autenticado. Envie o header X-Trivor-Token (ou Authorization: Bearer)."
+            },
         )
     return await call_next(request)
 
