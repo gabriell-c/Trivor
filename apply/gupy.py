@@ -32,6 +32,7 @@ import random
 import re
 import sys
 import time
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -300,18 +301,31 @@ def buscar_vagas_gupy(page: Page, config: dict) -> tuple[list, Page]:
 # ══════════════════════════════════════════════════════════════════════════════
 
 
-def clicar_botao(page: Page, seletores: list, timeout: float = 5) -> bool:
-    for seletor in seletores:
-        try:
-            el = page.query_selector(seletor)
-            if el and el.is_visible():
-                el.scroll_into_view_if_needed()
-                esperar(page, 0.3)
-                el.click()
-                return True
-        except Exception:
-            pass
-    return False
+def clicar_botao(
+    page: Page,
+    seletores: list,
+    timeout: float = 5,
+    objetivo: str = "",
+    regras: str = "",
+    chamar: Callable | None = None,
+) -> bool:
+    """Clica no 1º seletor visível da lista (comportamento de sempre).
+    F5: agora pela porta de seleção da engine de wizard — com `chamar`
+    (função LLM do bot) os seletores do bot viram só o happy path e a
+    engine tenta resgatar semanticamente se o site mudou o layout.
+    Sem `chamar` (default), o fluxo é IDENTICO ao de antes."""
+    from common import wizard
+
+    passo = wizard.WizardStep(
+        seletores,
+        objetivo=objetivo or (f"clicar em {seletores[0]}" if seletores else ""),
+        regras=regras,
+        chamar=chamar,
+        log=log,
+        nome=objetivo or "clicar_botao",
+    )
+    resultado = wizard.executar_passo(page, passo, "click")
+    return resultado.found
 
 
 def etapa_continuar(page: Page) -> bool:
@@ -1361,6 +1375,11 @@ def candidatar_vaga_gupy(page: Page, vaga: dict, config: dict) -> dict:
 
             # Sem ação reconhecida
             log(f"  ⚠️  Etapa não reconhecida: {url_atual}")
+            # F5: porta de seleção compartilhada — os seletores abaixo são o
+            # happy path; se TODOS falharem (site mudou o layout), a engine
+            # tenta resgatar semanticamente via o LLM do Gupy (mesmo roteador
+            # do tratar_bloqueio_pw acima). Sem LLM cadastrado, chamar é None
+            # e o fluxo é idêntico ao de antes (só os seletores nativos).
             avancou = clicar_botao(
                 nova_aba,
                 [
@@ -1370,6 +1389,14 @@ def candidatar_vaga_gupy(page: Page, vaga: dict, config: dict) -> dict:
                     "button:has-text('Salvar e continuar')",
                     "button:has-text('Finalizar candidatura')",
                 ],
+                objetivo="continuar para o próximo passo da candidatura",
+                chamar=lambda prompt, max_tokens=260: _chamar_llm(
+                    prompt,
+                    config,
+                    contexto=vaga.get("titulo", ""),
+                    temperatura=0.05,
+                    max_tokens=max_tokens,
+                ),
             )
             if not avancou:
                 log("  ⚠️  Nenhum botão encontrado, encerrando etapas")

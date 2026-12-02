@@ -90,10 +90,33 @@
 - Estado "live" só enquanto running ou finalizado há <2h; progresso é
   fault-tolerant (falha de escrita nunca derruba a análise).
 
-### F5 (roadmap, fora desta sessão) — Wizard engine compartilhada dos bots
-- Generalizar pagelens p/ gupy/sólides/infojobs por **porta de seleção** (cada bot mantém seus seletores específicos, a engine é a mesma).
-- Pré-requisito: teste de replay com gravações DOM (falta infra de fixture de página — hoje só há fake duck-typed).
-- Risco: alto sem portal vivo — exige dry-run massivo + sua validação real.
+### F5 ✅ engine — Wizard engine compartilhada dos bots
+- **Diagnóstico (o que a análise encontrou)**: os 5 bots JÁ usavam
+  `pagelens` nas partes difíceis (`tratar_bloqueio_pw`, `achar_pw`,
+  detectar "enviado"). O que ainda era 100% hardcoded era o **wizard de
+  etapas** (botões de "continuar/avançar/salvar") — cada bot com sua
+  `clicar_botao`/query_selector em cascata.
+- Entregue (commit atual, nesta sessão):
+  - `apply/common/wizard.py` — porta de seleção genérica:
+    `WizardStep` (seletores do bot + objetivo/regras + LLM do bot +
+    hooks), `executar_passo` (Playwright) e `executar_passo_selenium`.
+    Sem `chamar` (LLM desligado) → comportamento **idêntico** ao de
+    antes; com `chamar`, o resgate LLM só dispara quando **todos** os
+    seletores do bot falharam (última chance), sempre try/except —
+    resgate que falhou nunca derruba o step.
+  - `apply/gupy.py` — `clicar_botao` agora delega à engine (a fachada
+    mantém a assinatura de antes); o avanço genérico de etapas em
+    `candidatar_vaga_gupy` liga o resgate via o roteador LLM do Gupy
+    (mesmo `_chamar_llm` do `tratar_bloqueio_pw`).
+  - `tests/test_wizard.py` — 14 casos de fake-page (nativo hit/miss,
+    resgate ok/nada/crash, `chamar=None` idêntico, fill/select,
+    pausar, Selenium).
+- **Fica documentado para o próximo ciclo (validação em portal vivo)**:
+  solides/infojobs/nerdin já têm o resgate no supervisor de bloqueio;
+  os botões de etapa deles migram para a MESMA porta de `WizardStep`
+  em ~1 linha cada (trocar a `query_selector` em cascata por um
+  `WizardStep` + `chamar` do próprio bot). Exige dry-run massivo +
+  validação real do usuário, por isso não foi forçado aqui.
 
 ### F6 (roadmap, fora desta sessão) — Endurecimento
 - Auth opcional por token (modo `TRIVOR_AUTH_TOKEN`): muda o modelo de ameaça (hoje: só localhost confiado).
