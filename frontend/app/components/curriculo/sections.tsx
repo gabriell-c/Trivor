@@ -14,7 +14,7 @@ import type {
   AnaliseSecao, ErroComum, FitSemantico, RecrutadorSim, CoverLetter,
   CVDiffResult, DiffCV, DiffCVItem, DiffCVDeterministico, ChecklistValidacao,
 } from '../../types/analysis'
-import { API_BASE_URL } from '../../lib/api'
+import { API_BASE_URL, apiFetch } from '../../lib/api'
 import { friendlyError, isAbortError } from '../../lib/errors'
 import { CustomSelect } from '../CustomSelect'
 import { Dropzone } from '../Dropzone'
@@ -467,7 +467,7 @@ export function SemanticFitSection({
     addLlmProvider(formData, ['curriculo'])
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/cv/semantic-fit`, {
+      const response = await apiFetch(`${API_BASE_URL}/api/cv/semantic-fit`, {
         method: 'POST',
         body: formData,
         signal: controller.signal,
@@ -720,7 +720,7 @@ export function RecruiterSimSection({
     addLlmProvider(formData, ['curriculo'])
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/cv/recruiter-sim`, {
+      const response = await apiFetch(`${API_BASE_URL}/api/cv/recruiter-sim`, {
         method: 'POST',
         body: formData,
         signal: controller.signal,
@@ -926,7 +926,7 @@ export function CoverLetterSection({
       addLlmProvider(formData, ['curriculo'])
 
       try {
-        const response = await fetch(`${API_BASE_URL}/api/cv/cover-letter`, {
+        const response = await apiFetch(`${API_BASE_URL}/api/cv/cover-letter`, {
           method: 'POST',
           body: formData,
           signal: controller.signal,
@@ -1235,7 +1235,7 @@ export function CVDiffSection({ area }: { area: string }) {
     }
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/cv/diff`, {
+      const response = await apiFetch(`${API_BASE_URL}/api/cv/diff`, {
         method: 'POST',
         body: formData,
         signal: controller.signal,

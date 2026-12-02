@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react';
 import type { AnalysisResult } from '../types/analysis';
-import { API_BASE_URL } from '../lib/api';
+import { API_BASE_URL, apiFetch } from '../lib/api';
 import { friendlyError } from '../lib/errors';
 
 type ExportFormat = 'json' | 'md' | 'docx' | 'pdf';
@@ -32,7 +32,7 @@ export function useExport(
       formData.set('job_target', `${jobTitle || 'Geral'} (${jobLevel})`);
       formData.set('data_json', JSON.stringify(res));
 
-      const response = await fetch(`${API_BASE_URL}/api/export`, {
+      const response = await apiFetch(`${API_BASE_URL}/api/export`, {
         method: 'POST',
         body: formData,
       });

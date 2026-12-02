@@ -8,7 +8,7 @@ import {
   ExternalLink, Bot, Zap, Globe, Save, Server, KeyRound, Link2,
 } from 'lucide-react'
 import { useIaProviders, IAProvider } from '../hooks/useIaProviders'
-import { API_BASE_URL } from '../lib/api'
+import { API_BASE_URL, apiFetch } from '../lib/api'
 
 const EASE = [0.16, 1, 0.3, 1] as const
 
@@ -699,7 +699,7 @@ export default function ApiSettingsPage() {
     body.set('api_url', p.apiUrl)
     body.set('model_name', p.modelName)
     try {
-      const res = await fetch(`${API_BASE_URL}/api/test-connection`, { method: 'POST', body })
+      const res = await apiFetch(`${API_BASE_URL}/api/test-connection`, { method: 'POST', body })
       const data = await res.json().catch((): TestConnData => ({}))
       if (res.ok) {
         const latency = data.latency_ms
@@ -746,7 +746,7 @@ export default function ApiSettingsPage() {
   const loadKeys = useCallback(async () => {
     setKeysError(null)
     try {
-      const res = await fetch(`${API_BASE_URL}/api/jsearch/keys`)
+      const res = await apiFetch(`${API_BASE_URL}/api/jsearch/keys`)
       if (!res.ok) throw new Error(`Erro HTTP ${res.status} ao carregar as chaves JSearch.`)
       const data = await res.json()
       setKeys(data.keys ?? [])
@@ -772,7 +772,7 @@ export default function ApiSettingsPage() {
     form.set('api_key', k)
     form.set('description', '')
     try {
-      const res = await fetch(`${API_BASE_URL}/api/jsearch/save-key`, { method: 'POST', body: form })
+      const res = await apiFetch(`${API_BASE_URL}/api/jsearch/save-key`, { method: 'POST', body: form })
       const data = await res.json().catch(() => null)
       if (data?.success) {
         setNewKey('')
@@ -793,7 +793,7 @@ export default function ApiSettingsPage() {
     form.set('api_key', k)
     const prefix = k.slice(0, 8) + '…' + k.slice(-4)
     try {
-      const res = await fetch(`${API_BASE_URL}/api/jsearch/test`, { method: 'POST', body: form })
+      const res = await apiFetch(`${API_BASE_URL}/api/jsearch/test`, { method: 'POST', body: form })
       const data = await res.json().catch(() => null)
       if (data) {
         setTestFeedback((prev) => ({
@@ -824,7 +824,7 @@ export default function ApiSettingsPage() {
     form.set('key_id', String(editingKeyId))
     form.set('description', editDesc.trim())
     try {
-      const res = await fetch(`${API_BASE_URL}/api/jsearch/update-key`, { method: 'PUT', body: form })
+      const res = await apiFetch(`${API_BASE_URL}/api/jsearch/update-key`, { method: 'PUT', body: form })
       const data = await res.json().catch(() => null)
       if (data?.success) {
         setEditingKeyId(null)
@@ -841,7 +841,7 @@ export default function ApiSettingsPage() {
     const form = new FormData()
     form.set('key_id', String(record.id))
     try {
-      const res = await fetch(`${API_BASE_URL}/api/jsearch/delete-key`, { method: 'DELETE', body: form })
+      const res = await apiFetch(`${API_BASE_URL}/api/jsearch/delete-key`, { method: 'DELETE', body: form })
       const data = await res.json().catch(() => null)
       if (data?.success) {
         await loadKeys()

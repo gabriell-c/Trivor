@@ -17,7 +17,7 @@ import {
   ListChecks,
 } from 'lucide-react'
 import type { LogEntry, LogStats } from '../types/analysis'
-import { API_BASE_URL } from '../lib/api'
+import { API_BASE_URL, apiFetch } from '../lib/api'
 import { useDebounce } from '../hooks/useDebounce'
 
 const EASE = [0.16, 1, 0.3, 1] as const
@@ -703,8 +703,8 @@ export default function DashboardPage() {
 
     try {
       const [statsRes, logsRes] = await Promise.all([
-        fetch(`${API_BASE_URL}/api/logs?limit=1`),
-        fetch(`${API_BASE_URL}/api/logs?limit=${PAGE_SIZE}&sort=desc`),
+        apiFetch(`${API_BASE_URL}/api/logs?limit=1`),
+        apiFetch(`${API_BASE_URL}/api/logs?limit=${PAGE_SIZE}&sort=desc`),
       ])
       if (!statsRes.ok || !logsRes.ok) throw new Error('Bad response')
 

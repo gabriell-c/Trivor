@@ -21,6 +21,9 @@ services:
     environment:
       - PYTHONUNBUFFERED=1
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      # F6a: autenticação opcional. Vazio (padrão) = backend aberto como
+      # hoje; com valor, toda rota protegida exige X-Trivor-Token/Bearer.
+      - TRIVOR_AUTH_TOKEN=${TRIVOR_AUTH_TOKEN:-}
     healthcheck:
       # curl não existe em python:3.11-slim — usar stdlib
       test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health')"]
@@ -37,6 +40,10 @@ services:
       # cliente): a ARG abaixo é lida em tempo de build, não em runtime.
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+        # F6a: assado no build do Next.js (inlining no bundle do cliente).
+        # O backend só precisa do token se TRIVOR_AUTH_TOKEN estiver ativo
+        # no service backend — aí, o MESMO valor aqui envia o header.
+        NEXT_PUBLIC_TRIVOR_TOKEN: ${NEXT_PUBLIC_TRIVOR_TOKEN:-}
     ports:
       - "3000:3000"
     environment:

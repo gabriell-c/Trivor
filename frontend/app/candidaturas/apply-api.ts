@@ -2,7 +2,7 @@
  * Erros vêm com `detail` em PT-BR; o fallback genérico só roda quando o
  * backend responde não-JSON (404 de rota, 502 do proxy, ...).
  */
-import { API_BASE_URL } from '../lib/api'
+import { API_BASE_URL, apiFetch } from '../lib/api'
 import { friendlyError } from '../lib/errors'
 
 async function handle<T>(r: Response): Promise<T> {
@@ -35,7 +35,7 @@ function traduzFalhaDeRede<T>(p: Promise<T>): Promise<T> {
 }
 
 export function applyFetch<T = unknown>(path: string): Promise<T> {
-  return traduzFalhaDeRede(fetch(`${API_BASE_URL}${path}`).then(r => handle<T>(r)))
+  return traduzFalhaDeRede(apiFetch(`${API_BASE_URL}${path}`).then(r => handle<T>(r)))
 }
 
 export function applyMethod<T = unknown>(
@@ -43,7 +43,7 @@ export function applyMethod<T = unknown>(
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   body?: unknown,
 ): Promise<T> {
-  return traduzFalhaDeRede(fetch(`${API_BASE_URL}${path}`, {
+  return traduzFalhaDeRede(apiFetch(`${API_BASE_URL}${path}`, {
     method,
     headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
     body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -52,7 +52,7 @@ export function applyMethod<T = unknown>(
 
 /* multipart — só para upload de currículos (Content-Type vem do FormData) */
 export function applyUpload<T = unknown>(path: string, form: FormData): Promise<T> {
-  return traduzFalhaDeRede(fetch(`${API_BASE_URL}${path}`, { method: 'POST', body: form }).then(r => handle<T>(r)))
+  return traduzFalhaDeRede(apiFetch(`${API_BASE_URL}${path}`, { method: 'POST', body: form }).then(r => handle<T>(r)))
 }
 
 /* ═══ Contratos do backend (/api/apply/*) ═══ */

@@ -8,7 +8,7 @@ import {
   Download, ChevronDown, UserCheck,
 } from 'lucide-react'
 import type { AnalysisResult } from '../types/analysis'
-import { API_BASE_URL } from '../lib/api'
+import { API_BASE_URL, apiFetch } from '../lib/api'
 import { friendlyError, isAbortError } from '../lib/errors'
 import { scoreTone } from '../lib/score'
 import { CustomSelect } from './CustomSelect'
@@ -73,7 +73,7 @@ export default function CurriculoTool() {
     analyzeAbortRef.current = controller
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/cv/analyze`, {
+      const response = await apiFetch(`${API_BASE_URL}/api/cv/analyze`, {
         method: 'POST',
         body: formData,
         signal: controller.signal,

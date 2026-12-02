@@ -8,7 +8,7 @@ import {
 } from 'lucide-react'
 import { getBestProvider } from '../hooks/useIaProviders'
 import type { AnalysisResult, SecaoDiagnostico } from '../types/analysis'
-import { API_BASE_URL } from '../lib/api'
+import { API_BASE_URL, apiFetch } from '../lib/api'
 // Kbd é idêntico ao do kit (F3): importa do barrel em vez de redefinir.
 // As demais primitivas deste arquivo (TONE/PrimaryBtn/Card/…) são VARIANTES
 // visuais de propósito (ver docs em ../components/ui) — permanecem locais.
@@ -264,7 +264,7 @@ export default function LinkedinPage() {
     }
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/linkedin/analyze`, {
+      const response = await apiFetch(`${API_BASE_URL}/api/linkedin/analyze`, {
         method: 'POST',
         body: formData,
       })
@@ -305,7 +305,7 @@ export default function LinkedinPage() {
       formData.set('job_target', 'Análise de Perfil LinkedIn')
       formData.set('data_json', JSON.stringify(res))
 
-      const response = await fetch(`${API_BASE_URL}/api/export`, {
+      const response = await apiFetch(`${API_BASE_URL}/api/export`, {
         method: 'POST',
         body: formData,
       })

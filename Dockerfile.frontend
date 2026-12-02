@@ -8,6 +8,10 @@ WORKDIR /app
 # aqui "assam" o valor no build; o compose passa o valor via build.args.
 ARG NEXT_PUBLIC_API_URL=http://localhost:8000
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+# F6a: token de auth opcional, assado no build (mesmo mecanismo acima).
+# Vazio = o front não envia o header (backend aberto, comportamento de hoje).
+ARG NEXT_PUBLIC_TRIVOR_TOKEN=
+ENV NEXT_PUBLIC_TRIVOR_TOKEN=$NEXT_PUBLIC_TRIVOR_TOKEN
 
 # Copy package files
 COPY frontend/package*.json ./

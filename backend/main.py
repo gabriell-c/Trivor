@@ -25,6 +25,7 @@ from starlette.concurrency import run_in_threadpool
 # override=False: variáveis já definidas no sistema prevalecem sobre o .env
 load_dotenv(override=False)
 
+import auth
 from app_log import get_app_logger
 
 logger = get_app_logger(__name__)
@@ -58,6 +59,31 @@ app = FastAPI(
 )
 
 app.state.limiter = limiter
+
+
+# ── F6a: autenticação opcional por token ──────────────────────────────────
+# Sem `TRIVOR_AUTH_TOKEN` no ambiente, isto é um no-op (o modelo de
+# ameaça de hoje — localhost confiado — não muda). Com o token definido,
+# toda rota fora da allowlist (health/docs/assets) e todo request que não
+# é um preflight CORS exige `X-Trivor-Token` / `Bearer <token>`.
+# Registrado ANTES do CORS: o CORS vira o middleware mais externo e lida
+# com o preflight; o auth só vê as chamadas reais.
+@app.middleware("http")
+async def _autenticar_por_token(request, call_next):
+    esperado = auth.token_configurado()
+    preflight = request.method == "OPTIONS"
+    if (
+        esperado
+        and not preflight
+        and not auth.caminho_sempre_aberto(request.url.path)
+        and not auth.autorizada(request, esperado)
+    ):
+        return JSONResponse(
+            status_code=401,
+            content={"detail": "Não autenticado. Envie o header X-Trivor-Token (ou Authorization: Bearer)."},
+        )
+    return await call_next(request)
+
 
 app.add_middleware(
     CORSMiddleware,

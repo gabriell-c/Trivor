@@ -31,7 +31,7 @@ import {
 // permanecem fora — ver docs em ../components/ui.
 import { CustomInput, CustomSelect, CustomButton, TagInput, scoreTone } from '../components/ui'
 import { getBestProvider } from '../hooks/useIaProviders'
-import { API_BASE_URL } from '../lib/api'
+import { API_BASE_URL, apiFetch } from '../lib/api'
 import { friendlyError, isAbortError } from '../lib/errors'
 import type { MarketAnalysisResult, MarketJob, MarketCvFitResult, MarketPipelineProgress } from '../types/analysis'
 
@@ -97,7 +97,7 @@ export default function MarketIntelligencePage() {
     let ativo = true
     const tick = async () => {
       try {
-        const r = await fetch(`${API_BASE_URL}/api/market/progress`)
+        const r = await apiFetch(`${API_BASE_URL}/api/market/progress`)
         const data = await r.json().catch(() => null)
         if (ativo) setProgress((data?.progress as MarketPipelineProgress | null) ?? null)
       } catch {
@@ -119,7 +119,7 @@ export default function MarketIntelligencePage() {
       const formData = new FormData()
       formData.append('cv_file', fitFile)
       formData.append('limit', '15')
-      const res = await fetch(`${API_BASE_URL}/api/market/cv-fit`, { method: 'POST', body: formData })
+      const res = await apiFetch(`${API_BASE_URL}/api/market/cv-fit`, { method: 'POST', body: formData })
       const data = (await res.json().catch(() => null)) as (MarketCvFitResult & { detail?: string }) | null
       if (!res.ok) {
         const detail = data?.detail
@@ -176,7 +176,7 @@ export default function MarketIntelligencePage() {
     // O texto puro não é mais persistido, então o frontend não envia chaves.
 
     try {
-      const res = await fetch(`${API_BASE_URL}/api/market/analyze`, { method: 'POST', body: formData, signal: controller.signal })
+      const res = await apiFetch(`${API_BASE_URL}/api/market/analyze`, { method: 'POST', body: formData, signal: controller.signal })
       const data = await res.json().catch(() => null)
       if (!res.ok) {
         const detail = data?.detail
@@ -208,7 +208,7 @@ export default function MarketIntelligencePage() {
       formData.set('location', result.report.summary.location)
       formData.set('model_name', result.model)
       formData.set('report_json', JSON.stringify(result.report))
-      const res = await fetch(`${API_BASE_URL}/api/export/market`, { method: 'POST', body: formData })
+      const res = await apiFetch(`${API_BASE_URL}/api/export/market`, { method: 'POST', body: formData })
       if (!res.ok) throw new Error('Falha ao exportar')
       const blob = await res.blob()
       const url = URL.createObjectURL(blob)

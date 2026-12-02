@@ -26,7 +26,7 @@ import type { LogEntry, LogStats } from '../types/analysis'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { useDebounce } from '../hooks/useDebounce'
 import { CustomCheckbox } from '../components/CustomCheckbox'
-import { API_BASE_URL } from '../lib/api'
+import { API_BASE_URL, apiFetch } from '../lib/api'
 
 const EASE = [0.16, 1, 0.3, 1] as const
 
@@ -166,7 +166,7 @@ export default function LogsPage() {
       if (debouncedFilter) params.set('endpoint', debouncedFilter)
       if (errorOnly) params.set('error_only', 'true')
 
-      const res = await fetch(`${API_BASE_URL}/api/logs?${params}`)
+      const res = await apiFetch(`${API_BASE_URL}/api/logs?${params}`)
       if (!res.ok) throw new Error(`Erro HTTP ${res.status} ao carregar os logs.`)
       const data = await res.json()
       const entries = data.logs || []
@@ -193,7 +193,7 @@ export default function LogsPage() {
   const handleClear = async () => {
     setErroClear(null)
     try {
-      const res = await fetch(`${API_BASE_URL}/api/logs`, { method: 'DELETE' })
+      const res = await apiFetch(`${API_BASE_URL}/api/logs`, { method: 'DELETE' })
       if (!res.ok) throw new Error(`Erro HTTP ${res.status} ao limpar os logs.`)
       setLogs([])
       setStats(null)
