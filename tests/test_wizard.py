@@ -224,6 +224,48 @@ def test_resulto_eh_dataclass():
     assert isinstance(r, WizardResult) and r.el is None
 
 
+def test_selenium_clicar_hook_substitui_click_cru():
+    """Indeed injeta o SEU _click (scroll + fallback JS + engole exceções):
+    o el.click() cru da engine NÃO roda quando o hook existe."""
+    from selenium.webdriver.common.by import By
+
+    el = FakeEl(visible=True)
+    driver = FakeDriver({(By.CSS_SELECTOR, "#btn"): el})
+    passo = WizardStep(["#btn"], nome="btn")
+    r = executar_passo_selenium(driver, passo, resgatar=_resgatar_nada, clicar=lambda d, e: True)
+    assert r.found and r.via == "native"
+    assert el.clicked == 0  # o hook substituiu o clique cru
+
+
+def test_selenium_clicar_hook_falhou_passo_nao_concluiu():
+    from selenium.webdriver.common.by import By
+
+    el = FakeEl(visible=True)
+    driver = FakeDriver({(By.CSS_SELECTOR, "#btn"): el})
+    passo = WizardStep(["#btn"], nome="btn")
+    r = executar_passo_selenium(driver, passo, resgatar=_resgatar_nada, clicar=lambda d, e: False)
+    assert not r.found and r.el is el  # achou, mas o clique do bot falhou
+
+
+def test_selenium_aguardar_ao_pos(monkeypatch):
+    """mesma semântica do hook de espera no Selenium (Indeed: jitter 1.5–2.5s).
+    `aguardar_ao_pós` é um campo do WizardStep (não parâmetro da engine)."""
+    from selenium.webdriver.common.by import By
+
+    el = FakeEl(visible=True)
+    driver = FakeDriver({(By.CSS_SELECTOR, "#btn"): el})
+    dormidos = []
+    monkeypatch.setattr("time.sleep", lambda s: dormidos.append(s))
+    passo = WizardStep(
+        ["#btn"],
+        nome="btn",
+        delay_pós_segundos=9,
+        aguardar_ao_pós=lambda d: dormidos.append("hook"),
+    )
+    executar_passo_selenium(driver, passo, resgatar=_resgatar_nada)
+    assert dormidos == ["hook"]  # hook substituiu o sleep fixo
+
+
 def test_precisa_enabled_desabilitado_nao_vence_nativo():
     """Botão desabilitado (validação em andamento) NÃO é aceito quando
     precisa_enabled=True — o próximo seletor visível+hábil é a tentativa

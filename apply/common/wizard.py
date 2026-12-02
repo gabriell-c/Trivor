@@ -216,9 +216,15 @@ def executar_passo_selenium(
     acao: str = "click",
     *,
     resgatar: Callable | None = None,
+    clicar: Callable | None = None,
 ) -> WizardResult:
     """Mesma porta, para bot Selenium (Indeed). Nativo via
-    `driver.find_element`; resgate por padrão `pagelens.achar`."""
+    `driver.find_element`; resgate por padrão `pagelens.achar`.
+
+    `clicar` (opcional): `(driver, el) -> bool|None` — substitui o
+    `el.click()` simples. É assim que o Indeed injeta o SEU `_click`
+    (scroll + JS fallback + engole exceções) em vez do clique cru. Retorna
+    False → passo não concluiu (elemento achou mas o clique falhou)."""
     from selenium.webdriver.common.by import By
 
     def diz(msg: str) -> None:
@@ -267,9 +273,18 @@ def executar_passo_selenium(
     try:
         if passo.pausar:
             passo.pausar()
-        el.click()
-        if passo.delay_pós_segundos:
+        if clicar is not None:
+            if not clicar(driver, el):
+                return WizardResult(False, via, el, "clicar do bot retornou False")
+        else:
+            el.click()
+        # Espera pós-ação: hook do bot (seu `esperar`, com jitter/config)
+        # tem prioridade; senão, o sleep fixo. (mesma semântica do Playwright)
+        if passo.aguardar_ao_pós is not None:
+            passo.aguardar_ao_pós(driver)
+        elif passo.delay_pós_segundos:
             time.sleep(passo.delay_pós_segundos)
+        diz(f"    [wizard] step '{passo.nome or passo.seletores[0]}' via {via or 'native'}")
     except Exception as exc:
         return WizardResult(False, "none", None, f"click falhou: {exc}")
     return WizardResult(True, via, el)

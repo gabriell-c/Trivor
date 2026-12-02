@@ -122,14 +122,23 @@
   - `apply/infojobs.py` — o botão de concluir KQ
     (`#btnKillerQuestionsAccept`) vira `WizardStep` com o `_chamar_resgate`
     do próprio bot.
-  - `tests/test_wizard.py` — 18 casos de fake-page (nativo hit/miss,
+  - `apply/indeed.py` — a estratégia 5 de `clicar_continuar` (resgate
+    `pagelens.achar`, antes chamado direto) passa pela porta
+    `executar_passo_selenium` (mesma engine dos 4 Playwright, com o
+    `clicar` + `aguardar_ao_pós` injetados: o `_click` e o jitter de
+    1.5–2.5s do Indeed). As estratégias 1–4 (heurísticas do site) são
+    preservadas intactas — só a porta de resgate muda de chamada direta
+    para a engine compartilhada.
+  - `tests/test_wizard.py` — 22 casos de fake-page (nativo hit/miss,
     resgate ok/nada/crash, `chamar=None` idêntico, fill/select, pausar,
-    `precisa_enabled`, `delay_pós_segundos`, Selenium).
-- **Fica para o próximo ciclo (validação em portal vivo)**: o Indeed
-  (Selenium) usa `executar_passo_selenium` — o mesmo padrão, só o
-  motor. Nenhum dos 4 foi validado contra os portais reais nesta
-  sessão (impossível sem login vivo), por isso o resgate é opt-in por
-  bot e o fallback é o fluxo clássico exato.
+    `precisa_enabled`, `delay_pós_segundos`, `aguardar_ao_pós`,
+    `clicar` hook no Selenium).
+- **Fica para o próximo ciclo (validação em portal vivo)**: os 5 bots
+  foram migrados para a MESMA porta de seleção (4 Playwright +
+  Indeed/Selenium), mas NENHUM foi validado contra os portais reais
+  nesta sessão (impossível sem login vivo) — o resgate é opt-in por
+  bot e o fallback é o fluxo clássico exato. Precisa de dry-run
+  massivo + validação real do usuário.
 
 ### F6 (roadmap, fora desta sessão) — Endurecimento
 - Auth opcional por token (modo `TRIVOR_AUTH_TOKEN`): muda o modelo de ameaça (hoje: só localhost confiado).

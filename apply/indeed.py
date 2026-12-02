@@ -2103,26 +2103,36 @@ def clicar_continuar(driver: Driver) -> bool:
         esperar(random.uniform(1.5, 2.5))
         return True
 
-    # Estratégia 5: resgate semântico — o LLM lê a página viva (snapshot
-    # compacto) e escolhe o botão que avança. Só roda se 1–4 falharam, então
-    # o happy path não ganha latência; em página redesenhada, ganha resiliência.
-    el = pagelens.achar(
+    # Estratégia 5: resgate semântico — a MESMA porta da engine de wizard
+    # (F5): nativo vazio (estratégias 1–4 já testaram os conhecidos) +
+    # resgate pagelens.achar + o `_click` do próprio bot (scroll + fallback
+    # JS) + a espera humana de 1.5–2.5s original. Só roda se 1–4 falharam:
+    # o happy path não ganha latência; em página redesenhada, resiliência.
+    from common import wizard
+
+    r5 = wizard.executar_passo_selenium(
         driver,
-        seletores=[],  # estratégias 1–4 já testaram os conhecidos
-        objetivo=(
-            "o botão que AVANÇA para o próximo passo do formulário de "
-            "candidatura (ex.: 'Continuar', 'Next', 'Apply', 'Review application'). "
-            "NUNCA 'Voltar', 'Back', 'Fechar', 'Cancel', 'Salvar e fechar' ou 'Ver mais'."
+        wizard.WizardStep(
+            [],
+            objetivo=(
+                "o botão que AVANÇA para o próximo passo do formulário de "
+                "candidatura (ex.: 'Continuar', 'Next', 'Apply', 'Review application'). "
+                "NUNCA 'Voltar', 'Back', 'Fechar', 'Cancel', 'Salvar e fechar' ou 'Ver mais'."
+            ),
+            regras=perfil.perfil_compacta(CONFIG, limite=220),
+            chamar=lambda prompt, max_tokens=260: chamar_llm(
+                prompt, max_tokens=max_tokens, temperature=0.05
+            ),
+            log=log_info,
+            nome="continuar",
+            # o clique é o _click do Indeed (não el.click() cru) e a espera
+            # é o jitter original de 1.5–2.5s — a engine não redefine.
+            aguardar_ao_pós=lambda d: esperar(random.uniform(1.5, 2.5)),
         ),
-        regras=perfil.perfil_compacta(CONFIG, limite=220),
-        chamar=lambda prompt, max_tokens=260: chamar_llm(
-            prompt, max_tokens=max_tokens, temperature=0.05
-        ),
-        log=log_info,
+        clicar=lambda d, el: _click(d, el),
     )
-    if el is not None and _click(driver, el):
+    if r5.found:
         log_info("  [continuar] clicou via resgate semântico (o LLM leu a página)")
-        esperar(random.uniform(1.5, 2.5))
         return True
 
     return False
