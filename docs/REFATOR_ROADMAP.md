@@ -168,11 +168,24 @@
   modelagem de ameaça a decidir).
 
 ## 4. Estado de execução
-- **F1 ✅** (a88c521), **F2 ✅** (447de7e — prompts + cache do ranking; abertura
-  única do PDF fica p/ o próximo ciclo), **F4 ✅** (264365e), **F3 ✅ estrutura**
-  (11f8f77 — barrel + dedup do Kbd + variantes documentadas; a unificação
-  visual continua como decisão de produto separada). Cada fase:
-  suíte completa verde + lint + build + commit + `mark-verified`.
+- **TODAS as fases F1–F6 foram entregues** — cada uma com suíte
+  completa verde + lint + build + commit + `mark-verified`:
+  - **F1 ✅** (a88c521) · **F2 ✅** (447de7e) · **F4 ✅** (264365e)
+  - **F3 ✅ estrutura** (11f8f77 — barrel + dedup do Kbd + variantes
+    documentadas) + **EASE dedup p/ barrel** (2f08e4c). A unificação de
+    *cores* (dialetos blue/indigo) segue como decisão de produto
+    (muda pixels — ver "Sobras" abaixo).
+  - **Abertura única do PDF** (item adiado do F2) ✅ — 9016bc5
+  - **F5 ✅** (1936b00 engine + Gupy · 657aef9 Sólides/InfoJobs/Nerdin ·
+    7c93c5c Indeed) — 5/5 bots na porta de seleção; 22 testes fake-page.
+  - **F6 ✅** (3 blocos opt-in, off por padrão): F6a auth por token
+    (8319fe5) · F6b Docker multi-stage + non-root (09aa358) · F6c
+    criptografia Fernet opt-in (2f08e4c).
+- **Sobras (não bloqueantes — decisão/validação do usuário):**
+  validar F5 em portal vivo (dry-run massivo, sem provider o fallback é
+  o fluxo clássico exato); criptografar `apply/.env` (exigiria
+  hidratação no boot); unificar as cores dos dialetos (diff visual);
+  validar o `chown ./data 1000` no Linux (trade-off do F6b).
 - Regressões descobertas pela CI e corrigidas: `is_process_alive` com
   zumbio no Linux (7cc8348) + fixture PII-free do apply no job de testes
-  (179fcd2).
+  (179fcd2) + Next 16.4.6 (1d81592).
