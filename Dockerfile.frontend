@@ -1,6 +1,17 @@
-# Frontend Dockerfile
-FROM node:20-alpine
+# Frontend Dockerfile — multi-stage + non-root (F6b do roadmap).
+#
+#   build   : node:20-alpine → npm ci + npm run build (bake NEXT_PUBLIC_*).
+#   runtime : só o output do .next + node_modules + public, SEM o código-fonte,
+#             correndo como o usuário não-root `node` (uid 1000, que já existe
+#             na base alpine).
+#
+# Por que não-root: uma fuga no servidor web não é root no container.
+# `next start` não re-escreve o build (ele é pré-construído) — só serve; o
+# chown do /app cobre o .next + .next/cache (telemetria de uso anônima,
+# desligada por abaixo).
 
+# ── 1) build: compila o bundle do Next.js ─────────────────────────────────
+FROM node:20-alpine AS build
 WORKDIR /app
 
 # NEXT_PUBLIC_* é embutida pelo Next.js em TEMPO DE BUILD (inlining no bundle
@@ -13,20 +24,32 @@ ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_TRIVOR_TOKEN=
 ENV NEXT_PUBLIC_TRIVOR_TOKEN=$NEXT_PUBLIC_TRIVOR_TOKEN
 
-# Copy package files
 COPY frontend/package*.json ./
-
-# Install dependencies (npm ci — lockfile versionado, idêntico ao CI)
 RUN npm ci
 
-# Copy frontend code
 COPY frontend/ ./
-
-# Build frontend (bake NEXT_PUBLIC_* definidas acima)
 RUN npm run build
 
-# Expose port
+# ── 2) runtime: enxuto, sem código-fonte de build, não-root ───────────────
+FROM node:20-alpine
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000 \
+    HOSTNAME=0.0.0.0
+
+COPY frontend/package*.json ./
+# node_modules prontos do build (mesma base alpine → mesmos módulos)
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/.next ./.next
+COPY --from=build /app/public ./public
+# `next start` lê o config no boot (rewrites/headers) — precisa estar na imagem
+COPY frontend/next.config.ts ./
+
+# Usuário não-root (uid 1000 `node`, já criado pela base alpine).
+RUN chown -R node:node /app
+USER node
+
 EXPOSE 3000
 
-# Run frontend
-CMD ["npm", "start"]
+# Run frontend — `next start` serve o .next pré-construído
+CMD ["npx", "next", "start"]
