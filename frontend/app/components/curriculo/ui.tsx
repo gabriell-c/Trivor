@@ -31,6 +31,14 @@ export const TONE = {
     wrap: 'bg-blue-500/15 border-blue-400/30 text-blue-300',
     glow: 'shadow-[0_0_20px_-4px_rgba(59,130,246,0.45)]',
   },
+  cyan: {
+    wrap: 'bg-cyan-500/15 border-cyan-400/30 text-cyan-300',
+    glow: 'shadow-[0_0_20px_-4px_rgba(6,182,212,0.45)]',
+  },
+  slate: {
+    wrap: 'bg-slate-800 border-slate-700 text-slate-300',
+    glow: '',
+  },
 } as const
 
 export type Tone = keyof typeof TONE

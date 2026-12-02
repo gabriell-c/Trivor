@@ -565,13 +565,13 @@ export default function MarketIntelligencePage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="rounded-3xl bg-slate-900/60 backdrop-blur-xl border border-slate-800 p-6">
-              <h3 className="text-sm font-bold text-slate-200 mb-4 flex items-center gap-2"><Briefcase className="w-4 h-4 text-blue-400" />Modalidades Mais Comuns</h3>
+              <h3 className="text-sm font-bold text-slate-200 mb-4 flex items-center gap-2"><Briefcase className="w-4 h-4 text-indigo-400" />Modalidades Mais Comuns</h3>
               <div className="space-y-2">
                 {R.statistics.modalities.map(mod => (
                   <div key={mod.name} className="flex items-center gap-3">
                     <span className="text-xs font-semibold text-slate-300 w-28 truncate" title={mod.name}>{mod.name}</span>
                     <div className="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
-                      <div className="h-full bg-gradient-to-r from-blue-500 to-blue-400 rounded-full transition-all duration-500" style={{ width: `${mod.percentage}%` }} />
+                      <div className="h-full bg-gradient-to-r from-indigo-500 to-indigo-400 rounded-full transition-all duration-500" style={{ width: `${mod.percentage}%` }} />
                     </div>
                     <span className="text-xs text-slate-500 w-12 text-right">{mod.percentage}%</span>
                   </div>
@@ -653,7 +653,7 @@ export default function MarketIntelligencePage() {
 
           {/* Idiomas */}
           <div className="rounded-3xl bg-slate-900/60 backdrop-blur-xl border border-slate-800 p-6">
-            <h3 className="text-sm font-bold text-slate-200 mb-4 flex items-center gap-2"><Globe className="w-4 h-4 text-blue-400" />Idiomas Mais Requisitados</h3>
+            <h3 className="text-sm font-bold text-slate-200 mb-4 flex items-center gap-2"><Globe className="w-4 h-4 text-indigo-400" />Idiomas Mais Requisitados</h3>
             <div className="space-y-2">
               {R.statistics.top_languages.slice(langPage * STAT_PAGE_SIZE, (langPage + 1) * STAT_PAGE_SIZE).length > 0
                 ? R.statistics.top_languages.slice(langPage * STAT_PAGE_SIZE, (langPage + 1) * STAT_PAGE_SIZE).map(l => (
@@ -661,7 +661,7 @@ export default function MarketIntelligencePage() {
                     <div className="flex items-center gap-2">
                       <span className="text-xs text-slate-300">{l.name}</span>
                       {l.top_level && l.top_level !== 'Não especificado' && (
-                        <span className="text-[12px] px-1.5 py-0.5 rounded-md bg-blue-500/15 text-blue-300 border border-blue-500/20">
+                        <span className="text-[12px] px-1.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 border border-indigo-500/20">
                           {l.top_level}
                         </span>
                       )}

@@ -245,7 +245,7 @@ function StatusDistribution({ logs }: { logs: LogEntry[] }) {
   const groups = useMemo(() => {
     const g = {
       '2xx': { count: 0, color: 'bg-emerald-500', text: 'text-emerald-400' },
-      '3xx': { count: 0, color: 'bg-blue-500', text: 'text-blue-400' },
+      '3xx': { count: 0, color: 'bg-indigo-500', text: 'text-indigo-400' },
       '4xx': { count: 0, color: 'bg-amber-500', text: 'text-amber-400' },
       '5xx': { count: 0, color: 'bg-red-500', text: 'text-red-400' },
     }

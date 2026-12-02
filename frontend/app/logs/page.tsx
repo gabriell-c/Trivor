@@ -1,5 +1,11 @@
 'use client'
-import { EASE } from '../components/ui'
+import { EASE, TONE as KIT_TONE } from '../components/ui'
+
+/* F3: cores em 1 fonte (kit). Chaves locais sao alias do TONE do kit:
+   green->emerald, red->rose, slate neutro; blue fica p/ GETs.
+   O accent da tela e indigo (sweep abaixo). */
+const TONE = { ...KIT_TONE, green: KIT_TONE.emerald, red: KIT_TONE.rose }
+
 import { useState, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import {
@@ -30,33 +36,6 @@ import { CustomCheckbox } from '../components/CustomCheckbox'
 import { API_BASE_URL, apiFetch } from '../lib/api'
 
 
-/* ═══════════ Cores semânticas (sólidas + glow) ═══════════ */
-const TONE = {
-  blue: {
-    wrap: 'bg-blue-500/15 border-blue-400/30 text-blue-300',
-    glow: 'shadow-[0_0_20px_-4px_rgba(59,130,246,0.4)]',
-  },
-  green: {
-    wrap: 'bg-emerald-500/15 border-emerald-400/30 text-emerald-300',
-    glow: 'shadow-[0_0_20px_-4px_rgba(16,185,129,0.4)]',
-  },
-  red: {
-    wrap: 'bg-rose-500/15 border-rose-400/30 text-rose-300',
-    glow: 'shadow-[0_0_20px_-4px_rgba(244,63,94,0.4)]',
-  },
-  purple: {
-    wrap: 'bg-purple-500/15 border-purple-400/30 text-purple-300',
-    glow: 'shadow-[0_0_20px_-4px_rgba(168,85,247,0.4)]',
-  },
-  amber: {
-    wrap: 'bg-amber-500/15 border-amber-400/30 text-amber-300',
-    glow: 'shadow-[0_0_20px_-4px_rgba(245,158,11,0.4)]',
-  },
-  slate: {
-    wrap: 'bg-slate-800 border-slate-700 text-slate-300',
-    glow: '',
-  },
-} as const
 
 /* ═══════════ Input custom (sem estilo nativo) ═══════════ */
 function SearchInput({
@@ -248,8 +227,8 @@ export default function LogsPage() {
           <StatCard
             label="Total"
             value={stats.total}
-            icon={<Clock className="w-6 h-6 text-blue-300" />}
-            tone={TONE.blue}
+            icon={<Clock className="w-6 h-6 text-indigo-300" />}
+            tone={TONE.indigo}
             delay={0.05}
           />
           <StatCard
@@ -414,7 +393,7 @@ export default function LogsPage() {
                     log.method === 'POST'
                       ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30'
                       : log.method === 'GET'
-                      ? 'bg-blue-500/15 text-blue-300 border-blue-400/30'
+                      ? 'bg-indigo-500/15 text-indigo-300 border-indigo-400/30'
                       : 'bg-slate-700/60 text-slate-200 border-slate-600'
                   return (
                     <motion.tr
@@ -630,7 +609,7 @@ function LogDetailModal({ log, onClose }: { log: LogEntry; onClose: () => void }
                 log.method === 'POST'
                   ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30'
                   : log.method === 'GET'
-                  ? 'bg-blue-500/15 text-blue-300 border-blue-400/30'
+                  ? 'bg-indigo-500/15 text-indigo-300 border-indigo-400/30'
                   : 'bg-slate-700/60 text-slate-200 border-slate-600'
               }`}
             >
@@ -794,7 +773,7 @@ function LogDetailModal({ log, onClose }: { log: LogEntry; onClose: () => void }
                     <TokenStat
                       label="Entrada"
                       value={tokensInfo.prompt_tokens}
-                      color="text-blue-300"
+                      color="text-indigo-300"
                     />
                     <TokenStat
                       label="Saída"
@@ -855,7 +834,7 @@ function LogDetailModal({ log, onClose }: { log: LogEntry; onClose: () => void }
                     {parsedResponse.score_ats !== undefined && (
                       <div className="flex items-baseline gap-2">
                         <span className="text-sm text-slate-400">ATS</span>
-                        <span className="text-lg font-bold font-mono text-blue-300">
+                        <span className="text-lg font-bold font-mono text-indigo-300">
                           {parsedResponse.score_ats}%
                         </span>
                       </div>
@@ -970,7 +949,7 @@ function LogDetailModal({ log, onClose }: { log: LogEntry; onClose: () => void }
                   onClick={() => setShowRawText((v) => !v)}
                   className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold transition-colors border ${
                     showRawText
-                      ? 'bg-blue-500/15 text-blue-200 border-blue-400/30 hover:bg-blue-500/25'
+                      ? 'bg-indigo-500/15 text-indigo-200 border-indigo-400/30 hover:bg-indigo-500/25'
                       : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700'
                   }`}
                 >

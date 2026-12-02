@@ -67,19 +67,26 @@
 - Fica para o próximo ciclo: abertura única do PDF (hoje o PyMuPDF é
   aberto até 5× no happy path) — ganho menor que o cache do ranking.
 
-### F3 ✅ (estrutura) — Kit de UI canônico (commit `11f8f77`)
-- **Diagnóstico**: a premissa "UI kit em fragmentos" era parcialmente
-  falsa — as 3 ferramentas têm dialetos visuais **propósitos** (linkedin:
-  PrimaryBtn azul-600; api-settings: Kbd h-6 + StatusPill de conexão;
-  currículo: indigo-600). Unificar força mudança visual → decisão de
-  produto, não refator.
-- Entregue: barrel `components/ui` (fonte canônica de import; mercado.tsx
-  migrou de 5 imports p/ 1), dedup do Kbd (única primitiva byte-idêntica
-  ao kit, em linkedin.tsx) e documentação das variantes intencionais
-  (comentários nas 2 telas + barrel).
-- **Segue separado** (o item de decisão que restou): *unificação visual*
-  — alinhar os dialetos ao kit com diff visual + a11y. Risco visual;
-  exige revisão de tela aberta, não cabe numa refator cega.
+### F3 ✅ completo — Kit de UI canônico + cores unificadas
+- **Diagnóstico**: as 3 ferramentas tinham dialetos visuais **propósitos**
+  (linkedin: PrimaryBtn azul-600; currículo: indigo-600).
+- Entregue na estrutura (11f8f77): barrel `components/ui` (fonte
+  canônica de import; mercado.tsx migrou de 5 imports p/ 1), dedup do
+  Kbd + EASE, documentação das variantes intencionais.
+- **Unificação de cores (entregue, 2026-12 — decisão do usuário)**: o
+  accent do app convergiu em **indigo** (o canônico do kit) e o `TONE`
+  virou 1 fonte: `curriculo/ui.tsx` ganhou as cores semânticas faltantes
+  (`cyan`, `slate`) e linkedin.tsx + logs/page.tsx importam `TONE` do
+  barrel (aliases locais `green`→emerald, `red`→rose; zero cópia).
+  Varrida accent azul→indigo em linkedin, logs, api-settings, dashboard
+  e mercado: CTA/focus/dropdown/statcards. O que ficou de propósito:
+  - variantes **estruturais** (Kbd h-6 do api-settings, StatusPill de
+    conexão, Card com overflow-hidden do linkedin) — são forma, não cor.
+  - cores de **marca** (OpenAI=emerald, Anthropic=orange, custom=purple)
+    e cores **semânticas** de status (emerald=ok, amber=lento, rose=erro,
+    blue=GET/3xx nos logs) — não são accent.
+- Gate: tsc 0 · build 0 · lint 0 errors · a11y 10/10 · grep final:
+  zero `blue-*` nas 5 telas (só no dicionário canônico do kit).
 
 ### F4 ✅ — Progresso do pipeline de mercado (valor médio / risco baixo)
 - Tabela `market_pipeline_runs` (estágio + contadores por run) criada no
@@ -171,10 +178,9 @@
 - **TODAS as fases F1–F6 foram entregues** — cada uma com suíte
   completa verde + lint + build + commit + `mark-verified`:
   - **F1 ✅** (a88c521) · **F2 ✅** (447de7e) · **F4 ✅** (264365e)
-  - **F3 ✅ estrutura** (11f8f77 — barrel + dedup do Kbd + variantes
-    documentadas) + **EASE dedup p/ barrel** (2f08e4c). A unificação de
-    *cores* (dialetos blue/indigo) segue como decisão de produto
-    (muda pixels — ver "Sobras" abaixo).
+  - **F3 ✅ completo** (11f8f77 estrutura: barrel + dedup Kbd/EASE;
+    unificação de cores no commit atual: accent único **indigo** +
+    `TONE` em 1 fonte no kit, varrida azul→indigo em 5 telas).
   - **Abertura única do PDF** (item adiado do F2) ✅ — 9016bc5
   - **F5 ✅** (1936b00 engine + Gupy · 657aef9 Sólides/InfoJobs/Nerdin ·
     7c93c5c Indeed) — 5/5 bots na porta de seleção; 22 testes fake-page.
@@ -184,8 +190,8 @@
 - **Sobras (não bloqueantes — decisão/validação do usuário):**
   validar F5 em portal vivo (dry-run massivo, sem provider o fallback é
   o fluxo clássico exato); criptografar `apply/.env` (exigiria
-  hidratação no boot); unificar as cores dos dialetos (diff visual);
-  validar o `chown ./data 1000` no Linux (trade-off do F6b).
+  hidratação no boot); validar o `chown ./data 1000` no Linux
+  (trade-off do F6b).
 - Regressões descobertas pela CI e corrigidas: `is_process_alive` com
   zumbio no Linux (7cc8348) + fixture PII-free do apply no job de testes
   (179fcd2) + Next 16.4.6 (1d81592).

@@ -13,22 +13,20 @@
  *   - `Dropzone`, `TagInput`, `ConfirmDialog`
  *   - `lib/score`: scoreTone
  *
- * O QUE NÃO É ÚNICO (de propósito — variantes visuais documentadas):
- * Cada ferramenta tem um "dialeto" visual próprio que difere em pixels do
- * kit do currículo (cores, alturas, opacidades). Forçar um único kit
- * mudaria as telas, então as cópias locais permanecem:
- *   - `analise-linkedin/linkedin.tsx`: TONE/PrimaryBtn/Card/SectionHead/
- *     ScoreBadge/StatusPill/MiniStat/DiagnosticCard/TokenCard próprios
- *     (ex.: PrimaryBtn azul-600 vs indigo-600 do kit; Card com
- *     overflow-hidden). Só `Kbd` é idêntico ao do kit e deve vir daqui.
+ * O QUE NÃO É ÚNICO (de propósito — variantes **estruturais**, não cor):
+ * A cor (accent + TONE) é UNA em todo o app — accent **indigo** e `TONE`
+ * importado daqui. O que varia de tela em tela é FORMA (altura, densidade,
+ * variantes funcionais de componente), não cor:
+ *   - `analise-linkedin/linkedin.tsx`: Card/SectionHead/ScoreBadge/
+ *     StatusPill/MiniStat/DiagnosticCard/TokenCard próprios (ex.: Card com
+ *     overflow-hidden; Kbd é idêntico ao do kit e já vem daqui).
+ *     `TONE` e `PrimaryBtn` são importados daqui (unificação de cores).
  *   - `config-ias/api-settings.tsx`: Input/Select/StatusPill/QuotaRing/
  *     StatCard/Kbd próprios (ex.: Kbd maior min-w-26/h-6; StatusPill de
- *     estado de conexão connected/slow/error, diferente do ok/atencao/critico).
- *
- * Se um dia decidirmos UNIFICAR os dialetos, o caminho é: alinhar as
- * variantes locais ao kit (com diff visual + test_accessibility), e NÃO o
- * contrário. Este arquivo existe para que a unificação seja um passo
- * consciente, não uma merge acidental.
+ *     estado de conexão connected/slow/error, variante funcional).
+ * Cores de **marca** (OpenAI=emerald/Anthropic=orange/custom=purple) e de
+ * **status** (emerald=ok, amber=atenção, rose=erro) são semânticas e ficam;
+ * só o accent divergente (azul) foi unificado em indigo.
  */
 
 // Primitivas do kit do currículo (fonte principal)

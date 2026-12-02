@@ -9,39 +9,23 @@ import {
 import { getBestProvider } from '../hooks/useIaProviders'
 import type { AnalysisResult, SecaoDiagnostico } from '../types/analysis'
 import { API_BASE_URL, apiFetch } from '../lib/api'
-// Kbd é idêntico ao do kit (F3): importa do barrel em vez de redefinir.
-// As demais primitivas deste arquivo (TONE/PrimaryBtn/Card/…) são VARIANTES
-// visuais de propósito (ver docs em ../components/ui) — permanecem locais.
-import { Kbd, EASE } from '../components/ui'
+// F3 (unificação de cores): TONE/PrimaryBtn/EASE/Kbd vêm do barrel —
+// accent único (indigo) + TONE em 1 fonte no kit. As variantes que
+// permanecem locais são ESTRUTURAIS (Card overflow-hidden, StatusPill,
+// MiniStat…) — forma, não cor (ver docs em ../components/ui).
+import { Kbd, EASE, TONE as KIT_TONE, PrimaryBtn } from '../components/ui'
 
 
-/* ═══════════ Tons semânticos ═══════════ */
+/* ═══════════ Tons semânticos (F3: cor em 1 fonte) ═══════════
+ * As CORES vêm do dicionário canônico do kit (components/ui →
+ * curriculo/ui.tsx). Os nomes de chave locais permanecem (green/red
+ * são aliases de emerald/rose do kit) para não remapear todo o
+ * componente — só a fonte da cor muda. */
 const TONE = {
-  blue: {
-    wrap: 'bg-blue-500/15 border-blue-400/30 text-blue-300',
-    glow: 'shadow-[0_0_20px_-4px_rgba(59,130,246,0.4)]',
-  },
-  cyan: {
-    wrap: 'bg-cyan-500/15 border-cyan-400/30 text-cyan-300',
-    glow: 'shadow-[0_0_20px_-4px_rgba(6,182,212,0.4)]',
-  },
-  green: {
-    wrap: 'bg-emerald-500/15 border-emerald-400/30 text-emerald-300',
-    glow: 'shadow-[0_0_20px_-4px_rgba(16,185,129,0.4)]',
-  },
-  amber: {
-    wrap: 'bg-amber-500/15 border-amber-400/30 text-amber-300',
-    glow: 'shadow-[0_0_20px_-4px_rgba(245,158,11,0.4)]',
-  },
-  red: {
-    wrap: 'bg-rose-500/15 border-rose-400/30 text-rose-300',
-    glow: 'shadow-[0_0_20px_-4px_rgba(244,63,94,0.4)]',
-  },
-  purple: {
-    wrap: 'bg-purple-500/15 border-purple-400/30 text-purple-300',
-    glow: 'shadow-[0_0_20px_-4px_rgba(168,85,247,0.4)]',
-  },
-} as const
+  ...KIT_TONE,
+  green: KIT_TONE.emerald,
+  red: KIT_TONE.rose,
+}
 
 /* scoreTone LOCAL (intencionalmente não o de lib/score.ts): os limiares
  * (>=80 bom, >=60 médio) são os mesmos, mas a forma do retorno difere —
@@ -52,40 +36,6 @@ function scoreTone(score: number = 0) {
   if (score >= 80) return TONE.green
   if (score >= 60) return TONE.amber
   return TONE.red
-}
-
-/* ═══════════ Botão primário ═══════════ */
-function PrimaryBtn({
-  children,
-  onClick,
-  disabled,
-  loading,
-  className = '',
-}: {
-  children: React.ReactNode
-  onClick?: () => void
-  disabled?: boolean
-  loading?: boolean
-  className?: string
-}) {
-  return (
-    <motion.button
-      whileHover={disabled ? {} : { scale: 1.02, y: -1 }}
-      whileTap={disabled ? {} : { scale: 0.98 }}
-      onClick={onClick}
-      disabled={disabled}
-      className={`inline-flex items-center justify-center gap-2 h-12 px-5 rounded-xl text-base font-semibold text-white bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-lg shadow-blue-500/30 hover:shadow-blue-500/50 ${className}`}
-    >
-      {loading ? (
-        <>
-          <RefreshCw className="w-4 h-4 animate-spin" />
-          {children}
-        </>
-      ) : (
-        children
-      )}
-    </motion.button>
-  )
 }
 
 /* ═══════════ Section wrapper ═══════════ */
@@ -343,22 +293,22 @@ export default function LinkedinPage() {
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.4, delay: 0.1, ease: EASE }}
-          className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/15 border border-blue-400/30 text-blue-200 text-xs font-semibold mb-4"
+          className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-200 text-xs font-semibold mb-4"
         >
           <span className="relative flex h-2 w-2">
             <motion.span
               animate={{ scale: [1, 2.2, 1], opacity: [0.6, 0, 0.6] }}
               transition={{ duration: 2, repeat: Infinity, ease: 'easeOut' }}
-              className="absolute inset-0 rounded-full bg-blue-400"
+              className="absolute inset-0 rounded-full bg-indigo-400"
             />
-            <span className="relative w-2 h-2 rounded-full bg-blue-400" />
+            <span className="relative w-2 h-2 rounded-full bg-indigo-400" />
           </span>
           Otimizador do LinkedIn
         </motion.span>
 
         <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-blue-500/15 border border-blue-400/30 shadow-[0_0_30px_-6px_rgba(59,130,246,0.5)] flex items-center justify-center shrink-0">
-            <Users className="w-7 h-7 text-blue-300" />
+          <div className="w-14 h-14 rounded-2xl bg-indigo-500/15 border border-indigo-400/30 shadow-[0_0_30px_-6px_rgba(99,102,241,0.5)] flex items-center justify-center shrink-0">
+            <Users className="w-7 h-7 text-indigo-300" />
           </div>
           <div>
             <h1 className="text-3xl md:text-4xl font-bold text-white tracking-tight">
@@ -388,7 +338,7 @@ export default function LinkedinPage() {
             <motion.span
               layoutId="step-indicator"
               transition={{ type: 'spring', damping: 28, stiffness: 320 }}
-              className="absolute inset-0 rounded-xl bg-blue-600 shadow-lg shadow-blue-500/30"
+              className="absolute inset-0 rounded-xl bg-indigo-600 shadow-lg shadow-indigo-500/30"
             />
           )}
           <span className="relative flex items-center gap-2">
@@ -407,7 +357,7 @@ export default function LinkedinPage() {
             <motion.span
               layoutId="step-indicator"
               transition={{ type: 'spring', damping: 28, stiffness: 320 }}
-              className="absolute inset-0 rounded-xl bg-blue-600 shadow-lg shadow-blue-500/30"
+              className="absolute inset-0 rounded-xl bg-indigo-600 shadow-lg shadow-indigo-500/30"
             />
           )}
           <span className="relative flex items-center gap-2">
@@ -429,9 +379,9 @@ export default function LinkedinPage() {
           >
             <Card className="p-6 md:p-8 space-y-6">
               {/* Instructions */}
-              <div className="flex items-start gap-3 p-4 rounded-xl bg-blue-500/10 border border-blue-400/20">
-                <div className="w-8 h-8 rounded-lg bg-blue-500/20 border border-blue-400/30 flex items-center justify-center shrink-0">
-                  <Sparkles className="w-4 h-4 text-blue-300" />
+              <div className="flex items-start gap-3 p-4 rounded-xl bg-indigo-500/10 border border-indigo-400/20">
+                <div className="w-8 h-8 rounded-lg bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center shrink-0">
+                  <Sparkles className="w-4 h-4 text-indigo-300" />
                 </div>
                 <div className="text-sm text-slate-200 leading-relaxed">
                   <strong className="text-white">Como usar:</strong> Abra seu perfil no LinkedIn →
@@ -457,7 +407,7 @@ export default function LinkedinPage() {
                   onChange={(e) => setText(e.target.value)}
                   onPaste={handlePasteImage}
                   placeholder="Cole aqui o conteúdo copiado do seu perfil LinkedIn (Ctrl+A → Ctrl+C → Ctrl+V)..."
-                  className="w-full h-72 bg-slate-950 border border-slate-700 rounded-xl py-3.5 px-4 text-base font-mono text-white placeholder:text-slate-500 outline-none transition-all duration-200 hover:border-slate-600 focus:border-blue-400 focus:ring-4 focus:ring-blue-500/25 resize-none leading-relaxed"
+                  className="w-full h-72 bg-slate-950 border border-slate-700 rounded-xl py-3.5 px-4 text-base font-mono text-white placeholder:text-slate-500 outline-none transition-all duration-200 hover:border-slate-600 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/25 resize-none leading-relaxed"
                 />
               </div>
 
@@ -486,10 +436,10 @@ export default function LinkedinPage() {
                         textareaRef.current?.focus()
                       }
                     }}
-                    className={`flex flex-col items-center justify-center w-full h-28 border-2 border-dashed rounded-xl transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60 ${
+                    className={`flex flex-col items-center justify-center w-full h-28 border-2 border-dashed rounded-xl transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/60 ${
                       dragging
-                        ? 'border-blue-400 bg-blue-500/10'
-                        : 'border-slate-700 hover:border-blue-400/50 hover:bg-slate-800/40'
+                        ? 'border-indigo-400 bg-indigo-500/10'
+                        : 'border-slate-700 hover:border-indigo-400/50 hover:bg-slate-800/40'
                     }`}
                   >
                     <motion.div
@@ -497,11 +447,11 @@ export default function LinkedinPage() {
                       transition={{ type: 'spring', damping: 20, stiffness: 400 }}
                       className={`w-10 h-10 rounded-lg flex items-center justify-center mb-2 ${
                         dragging
-                          ? 'bg-blue-500/20 border border-blue-400/40'
+                          ? 'bg-indigo-500/20 border border-indigo-400/40'
                           : 'bg-slate-800 border border-slate-700'
                       }`}
                     >
-                      <ImageIcon className={`w-5 h-5 ${dragging ? 'text-blue-300' : 'text-slate-400'}`} />
+                      <ImageIcon className={`w-5 h-5 ${dragging ? 'text-indigo-300' : 'text-slate-400'}`} />
                     </motion.div>
                     <span className="text-sm font-medium text-slate-300">
                       {dragging ? 'Solte a imagem aqui' : 'Arraste a foto ou cole com Ctrl+V'}
@@ -516,7 +466,7 @@ export default function LinkedinPage() {
                       value={imageUrl}
                       onChange={(e) => setImageUrl(e.target.value)}
                       placeholder="Ou cole a URL da foto de perfil..."
-                      className="w-full h-12 pl-10 pr-4 bg-slate-950 border border-slate-700 rounded-xl text-base text-white placeholder:text-slate-500 outline-none transition-all duration-200 hover:border-slate-600 focus:border-blue-400 focus:ring-4 focus:ring-blue-500/25"
+                      className="w-full h-12 pl-10 pr-4 bg-slate-950 border border-slate-700 rounded-xl text-base text-white placeholder:text-slate-500 outline-none transition-all duration-200 hover:border-slate-600 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/25"
                     />
                   </div>
 
@@ -728,7 +678,7 @@ export default function LinkedinPage() {
                           mono
                         />
                         <MiniStat
-                          icon={<Clock className="w-4 h-4 text-blue-300" />}
+                          icon={<Clock className="w-4 h-4 text-indigo-300" />}
                           label="Tempo de resposta"
                           value={`${res.api_info.response_time_ms}ms`}
                           mono
@@ -790,8 +740,8 @@ export default function LinkedinPage() {
                 <Card>
                   <div className="p-6 md:p-8">
                     <SectionHead
-                      icon={<Activity className="w-5 h-5 text-blue-300" />}
-                      tone={TONE.blue}
+                      icon={<Activity className="w-5 h-5 text-indigo-300" />}
+                      tone={TONE.indigo}
                       title="Diagnóstico por Seção"
                       subtitle={`${Object.keys(res.diagnostico_por_secao).length} área${
                         Object.keys(res.diagnostico_por_secao).length > 1 ? 's' : ''
@@ -850,7 +800,7 @@ export default function LinkedinPage() {
                                 delay: Math.min(i * 0.03, 0.3),
                                 ease: EASE,
                               }}
-                              className="inline-flex items-center h-7 px-2.5 rounded-md text-xs font-semibold bg-blue-500/15 border border-blue-400/30 text-blue-200"
+                              className="inline-flex items-center h-7 px-2.5 rounded-md text-xs font-semibold bg-indigo-500/15 border border-indigo-400/30 text-indigo-200"
                             >
                               {pk}
                             </motion.span>
@@ -930,8 +880,8 @@ export default function LinkedinPage() {
                       <TokenCard
                         label="Entrada"
                         value={res.uso_tokens.prompt_tokens ?? 0}
-                        icon={<Hash className="w-4 h-4 text-blue-300" />}
-                        tone={TONE.blue}
+                        icon={<Hash className="w-4 h-4 text-indigo-300" />}
+                        tone={TONE.indigo}
                       />
                       <TokenCard
                         label="Saída"

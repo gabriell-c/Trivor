@@ -315,10 +315,10 @@ function ToastStack({ toasts, onDismiss }: { toasts: ToastItem[]; onDismiss: (id
                   glow: 'shadow-[0_0_24px_-6px_rgba(245,158,11,0.5)]',
                 }
               : {
-                  bar: 'bg-blue-500',
+                  bar: 'bg-indigo-500',
                   Icon: AlertCircle,
-                  icon: 'text-blue-300',
-                  glow: 'shadow-[0_0_24px_-6px_rgba(59,130,246,0.5)]',
+                  icon: 'text-indigo-300',
+                  glow: 'shadow-[0_0_24px_-6px_rgba(99,102,241,0.5)]',
                 }
           return (
             <motion.div
@@ -376,7 +376,7 @@ function StatusPill({
 }) {
   if (testing) {
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-md bg-blue-500/15 border border-blue-400/30 text-blue-200">
+      <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-md bg-indigo-500/15 border border-indigo-400/30 text-indigo-200">
         <Loader2 className="w-3.5 h-3.5 animate-spin" />
         Testando
       </span>
@@ -942,8 +942,8 @@ export default function ApiSettingsPage() {
               delay={0.1}
             />
             <StatCard
-              icon={<KeyRound className="w-6 h-6 text-blue-300" />}
-              tone="bg-blue-500/15 border-blue-400/30 shadow-[0_0_20px_-4px_rgba(59,130,246,0.4)]"
+              icon={<KeyRound className="w-6 h-6 text-indigo-300" />}
+              tone="bg-indigo-500/15 border-indigo-400/30 shadow-[0_0_20px_-4px_rgba(99,102,241,0.4)]"
               label="Req/mês JSearch"
               value={jsearchQuota}
               delay={0.15}
@@ -1499,9 +1499,9 @@ export default function ApiSettingsPage() {
                   <motion.div
                     animate={{ y: [0, -6, 0] }}
                     transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
-                    className="w-16 h-16 rounded-2xl bg-blue-500/15 border border-blue-400/30 shadow-[0_0_30px_-6px_rgba(59,130,246,0.5)] flex items-center justify-center mx-auto mb-5"
+                    className="w-16 h-16 rounded-2xl bg-indigo-500/15 border border-indigo-400/30 shadow-[0_0_30px_-6px_rgba(99,102,241,0.5)] flex items-center justify-center mx-auto mb-5"
                   >
-                    <KeyRound className="w-7 h-7 text-blue-300" />
+                    <KeyRound className="w-7 h-7 text-indigo-300" />
                   </motion.div>
                   <h3 className="text-lg font-bold text-white">Nenhuma chave cadastrada</h3>
                   <p className="text-base text-slate-300 mt-2 max-w-sm mx-auto leading-relaxed">
@@ -1579,7 +1579,7 @@ export default function ApiSettingsPage() {
                                 if (e.key === 'Escape') setEditingKeyId(null)
                               }}
                               placeholder="Descrição"
-                              className="w-full h-9 px-3 rounded-lg bg-slate-950 border border-blue-400/60 text-sm text-white outline-none focus:ring-4 focus:ring-blue-500/25"
+                              className="w-full h-9 px-3 rounded-lg bg-slate-950 border border-indigo-400/60 text-sm text-white outline-none focus:ring-4 focus:ring-indigo-500/25"
                             />
                           ) : (
                             <span className="truncate">{record.description || 'Sem descrição'}</span>
@@ -1658,7 +1658,7 @@ export default function ApiSettingsPage() {
                         if (e.key === 'Enter' && newKey.trim()) addKey()
                       }}
                       placeholder="Cole uma JSearch API Key..."
-                      className="w-full h-12 pl-10 pr-11 rounded-xl bg-slate-900 border border-slate-700 text-base font-mono text-white placeholder:text-slate-500 outline-none transition-all hover:border-slate-600 focus:border-blue-400 focus:ring-4 focus:ring-blue-500/25"
+                      className="w-full h-12 pl-10 pr-11 rounded-xl bg-slate-900 border border-slate-700 text-base font-mono text-white placeholder:text-slate-500 outline-none transition-all hover:border-slate-600 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/25"
                     />
                     <button
                       type="button"
@@ -1689,7 +1689,7 @@ export default function ApiSettingsPage() {
                       whileTap={{ scale: 0.97 }}
                       onClick={addKey}
                       disabled={!newKey.trim()}
-                      className="inline-flex items-center gap-2 h-12 px-4 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-xl transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-lg shadow-blue-500/30 hover:shadow-blue-500/50"
+                      className="inline-flex items-center gap-2 h-12 px-4 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 rounded-xl transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-lg shadow-indigo-500/30 hover:shadow-indigo-500/50"
                     >
                       <Plus className="w-4 h-4" strokeWidth={2.5} />
                       Adicionar
