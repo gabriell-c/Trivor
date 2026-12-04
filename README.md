@@ -69,7 +69,15 @@ A plataforma unifica **Engenharia de Prompt**, **Parsing Inteligente de Document
 
 ### 10. 📨 Job Hunter (Candidaturas) — automação de envios
 - 5 bots de navegação automática (`gupy.py`, `indeed.py`, `infojobs.py`, `nerdin.py`, `solides.py`) que buscam vagas e enviam o CV nos portais; vivem em `apply/`.
-- Roteador de LLM local (Groq → Gemini → Mistral → local) decide o preenchimento de formulários.
+- Roteador de LLM (só provedores cadastrados na UI) decide o preenchimento de formulários.
+- **Resiliência de seleção** (roadmap F5): os 5 bots usam uma engine de wizard comum
+  (`apply/common/wizard.py`) — "seletores do bot primeiro, LLM como resgate de última
+  chance". Se um portal mudar o layout, o bot tenta resgatar semanticamente em vez de
+  quebrar; sem LLM cadastrado o resgate é no-op e o fluxo clássico roda como sempre.
+- **Segurança opcional** (roadmap F6, off por padrão): `config.yaml`, as sessões dos
+  portais e o `apply/.env` (senhas) podem ser **criptografados em disco** com
+  `TRIVOR_FERNET_KEY`; sem a chave, tudo segue em plaintext (zero mudança). Ver a
+  seção [Segurança (opcional)](#-segurança-opcional).
 - Os bots gravam o histórico em `apply/relatorio/candidaturas.json`; a aba **Candidaturas** do Trivor lê esse arquivo e mostra resumo, portais e status (sucesso/parcial/falha) — sem escrever no diretório.
 - Setup: `pip install -r apply/requirements-apply.txt` e, como browsers, **patchright/camoufox** (não `playwright install` — as engines reais dos bots são o patchright e o camoufox; o playwright é só fallback/camada):
   ```bash
@@ -204,6 +212,43 @@ npm run dev
 
 ---
 
+## 🔐 Segurança (opcional)
+
+Por padrão o Trivor assume **localhost confiado**: só a máquina local acessa o
+backend, nada é cifrado em disco e a API não exige token. As opções abaixo
+desligam cada premissa quando você precisar — todas são **off por padrão**
+(vaciar a variável no `.env` devolve o comportamento de sempre):
+
+| Variável | Efeito quando preenchida | Onde vive |
+|---|---|---|
+| `TRIVOR_AUTH_TOKEN` | Toda rota da API exige `X-Trivor-Token` (ou `Authorization: Bearer <token>`), exceto `/health`, `/docs`, `/redoc`, `/openapi.json` e favicon. O frontend só envia o token se construído com `NEXT_PUBLIC_TRIVOR_TOKEN` igual ao do backend. | `.env` da raiz |
+| `TRIVOR_FERNET_KEY` | `apply/config.yaml`, as sessões dos portais e o `apply/.env` (senhas dos bots) são **criptografados em disco** (Fernet). Sem a chave tudo segue em plaintext (zero mudança); migração gradual — arquivo antigo é lido como está e só re-cifra na próxima gravação. | `.env` da raiz (a chave nunca vive dentro do `.env` cifrado) |
+
+Gere uma chave Fernet com:
+
+```bash
+venv/Scripts/python -c "from cryptography.fernet import Fernet;print(Fernet.generate_key().decode())"
+```
+
+> **Quando usar cada uma?**
+> - `TRIVOR_AUTH_TOKEN` → expor o backend na rede (`TRIVOR_ALLOW_LAN=1` ou Docker
+>   em rede): evita que qualquer dispositivo na mesma rede leia seus dados.
+> - `TRIVOR_FERNET_KEY` → disco compartilhado ou máquina emprestada: impede que
+>   PII (dados do candidato, senhas, sessões de login) fique legível a quem tiver
+>   acesso ao arquivo.
+
+Para o frontend enviar o token, asse-o no build (inlining do Next.js):
+
+```bash
+cd frontend
+NEXT_PUBLIC_TRIVOR_TOKEN=<mesmo-valordo-TRIVOR_AUTH_TOKEN> npm run build
+```
+
+Detalhes completos das fases de endurecimento (F6a/F6b/F6c) estão em
+[`docs/REFATOR_ROADMAP.md`](docs/REFATOR_ROADMAP.md).
+
+---
+
 ## 🐳 Execução via Docker
 
 Se preferir rodar toda a aplicação via containers Docker:
@@ -213,6 +258,8 @@ docker-compose up --build -d
 ```
 
 > - **Docker = backend + frontend, SEM o Job Hunter**: a imagem não inclui a pasta `apply/` (bots + credenciais), então os endpoints de candidatura respondem 404 e a aba **Candidaturas** fica indisponível no container. O Job Hunter roda apenas no ambiente local (venv com `backend/requirements.txt`).
+> - **Imagens multi-stage + não-root**: o backend compila as dependências num estágio de build e roda em runtime enxuto como `appuser` (uid 1000); o frontend roda como o usuário `node`. Trade-off: `./data` é um bind-mount do **host** — no Linux, o dono do mount é o do host, então rode com `chown -R 1000:1000 ./data` (ou um volume nomeado, que o Docker popula com o dono da imagem no primeiro uso). Windows não sofre desse problema.
+> - **Auth opcional**: para servir com `TRIVOR_AUTH_TOKEN` ativo, passe a variável ao backend e asse `NEXT_PUBLIC_TRIVOR_TOKEN` na imagem do frontend (`docker-compose` já encaminha as duas).
 > - **Porta do backend**: o frontend aponta para `http://localhost:8000` (`NEXT_PUBLIC_API_URL`) — a porta **8000 precisa estar visível/aberta pelo browser** (firewall da máquina).
 > - **Dados**: o banco de mercado e os logs de requisições persistem em `./data/` (`market.db` entra no container via symlink `/app/backend/market.db` → `/app/data/market.db`). O `.gitignore` cobre `data/*` e `*.db` — os dados nunca vão para o git.
 
