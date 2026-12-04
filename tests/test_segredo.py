@@ -146,3 +146,54 @@ def test_hidratar_storage_state_com_chave_decifra_para_tmp(monkeypatch, tmp_path
     assert Path(caminho).read_text(encoding="utf-8") == json.dumps({"cookies": [{"name": "s"}]})
     if caminho != str(estado):
         assert Path(caminho).exists()  # tmp válido
+
+
+# ── .env (credenciais dos bots: GUPY_SENHA, INFOJOBS_EMAIL…) ──────────────
+
+
+def test_hidratar_env_sem_chave_retorna_none(monkeypatch, tmp_path):
+    """Sem chave: .env plaintext → None (load_dotenv auto-detecta, no-op)."""
+    monkeypatch.delenv("TRIVOR_FERNET_KEY", raising=False)
+    seg = _segredo()
+    env = tmp_path / "apply.env"
+    env.write_text("GUPY_SENHA=abc\n", encoding="utf-8")
+    assert seg.hidratar_env(str(env)) is None  # plaintext não é copiado
+
+
+def test_hidratar_env_ausente_retorna_none(monkeypatch, tmp_path):
+    monkeypatch.delenv("TRIVOR_FERNET_KEY", raising=False)
+    seg = _segredo()
+    assert seg.hidratar_env(str(tmp_path / "nao_existe.env")) is None
+
+
+def test_hidratar_env_cifrado_decifra_para_tmp(monkeypatch, tmp_path):
+    """Com chave: .env cifrado → tmp plaintext 0600 (o load_dotenv lê)."""
+    monkeypatch.setenv("TRIVOR_FERNET_KEY", _chave_fake())
+    seg = _segredo()
+    env = tmp_path / "apply.env"
+    env.write_text("GUPY_SENHA=credencial-real\n", encoding="utf-8")
+    seg.recifrar_env(env)
+    bruto = env.read_bytes()
+    assert bruto.startswith(b"TRIV1:")
+    assert b"credencial-real" not in bruto, "PII não pode ficar em bruto no disco"
+
+    caminho = seg.hidratar_env(str(env))
+    assert caminho is not None, "cifrado + chave deve devolver um tmp legível"
+    texto = Path(caminho).read_text(encoding="utf-8")
+    assert "GUPY_SENHA=credencial-real" in texto
+
+
+def test_hidratar_env_cifrado_sem_chave_erro_claro(monkeypatch, tmp_path):
+    """Cifrado + chave ausente → RuntimeError claro (não lê lixo)."""
+    # cifra com uma chave…
+    monkeypatch.setenv("TRIVOR_FERNET_KEY", _chave_fake())
+    seg = _segredo()
+    env = tmp_path / "apply.env"
+    env.write_text("X=1\n", encoding="utf-8")
+    seg.recifrar_env(env)
+    assert env.read_bytes().startswith(b"TRIV1:")
+    # …e lê sem a chave
+    monkeypatch.delenv("TRIVOR_FERNET_KEY", raising=True)
+    seg2 = _segredo()
+    with pytest.raises(RuntimeError, match="TRIVOR_FERNET_KEY"):
+        seg2.hidratar_env(str(env))

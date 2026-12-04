@@ -77,7 +77,7 @@ from seleniumbase import Driver
 #  BOOTSTRAP
 # ═══════════════════════════════════════════════════════════════
 
-load_dotenv()
+load_dotenv(segredo.hidratar_env())
 
 # F6c: lê o config.yaml cifrado quando TRIVOR_FERNET_KEY está ativo;
 # sem a chave, é o plain `yaml.safe_load` de sempre (no-op). O load_dotenv()

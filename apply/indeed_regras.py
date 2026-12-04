@@ -19,7 +19,20 @@ from zoneinfo import ZoneInfo
 import yaml
 from dotenv import load_dotenv
 
-load_dotenv()
+
+# F6c: .env cifrado (TRIVOR_FERNET_KEY) → tmp plaintext 0600; sem chave /
+# fora do apply/ → None (auto-detect de sempre). Este módulo é standalone,
+# então o `segredo` entra por import lazy (mesmo padrão do config acima).
+def _hidratar_env():
+    try:
+        from common import segredo
+
+        return segredo.hidratar_env()
+    except Exception:
+        return None
+
+
+load_dotenv(_hidratar_env())
 
 
 # F6c: lê o config.yaml cifrado quando TRIVOR_FERNET_KEY está ativo; sem a

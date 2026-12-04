@@ -33,7 +33,9 @@ from dotenv import load_dotenv
 from playwright.sync_api import Page, sync_playwright
 from playwright.sync_api import TimeoutError as PWTimeout
 
-load_dotenv()
+# F6c: .env cifrado (TRIVOR_FERNET_KEY) → tmp plaintext 0600; sem chave →
+# None (auto-detect de sempre).
+load_dotenv(segredo.hidratar_env())
 
 # Cache em memória: evita chamar LLM duas vezes pro mesmo cargo/tech
 _cache_nivel_tech: dict[str, str] = {}

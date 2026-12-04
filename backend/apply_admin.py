@@ -113,9 +113,23 @@ def _env_path() -> Path:
     return _apply_dir() / ".env"
 
 
+def _env_read_path() -> Path:
+    """Caminho do .env em PLAINTEXT para leitura (F6c).
+
+    Se o .env está cifrado (TRIVOR_FERNET_KEY ativa), `hidratar_env`
+    devolve um tmp 0600 decifrado; senão, o próprio arquivo (plaintext)
+    — exatamente o que a leitura de sempre fazia. `dotenv_values` só
+    lê plaintext, então nunca se aponta ele para o cifrado."""
+    p = _env_path()
+    if not p.is_file():
+        return p
+    hydration = _segredo_module().hidratar_env(str(p))
+    return Path(hydration) if hydration else p
+
+
 def _env_atual() -> dict:
     p = _env_path()
-    vals = dotenv_values(p) if p.is_file() else {}
+    vals = dotenv_values(_env_read_path()) if p.is_file() else {}
     return {k: (vals.get(k) or "") for k in APPLY_ENV_KEYS}
 
 
@@ -164,7 +178,10 @@ def save_env(payload: dict) -> dict:
     lines = []
     p = _env_path()
     if p.is_file():
-        lines = p.read_text(encoding="utf-8").splitlines()
+        # F6c: lê pelo caminho em PLAINTEXT — se o .env está cifrado,
+        # `p.read_text` devolveria o blob TRIV1: e as linhas "preservadas"
+        # virariam lixo.
+        lines = _env_read_path().read_text(encoding="utf-8").splitlines()
     kept: list[str] = []
     for linha in lines:
         chave = None
@@ -185,6 +202,9 @@ def save_env(payload: dict) -> dict:
     tmp = p.with_suffix(".env.tmp")
     tmp.write_text(texto + "\n", encoding="utf-8")
     tmp.replace(p)
+    # F6c: o .env foi gravado em plaintext; se TRIVOR_FERNET_KEY está
+    # ativa, re-cifra in-place (no-op sem a chave — comportamento de sempre).
+    _segredo_module().recifrar_env(p)
     return load_env()
 
 
@@ -224,6 +244,12 @@ def _segredo_module():
             def gravar_yaml_secreto(self, p, dados: dict) -> None:
                 texto = yaml.safe_dump(dados, allow_unicode=True, sort_keys=False)
                 Path(p).write_text(texto, encoding="utf-8")
+
+            def hidratar_env(self, caminho=None):
+                return None  # sem cifra: load_dotenv auto-detecta (no-op)
+
+            def recifrar_env(self, caminho) -> None:
+                pass  # sem cifra: nada a re-cifrar
 
         return _PlainYaml()
     spec = importlib.util.spec_from_file_location("apply_segredo", caminho)

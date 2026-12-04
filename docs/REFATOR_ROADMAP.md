@@ -163,16 +163,12 @@
   (host expõe `./data` com uid 1000, ou usa volume nomeado).
 - **F6c ✅ Criptografia Fernet opt-in**: `apply/common/segredo.py`
   (standalone, cryptography tardia). Sem `TRIVOR_FERNET_KEY` → no-op
-  (plaintext, zero mudança); com → `config.yaml` e sessões dos bots
-  (indeed pkl, solides json) cifram em disco (`TRIV1:` prefixo,
-  migração gradual: plaintext antigo lê ok, re-cifra na gravação;
-  cifrado + chave ausente = erro claro, não lixo). 8 leituras de
-  config.yaml nos bots + writer da UI (`apply_admin`) + sessões
-  (write/leitura do Indeed pickle + save/hydrate do storage_state do
-  Sólides). **Documentado**: o `apply/.env` continua em plaintext
-  (o mecanismo de carga dos bots lê via python-dotenv; criptografá-lo
-  exigiria hidratação no boot de cada processo — próximo passo,
-  modelagem de ameaça a decidir).
+  (plaintext, zero mudança); com → `config.yaml`, sessões dos bots
+  (Indeed pkl + Sólides json) E `apply/.env` cifram — os bots
+  hidratam o .env via `segredo.hidratar_env()` antes do `load_dotenv`
+  (tmp 0600) e o backend re-cifra no `save_env`. Migração gradual:
+  plaintext antigo lê ok, re-cifra na gravação; cifrado sem chave =
+  erro claro (não lê lixo).
 
 ## 4. Estado de execução
 - **TODAS as fases F1–F6 foram entregues** — cada uma com suíte
@@ -186,11 +182,12 @@
     7c93c5c Indeed) — 5/5 bots na porta de seleção; 22 testes fake-page.
   - **F6 ✅** (3 blocos opt-in, off por padrão): F6a auth por token
     (8319fe5) · F6b Docker multi-stage + non-root (09aa358) · F6c
-    criptografia Fernet opt-in (2f08e4c).
+    criptografia Fernet opt-in (2f08e4c + commit atual: `apply/.env`
+    também — bots hidratam via `segredo.hidratar_env()`, backend
+    re-cifra no `save_env`).
 - **Sobras (não bloqueantes — decisão/validação do usuário):**
   validar F5 em portal vivo (dry-run massivo, sem provider o fallback é
-  o fluxo clássico exato); criptografar `apply/.env` (exigiria
-  hidratação no boot); validar o `chown ./data 1000` no Linux
+  o fluxo clássico exato); validar o `chown ./data 1000` no Linux
   (trade-off do F6b).
 - Regressões descobertas pela CI e corrigidas: `is_process_alive` com
   zumbio no Linux (7cc8348) + fixture PII-free do apply no job de testes

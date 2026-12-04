@@ -33,7 +33,9 @@ from common.browser import aba_morta, reabrir_aba
 from dotenv import load_dotenv
 from playwright.sync_api import Page, sync_playwright
 
-load_dotenv()
+# F6c: .env cifrado (TRIVOR_FERNET_KEY) → tmp plaintext 0600; sem chave →
+# None (auto-detect de sempre).
+load_dotenv(segredo.hidratar_env())
 
 
 # ══════════════════════════════════════════════════════════════════════════════

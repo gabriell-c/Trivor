@@ -37,7 +37,7 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from common import dryrun, loginonly, pagelens, perfil
+from common import dryrun, loginonly, pagelens, perfil, segredo
 from common.browser import (
     SESSIONS_DIR,
     Browser,
@@ -51,7 +51,10 @@ from common.relatorio import links_ja_candidatados as links_globais
 from dotenv import load_dotenv
 from playwright.sync_api import Page
 
-load_dotenv()
+# F6c: se o apply/.env está cifrado (TRIVOR_FERNET_KEY ativa), hidratar_env()
+# devolve um tmp 0600 em plaintext para o load_dotenv ler; sem chave, devolve
+# None e o load_dotenv() auto-detecta como sempre fez.
+load_dotenv(segredo.hidratar_env())
 
 # ══════════════════════════════════════════════════════════════════════════════
 #  IA — LLM + FALLBACKS + GERADORES (em gupy_ia.py)

@@ -25,7 +25,9 @@ from common import pagelens, perfil, segredo
 from dotenv import load_dotenv
 
 # ── Bootstrap autossuficiente (mesmo processo → mesmos valores do bot) ──
-load_dotenv()
+# F6c: .env cifrado (TRIVOR_FERNET_KEY) → tmp plaintext 0600; sem chave →
+# None (auto-detect de sempre).
+load_dotenv(segredo.hidratar_env())
 
 # F6c: lê o config.yaml cifrado quando TRIVOR_FERNET_KEY está ativo; sem a
 # chave, é o plain `yaml.safe_load` de sempre (no-op).

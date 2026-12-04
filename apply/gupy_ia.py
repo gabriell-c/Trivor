@@ -23,7 +23,9 @@ from common import llm as _llm_lib
 from common import perfil, segredo
 from dotenv import load_dotenv
 
-load_dotenv()  # idempotente — garante o .env antes de DADOS_PESSOAIS
+# F6c: .env cifrado (TRIVOR_FERNET_KEY) → tmp plaintext 0600; sem chave →
+# None (auto-detect de sempre, idempotente).
+load_dotenv(segredo.hidratar_env())  # idempotente — garante o .env antes de DADOS_PESSOAIS
 
 __all__ = [
     "DADOS_PESSOAIS",

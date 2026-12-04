@@ -174,12 +174,66 @@ def recifrar_storage_state(caminho) -> None:
     _gravar_atomico(caminho, _codificar(p.read_bytes()))
 
 
+# ── .env (credenciais dos bots: GUPY_EMAIL/_SENHA, INFOJOBS_*, CPF…) ─────
+
+
+def hidratar_env(caminho: str | None = None) -> str | None:
+    """Dá ao `load_dotenv` um .env em PLAINTEXT para ler (F6c).
+
+    - `caminho` ausente → localiza o `.env` como o próprio
+      `find_dotenv()` (sobe de CWD até achar) — é assim que os bots
+      correm (CWD=apply/, .env do apply ou da raiz).
+    - `.env` ausente OU plaintext → `None` (`load_dotenv(None)`
+      auto-detecta, exatamente o comportamento de `load_dotenv()`
+      de sempre — zero mudança sem chave).
+    - `.env` CIFRADO (TRIV1:) + chave ativa → decifra para um tmp
+      0600 e devolve o caminho: credenciais entram na memória pelo
+      tmp; o arquivo cifrado continua no disco.
+    - `.env` cifrado + chave AUSENTE → `RuntimeError` claro."""
+    if caminho is None:
+        try:
+            from dotenv import find_dotenv
+
+            caminho = find_dotenv() or ".env"
+        except ImportError:
+            caminho = ".env"
+    p = Path(caminho)
+    if not p.is_file():
+        return None
+    bruto = p.read_bytes()
+    decifrado = _decodificar(bruto)
+    if decifrado == bruto:
+        return None
+    fd, tmp = tempfile.mkstemp(prefix="trivor-env-", suffix=".env")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(decifrado)
+        with contextlib.suppress(OSError):
+            os.chmod(tmp, 0o600)
+        return tmp
+    except Exception:
+        with contextlib.suppress(OSError):
+            os.remove(tmp)
+        raise
+
+
+def recifrar_env(caminho) -> None:
+    """Após um .env ser gravado em plaintext (backend `save_env`),
+    re-cifra in-place (só tem efeito quando TRIVOR_FERNET_KEY ativa)."""
+    p = Path(caminho)
+    if not p.is_file():
+        return
+    _gravar_atomico(caminho, _codificar(p.read_bytes()))
+
+
 __all__ = [
     "ativo",
     "gravar_bin_secreto",
     "gravar_yaml_secreto",
+    "hidratar_env",
     "hidratar_storage_state",
     "ler_bin_secreto",
     "ler_yaml_secreto",
+    "recifrar_env",
     "recifrar_storage_state",
 ]

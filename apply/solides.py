@@ -59,7 +59,9 @@ from common.relatorio import Relatorio
 from dotenv import load_dotenv
 from playwright.sync_api import BrowserContext, Page, sync_playwright
 
-load_dotenv()
+# F6c: .env cifrado (TRIVOR_FERNET_KEY) → tmp plaintext 0600; sem chave →
+# None (auto-detect de sempre).
+load_dotenv(segredo.hidratar_env())
 
 # ═══════════════════════════════════════════════════════════════
 #  CONFIG
