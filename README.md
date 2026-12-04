@@ -115,23 +115,25 @@ A plataforma unifica **Engenharia de Prompt**, **Parsing Inteligente de Document
 
 ```
 curriculo/
-├── backend/                 # API REST FastAPI (Python 3.11+)
-│   ├── main.py              # Endpoints principais, middleware e rotas
+├── backend/                 # API REST FastAPI (Python 3.12 — bate com o lock/CI)
+│   ├── main.py              # Endpoints principais, middlewares (auth opcional) e rotas
+│   ├── auth.py              # Autenticação por token opcional (TRIVOR_AUTH_TOKEN, F6a)
 │   ├── market_service.py    # Motor de inteligência de mercado e integração JSearch
 │   ├── logging_service.py   # Sistema de logs e persistência SQLite
 │   ├── export_utils.py      # Gerador de relatórios (Markdown, DOCX, PDF)
 │   └── market_export.py     # Pipeline de exportação de dados de mercado
 ├── frontend/                # Aplicação web Next.js
 │   ├── app/                 # Rotas /<slug> (dashboard, analise-curriculo, analise-linkedin, inteligencia-mercado, candidaturas, config-ias, logs)
-│   ├── components/          # Componentes reutilizáveis de UI
+│   ├── components/ui/       # Kit de UI canônico (barrel; TONE/EASE em 1 fonte)
 │   ├── hooks/               # Custom React Hooks
-│   └── lib/                 # Utilitários de API e formatadores
+│   └── lib/                 # Utilitários de API (apiFetch: injeta token de auth) e formatadores
 ├── extension/               # Extensão Manifest V3 para Google Chrome
-├── apply/                   # Job Hunter — bots de candidatura (code versionado; config/sessões/dados fora do git)
+├── apply/                   # Job Hunter — 5 bots de candidatura (code versionado; config/sessões/.env/dados fora do git)
+│   └── common/              # Camada compartilhada dos bots: wizard engine (seletores → resgate LLM), segredo.py (criptografia Fernet opt-in), browser, perfil
 ├── knowledge/               # Prompts e engenharia de contexto para IA
 ├── tests/                   # Suíte de testes automatizados (Pytest)
-├── docker-compose.yml       # Orquestração de serviços com Docker
-└── Dockerfile               # Build de produção do backend
+├── docker-compose.yml       # Orquestração de serviços com Docker (imagens non-root)
+└── Dockerfile               # Build multi-stage do backend (non-root) + Dockerfile.frontend
 ```
 
 ---
